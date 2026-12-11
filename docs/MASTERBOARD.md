@@ -420,6 +420,7 @@ Probado en Linux con capturas: los 4 modos de desplazamiento, modo oscuro, favor
   - **Guardar (`Ctrl+S`)** en una pizarra desde cero guarda un archivo editable **`.ubz`** (todas las páginas y cada elemento por separado); la primera vez pide nombre y carpeta, y las siguientes sobrescribe ese mismo `.ubz` sin preguntar. Al abrir un `.ubz` (Abrir/Importar, Archivos recientes o doble clic), se reabre 100 % editable y la pestaña queda vinculada a ese `.ubz` (también en la sesión guardada).
   - **Guardar como (`Ctrl+Mayús+S`)** en una pizarra sugiere exportar a un formato popular (**PNG**, **JPEG**, **PDF**) o guardar otra copia **`.ubz`**. Al exportar a PNG/JPEG/PDF, la pestaña mantiene su vínculo con el `.ubz` editable para que el próximo `Ctrl+S` siga actualizando el editable.
   - En un PDF abierto todo sigue igual (`Ctrl+S` guarda en el PDF original con anotaciones; **Guardar como** ofrece PDF, PNG, JPEG y `.ubz`).
+- **Herramienta Medir en PDFs con zoom y desplazamiento** (`UBMeasureTool`): la capa de medición y la ventana flotante ahora viven sobre `UBBoardView` en lugar de `viewport()`, por lo que al hacer zoom y desplazarse en un plano PDF ya no se corren de lugar, no se corta la línea de referencia ni quedan zonas sin responder a los clics. Se reenvía la rueda del mouse (desplazar y `Ctrl+rueda` para zoom) al `viewport()` y las coordenadas usan `viewportTransform()` en punto flotante para mayor precisión con zoom alto.
 
 ## Forma de trabajo
 
