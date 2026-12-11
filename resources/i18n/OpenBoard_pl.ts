@@ -2378,6 +2378,10 @@ Czy pominąć kontrolę bezpieczeństwa i kontynuować?   </translation>
         <source>Close document</source>
         <translation type="vanished">Zamknij dokument</translation>
     </message>
+    <message>
+        <source>Master Board editable document (*.ubz)</source>
+        <translation>Edytowalny dokument Master Board (*.ubz)</translation>
+    </message>
 </context>
 <context>
     <name>UBBoardThumbnailsView</name>
@@ -3051,6 +3055,10 @@ Zmiana nazwy na nową utworzy nowy dokument.</translation>
         <location line="+1"/>
         <source>Master Board stopped without closing. Open again the %1 documents that were open?</source>
         <translation>Master Board zatrzymał się bez zamknięcia. Otworzyć ponownie %1 otwartych dokumentów?</translation>
+    </message>
+    <message>
+        <source>Save the board as an editable document (.ubz) before closing?</source>
+        <translation>Zapisać tablicę jako edytowalny dokument (.ubz) przed zamknięciem?</translation>
     </message>
 </context>
 <context>
@@ -4773,6 +4781,14 @@ Pobrać i zainstalować teraz? Master Board zapisze dokumenty, zamknie się i ot
     <message>
         <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
         <translation>Czysty ekran czytania z ciepłą sepią chroniącą oczy, wskaźnikiem stron, czytaniem na głos i zakreślaczem</translation>
+    </message>
+    <message>
+        <source>Save the editable document (.ubz) for a board, or the annotations in the PDF</source>
+        <translation>Zapisuje edytowalny dokument (.ubz) tablicy lub notatki w pliku PDF</translation>
+    </message>
+    <message>
+        <source>Save a copy as PNG, JPEG, PDF or editable Master Board (.ubz)</source>
+        <translation>Zapisuje kopię jako PNG, JPEG, PDF lub edytowalny Master Board (.ubz)</translation>
     </message>
 </context>
 <context>

@@ -2387,6 +2387,10 @@ Felülírja a biztonsági ellenőrzést, és folytatja?</translation>
         <source>Close document</source>
         <translation type="vanished">Dokumentum bezárása</translation>
     </message>
+    <message>
+        <source>Master Board editable document (*.ubz)</source>
+        <translation>Szerkeszthető Master Board-dokumentum (*.ubz)</translation>
+    </message>
 </context>
 <context>
     <name>UBBoardThumbnailsView</name>
@@ -3114,6 +3118,10 @@ Ennek a névnek a megtartása helyettesíti a dokumentumot.
         <location line="+1"/>
         <source>Master Board stopped without closing. Open again the %1 documents that were open?</source>
         <translation>A Master Board bezárás nélkül leállt. Újra megnyitja a(z) %1 megnyitott dokumentumot?</translation>
+    </message>
+    <message>
+        <source>Save the board as an editable document (.ubz) before closing?</source>
+        <translation>Menti a táblát szerkeszthető dokumentumként (.ubz) bezárás előtt?</translation>
     </message>
 </context>
 <context>
@@ -4830,6 +4838,14 @@ Letölti és telepíti most? A Master Board menti a dokumentumokat, bezárul és
     <message>
         <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
         <translation>Letisztult olvasási nézet szemkímélő szépia árnyalattal, oldalszámmal, felolvasással és kiemelővel</translation>
+    </message>
+    <message>
+        <source>Save the editable document (.ubz) for a board, or the annotations in the PDF</source>
+        <translation>Menti a tábla szerkeszthető dokumentumát (.ubz) vagy a PDF jegyzeteit</translation>
+    </message>
+    <message>
+        <source>Save a copy as PNG, JPEG, PDF or editable Master Board (.ubz)</source>
+        <translation>Másolatot ment PNG, JPEG, PDF vagy szerkeszthető Master Board (.ubz) formátumban</translation>
     </message>
 </context>
 <context>

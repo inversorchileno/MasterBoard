@@ -2428,6 +2428,10 @@ Do you wish to override the security check and continue ?   </source>
         <source>Close document</source>
         <translation type="vanished">Zatvori dokument</translation>
     </message>
+    <message>
+        <source>Master Board editable document (*.ubz)</source>
+        <translation>Uredivi dokument Master Board (*.ubz)</translation>
+    </message>
 </context>
 <context>
     <name>UBBoardThumbnailsView</name>
@@ -3109,6 +3113,10 @@ Davanjem novog imena stvorit će se novi dokument.</translation>
         <location line="+1"/>
         <source>Master Board stopped without closing. Open again the %1 documents that were open?</source>
         <translation>Master Board se zaustavio bez zatvaranja. Ponovno otvoriti %1 dokumenata koji su bili otvoreni?</translation>
+    </message>
+    <message>
+        <source>Save the board as an editable document (.ubz) before closing?</source>
+        <translation>Spremiti ploču kao uredivi dokument (.ubz) prije zatvaranja?</translation>
     </message>
 </context>
 <context>
@@ -4820,6 +4828,14 @@ Preuzeti i instalirati sada? Master Board sprema dokumente, zatvara se i ponovno
     <message>
         <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
         <translation>Čist zaslon za čitanje sa sepija tonom za oči, pokazivačem stranica, čitanjem naglas i markerom</translation>
+    </message>
+    <message>
+        <source>Save the editable document (.ubz) for a board, or the annotations in the PDF</source>
+        <translation>Sprema uredivi dokument (.ubz) ploče ili bilješke u PDF</translation>
+    </message>
+    <message>
+        <source>Save a copy as PNG, JPEG, PDF or editable Master Board (.ubz)</source>
+        <translation>Sprema kopiju kao PNG, JPEG, PDF ili uredivi Master Board (.ubz)</translation>
     </message>
 </context>
 <context>

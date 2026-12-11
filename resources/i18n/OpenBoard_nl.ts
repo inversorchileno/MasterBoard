@@ -2371,6 +2371,10 @@ Wil je de beveiligingscontrole overslaan en doorgaan?   </translation>
         <source>Close document</source>
         <translation type="vanished">Document sluiten</translation>
     </message>
+    <message>
+        <source>Master Board editable document (*.ubz)</source>
+        <translation>Bewerkbaar Master Board-document (*.ubz)</translation>
+    </message>
 </context>
 <context>
     <name>UBBoardView</name>
@@ -3016,6 +3020,10 @@ Een nieuwe naam maakt een nieuw document.</translation>
         <location line="+1"/>
         <source>Master Board stopped without closing. Open again the %1 documents that were open?</source>
         <translation>Master Board is gestopt zonder af te sluiten. De %1 documenten die open waren opnieuw openen?</translation>
+    </message>
+    <message>
+        <source>Save the board as an editable document (.ubz) before closing?</source>
+        <translation>Het bord opslaan als bewerkbaar document (.ubz) voor het sluiten?</translation>
     </message>
 </context>
 <context>
@@ -4727,6 +4735,14 @@ Nu downloaden en installeren? Master Board slaat je documenten op, sluit en open
     <message>
         <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
         <translation>Rustig leesscherm met oogvriendelijke sepiatint, paginanummer, voorlezen en markeerstift</translation>
+    </message>
+    <message>
+        <source>Save the editable document (.ubz) for a board, or the annotations in the PDF</source>
+        <translation>Slaat het bewerkbare document (.ubz) van het bord of de aantekeningen in de PDF op</translation>
+    </message>
+    <message>
+        <source>Save a copy as PNG, JPEG, PDF or editable Master Board (.ubz)</source>
+        <translation>Slaat een kopie op als PNG, JPEG, PDF of bewerkbaar Master Board (.ubz)</translation>
     </message>
 </context>
 <context>

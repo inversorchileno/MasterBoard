@@ -2376,6 +2376,10 @@ Vill du hoppa över säkerhetskontrollen och fortsätta?   </translation>
         <source>Close document</source>
         <translation type="vanished">Stäng dokument</translation>
     </message>
+    <message>
+        <source>Master Board editable document (*.ubz)</source>
+        <translation>Redigerbart Master Board-dokument (*.ubz)</translation>
+    </message>
 </context>
 <context>
     <name>UBBoardView</name>
@@ -3025,6 +3029,10 @@ Ett nytt namn skapar ett nytt dokument.</translation>
         <location line="+1"/>
         <source>Master Board stopped without closing. Open again the %1 documents that were open?</source>
         <translation>Master Board stannade utan att stängas. Öppna igen de %1 dokument som var öppna?</translation>
+    </message>
+    <message>
+        <source>Save the board as an editable document (.ubz) before closing?</source>
+        <translation>Spara tavlan som ett redigerbart dokument (.ubz) innan du stänger?</translation>
     </message>
 </context>
 <context>
@@ -4736,6 +4744,14 @@ Hämta och installera nu? Master Board sparar dina dokument, stängs och öppnas
     <message>
         <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
         <translation>Ren lässkärm med ögonvänlig sepiaton, sidindikator, uppläsning och överstrykning</translation>
+    </message>
+    <message>
+        <source>Save the editable document (.ubz) for a board, or the annotations in the PDF</source>
+        <translation>Sparar tavlans redigerbara dokument (.ubz) eller anteckningarna i PDF-filen</translation>
+    </message>
+    <message>
+        <source>Save a copy as PNG, JPEG, PDF or editable Master Board (.ubz)</source>
+        <translation>Sparar en kopia som PNG, JPEG, PDF eller redigerbar Master Board (.ubz)</translation>
     </message>
 </context>
 <context>

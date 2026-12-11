@@ -2375,6 +2375,10 @@ Do you wish to override the security check and continue ?   </source>
         <source>Close document</source>
         <translation type="vanished">문서 닫기</translation>
     </message>
+    <message>
+        <source>Master Board editable document (*.ubz)</source>
+        <translation>Master Board 편집 가능 문서 (*.ubz)</translation>
+    </message>
 </context>
 <context>
     <name>UBBoardView</name>
@@ -3023,6 +3027,10 @@ Providing a new name will create a new document.</source>
         <location line="+1"/>
         <source>Master Board stopped without closing. Open again the %1 documents that were open?</source>
         <translation>Master Board가 닫히지 않고 멈췄습니다. 열려 있던 문서 %1개를 다시 여시겠습니까?</translation>
+    </message>
+    <message>
+        <source>Save the board as an editable document (.ubz) before closing?</source>
+        <translation>닫기 전에 보드를 편집 가능한 문서(.ubz)로 저장하시겠습니까?</translation>
     </message>
 </context>
 <context>
@@ -4740,6 +4748,14 @@ Download and install it now? Master Board saves your documents, closes and opens
     <message>
         <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
         <translation>눈을 보호하는 세피아 톤, 페이지 표시, 소리 내어 읽기 및 형광펜이 있는 깔끔한 읽기 화면</translation>
+    </message>
+    <message>
+        <source>Save the editable document (.ubz) for a board, or the annotations in the PDF</source>
+        <translation>보드의 편집 가능 문서(.ubz) 또는 PDF의 주석을 저장합니다</translation>
+    </message>
+    <message>
+        <source>Save a copy as PNG, JPEG, PDF or editable Master Board (.ubz)</source>
+        <translation>PNG, JPEG, PDF 또는 편집 가능한 Master Board(.ubz)로 사본을 저장합니다</translation>
     </message>
 </context>
 <context>

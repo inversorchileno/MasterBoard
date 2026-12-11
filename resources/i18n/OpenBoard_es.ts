@@ -2411,6 +2411,10 @@ Do you wish to override the security check and continue ?   </source>
         <source>Close document</source>
         <translation type="vanished">Cerrar documento</translation>
     </message>
+    <message>
+        <source>Master Board editable document (*.ubz)</source>
+        <translation>Documento editable de Master Board (*.ubz)</translation>
+    </message>
 </context>
 <context>
     <name>UBBoardThumbnailsView</name>
@@ -3087,6 +3091,10 @@ Proporcionar un nuevo nombre creará un nuevo documento.</translation>
         <location line="+1"/>
         <source>Master Board stopped without closing. Open again the %1 documents that were open?</source>
         <translation>Master Board se cerró sin terminar. ¿Abrir de nuevo los %1 documentos que estaban abiertos?</translation>
+    </message>
+    <message>
+        <source>Save the board as an editable document (.ubz) before closing?</source>
+        <translation>¿Guardar la pizarra como documento editable (.ubz) antes de cerrar?</translation>
     </message>
 </context>
 <context>
@@ -4894,6 +4902,14 @@ Download and install it now? Master Board saves your documents, closes and opens
     <message>
         <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
         <translation>Pantalla limpia de lectura con tono sepia para cuidar la vista, indicador de página, lectura en voz alta y resaltador</translation>
+    </message>
+    <message>
+        <source>Save the editable document (.ubz) for a board, or the annotations in the PDF</source>
+        <translation>Guarda el documento editable (.ubz) de la pizarra o las anotaciones en el PDF</translation>
+    </message>
+    <message>
+        <source>Save a copy as PNG, JPEG, PDF or editable Master Board (.ubz)</source>
+        <translation>Guarda una copia como PNG, JPEG, PDF o Master Board editable (.ubz)</translation>
     </message>
 </context>
 <context>

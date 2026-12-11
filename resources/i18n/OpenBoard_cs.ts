@@ -2376,6 +2376,10 @@ Chcete přeskočit bezpečnostní kontrolu a pokračovat?   </translation>
         <source>Close document</source>
         <translation type="vanished">Zavřít dokument</translation>
     </message>
+    <message>
+        <source>Master Board editable document (*.ubz)</source>
+        <translation>Upravitelný dokument Master Board (*.ubz)</translation>
+    </message>
 </context>
 <context>
     <name>UBBoardView</name>
@@ -3026,6 +3030,10 @@ Nový název vytvoří nový dokument.</translation>
         <location line="+1"/>
         <source>Master Board stopped without closing. Open again the %1 documents that were open?</source>
         <translation>Master Board se zastavil bez zavření. Znovu otevřít %1 dokumentů, které byly otevřené?</translation>
+    </message>
+    <message>
+        <source>Save the board as an editable document (.ubz) before closing?</source>
+        <translation>Uložit tabuli jako upravitelný dokument (.ubz) před zavřením?</translation>
     </message>
 </context>
 <context>
@@ -4740,6 +4748,14 @@ Stáhnout a nainstalovat nyní? Master Board uloží dokumenty, zavře se a znov
     <message>
         <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
         <translation>Čistá obrazovka pro čtení se sépiovým odstínem pro oči, ukazatelem stran, čtením nahlas a zvýrazňovačem</translation>
+    </message>
+    <message>
+        <source>Save the editable document (.ubz) for a board, or the annotations in the PDF</source>
+        <translation>Uloží upravitelný dokument (.ubz) tabule nebo poznámky do PDF</translation>
+    </message>
+    <message>
+        <source>Save a copy as PNG, JPEG, PDF or editable Master Board (.ubz)</source>
+        <translation>Uloží kopii jako PNG, JPEG, PDF nebo upravitelný Master Board (.ubz)</translation>
     </message>
 </context>
 <context>

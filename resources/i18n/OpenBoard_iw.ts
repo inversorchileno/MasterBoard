@@ -2376,6 +2376,10 @@ Do you wish to override the security check and continue ?   </source>
         <source>Close document</source>
         <translation type="vanished">סגירת מסמך</translation>
     </message>
+    <message>
+        <source>Master Board editable document (*.ubz)</source>
+        <translation>מסמך Master Board ניתן לעריכה (*.ubz)</translation>
+    </message>
 </context>
 <context>
     <name>UBBoardView</name>
@@ -3025,6 +3029,10 @@ Providing a new name will create a new document.</source>
         <location line="+1"/>
         <source>Master Board stopped without closing. Open again the %1 documents that were open?</source>
         <translation>Master Board נעצר בלי להיסגר. לפתוח שוב את %1 המסמכים שהיו פתוחים?</translation>
+    </message>
+    <message>
+        <source>Save the board as an editable document (.ubz) before closing?</source>
+        <translation>האם לשמור את הלוח כמסמך ניתן לעריכה (.ubz) לפני הסגירה?</translation>
     </message>
 </context>
 <context>
@@ -4737,6 +4745,14 @@ Download and install it now? Master Board saves your documents, closes and opens
     <message>
         <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
         <translation>מסך קריאה נקי בגוון ספיה לשמירה על העיניים, מחוון עמודים, הקראה בקול ומדגיש</translation>
+    </message>
+    <message>
+        <source>Save the editable document (.ubz) for a board, or the annotations in the PDF</source>
+        <translation>שומר את המסמך הניתן לעריכה (.ubz) של הלוח או את ההערות ב-PDF</translation>
+    </message>
+    <message>
+        <source>Save a copy as PNG, JPEG, PDF or editable Master Board (.ubz)</source>
+        <translation>שומר עותק כ-PNG, JPEG, PDF או קובץ Master Board ניתן לעריכה (.ubz)</translation>
     </message>
 </context>
 <context>

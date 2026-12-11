@@ -2375,6 +2375,10 @@ Do you wish to override the security check and continue ?   </source>
         <source>Close document</source>
         <translation type="vanished">إغلاق المستند</translation>
     </message>
+    <message>
+        <source>Master Board editable document (*.ubz)</source>
+        <translation>مستند Master Board قابل للتعديل (*.ubz)</translation>
+    </message>
 </context>
 <context>
     <name>UBBoardView</name>
@@ -3029,6 +3033,10 @@ Providing a new name will create a new document.</source>
         <location line="+1"/>
         <source>Master Board stopped without closing. Open again the %1 documents that were open?</source>
         <translation>توقف Master Board دون أن يُغلق. هل تريد فتح المستندات الـ %1 التي كانت مفتوحة مرة أخرى؟</translation>
+    </message>
+    <message>
+        <source>Save the board as an editable document (.ubz) before closing?</source>
+        <translation>هل تريد حفظ السبورة كمستند قابل للتعديل (.ubz) قبل الإغلاق؟</translation>
     </message>
 </context>
 <context>
@@ -4752,6 +4760,14 @@ Download and install it now? Master Board saves your documents, closes and opens
     <message>
         <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
         <translation>شاشة قراءة نظيفة بلون سيبيا مريح للعين مع مؤشر الصفحات والقراءة الصوتية والتمييز</translation>
+    </message>
+    <message>
+        <source>Save the editable document (.ubz) for a board, or the annotations in the PDF</source>
+        <translation>يحفظ المستند القابل للتعديل (.ubz) للسبورة أو الملاحظات داخل ملف PDF</translation>
+    </message>
+    <message>
+        <source>Save a copy as PNG, JPEG, PDF or editable Master Board (.ubz)</source>
+        <translation>يحفظ نسخة بصيغة PNG أو JPEG أو PDF أو ملف Master Board قابل للتعديل (.ubz)</translation>
     </message>
 </context>
 <context>

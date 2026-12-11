@@ -2375,6 +2375,10 @@ Do you wish to override the security check and continue ?   </source>
         <source>Close document</source>
         <translation type="vanished">Закрити документ</translation>
     </message>
+    <message>
+        <source>Master Board editable document (*.ubz)</source>
+        <translation>Редагований документ Master Board (*.ubz)</translation>
+    </message>
 </context>
 <context>
     <name>UBBoardThumbnailsView</name>
@@ -3035,6 +3039,10 @@ Providing a new name will create a new document.</source>
         <location line="+1"/>
         <source>Master Board stopped without closing. Open again the %1 documents that were open?</source>
         <translation>Master Board зупинився, не закрившись. Знову відкрити документи, які були відкриті (%1)?</translation>
+    </message>
+    <message>
+        <source>Save the board as an editable document (.ubz) before closing?</source>
+        <translation>Зберегти дошку як редагований документ (.ubz) перед закриттям?</translation>
     </message>
 </context>
 <context>
@@ -4746,6 +4754,14 @@ Download and install it now? Master Board saves your documents, closes and opens
     <message>
         <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
         <translation>Чистий екран читання з теплим тоном сепії для очей, індикатором сторінок, читанням уголос і маркером</translation>
+    </message>
+    <message>
+        <source>Save the editable document (.ubz) for a board, or the annotations in the PDF</source>
+        <translation>Зберігає редагований документ (.ubz) дошки або примітки в PDF</translation>
+    </message>
+    <message>
+        <source>Save a copy as PNG, JPEG, PDF or editable Master Board (.ubz)</source>
+        <translation>Зберігає копію як PNG, JPEG, PDF або редагований Master Board (.ubz)</translation>
     </message>
 </context>
 <context>

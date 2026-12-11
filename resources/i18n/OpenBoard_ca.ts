@@ -2375,6 +2375,10 @@ Voleu ometre la comprovació de seguretat i continuar?   </translation>
         <source>Close document</source>
         <translation type="vanished">Tanca el document</translation>
     </message>
+    <message>
+        <source>Master Board editable document (*.ubz)</source>
+        <translation>Document editable de Master Board (*.ubz)</translation>
+    </message>
 </context>
 <context>
     <name>UBBoardView</name>
@@ -3028,6 +3032,10 @@ Amb un nom nou es crearà un document nou.</translation>
         <location line="+1"/>
         <source>Master Board stopped without closing. Open again the %1 documents that were open?</source>
         <translation>El Master Board s&apos;ha aturat sense tancar-se. Vols obrir de nou els %1 documents que estaven oberts?</translation>
+    </message>
+    <message>
+        <source>Save the board as an editable document (.ubz) before closing?</source>
+        <translation>Voleu desar la pissarra com a document editable (.ubz) abans de tancar?</translation>
     </message>
 </context>
 <context>
@@ -4743,6 +4751,14 @@ La voleu baixar i instal·lar ara? Master Board desa els documents, es tanca i e
     <message>
         <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
         <translation>Pantalla neta de lectura amb to sèpia per protegir la vista, indicador de pàgina, lectura en veu alta i ressaltador</translation>
+    </message>
+    <message>
+        <source>Save the editable document (.ubz) for a board, or the annotations in the PDF</source>
+        <translation>Desa el document editable (.ubz) de la pissarra o les anotacions al PDF</translation>
+    </message>
+    <message>
+        <source>Save a copy as PNG, JPEG, PDF or editable Master Board (.ubz)</source>
+        <translation>Desa una còpia com a PNG, JPEG, PDF o Master Board editable (.ubz)</translation>
     </message>
 </context>
 <context>

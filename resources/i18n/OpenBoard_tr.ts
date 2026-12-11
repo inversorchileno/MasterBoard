@@ -2387,6 +2387,10 @@ Güvenlik denetimini geçersiz kılmak ve devam etmek istiyor musunuz?   </trans
         <source>Close document</source>
         <translation type="vanished">Belgeyi kapat</translation>
     </message>
+    <message>
+        <source>Master Board editable document (*.ubz)</source>
+        <translation>Düzenlenebilir Master Board belgesi (*.ubz)</translation>
+    </message>
 </context>
 <context>
     <name>UBBoardView</name>
@@ -3048,6 +3052,10 @@ Yeni bir ad sağlamak yeni belge oluşturur.</translation>
         <location line="+1"/>
         <source>Master Board stopped without closing. Open again the %1 documents that were open?</source>
         <translation>Master Board kapanmadan durdu. Açık olan %1 belge yeniden açılsın mı?</translation>
+    </message>
+    <message>
+        <source>Save the board as an editable document (.ubz) before closing?</source>
+        <translation>Kapatmadan önce tahta düzenlenebilir belge (.ubz) olarak kaydedilsin mi?</translation>
     </message>
 </context>
 <context>
@@ -4760,6 +4768,14 @@ Download and install it now? Master Board saves your documents, closes and opens
     <message>
         <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
         <translation>Göz koruyan sepya tonu, sayfa göstergesi, sesli okuma ve vurgulayıcı ile sade okuma ekranı</translation>
+    </message>
+    <message>
+        <source>Save the editable document (.ubz) for a board, or the annotations in the PDF</source>
+        <translation>Tahtanın düzenlenebilir belgesini (.ubz) veya PDF'teki notları kaydeder</translation>
+    </message>
+    <message>
+        <source>Save a copy as PNG, JPEG, PDF or editable Master Board (.ubz)</source>
+        <translation>PNG, JPEG, PDF veya düzenlenebilir Master Board (.ubz) olarak kopya kaydeder</translation>
     </message>
 </context>
 <context>

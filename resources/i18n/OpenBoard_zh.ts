@@ -2403,6 +2403,10 @@ Do you wish to override the security check and continue ?   </source>
         <source>Close document</source>
         <translation type="vanished">关闭文档</translation>
     </message>
+    <message>
+        <source>Master Board editable document (*.ubz)</source>
+        <translation>Master Board 可编辑文档 (*.ubz)</translation>
+    </message>
 </context>
 <context>
     <name>UBBoardThumbnailsView</name>
@@ -3082,6 +3086,10 @@ Providing a new name will create a new document.</source>
         <location line="+1"/>
         <source>Master Board stopped without closing. Open again the %1 documents that were open?</source>
         <translation>Master Board 未正常关闭。要重新打开之前打开的 %1 个文档吗？</translation>
+    </message>
+    <message>
+        <source>Save the board as an editable document (.ubz) before closing?</source>
+        <translation>关闭前是否将白板保存为可编辑文档 (.ubz)？</translation>
     </message>
 </context>
 <context>
@@ -4874,6 +4882,14 @@ Download and install it now? Master Board saves your documents, closes and opens
     <message>
         <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
         <translation>简洁的护眼护目阅读界面，带护眼泛黄护眼色、页码显示、朗读和高亮工具</translation>
+    </message>
+    <message>
+        <source>Save the editable document (.ubz) for a board, or the annotations in the PDF</source>
+        <translation>保存白板的可编辑文档 (.ubz) 或 PDF 中的批注</translation>
+    </message>
+    <message>
+        <source>Save a copy as PNG, JPEG, PDF or editable Master Board (.ubz)</source>
+        <translation>另存为 PNG、JPEG、PDF 或可编辑的 Master Board (.ubz) 副本</translation>
     </message>
 </context>
 <context>

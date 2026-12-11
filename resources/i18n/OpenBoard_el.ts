@@ -2387,6 +2387,10 @@ Do you wish to override the security check and continue ?   </source>
         <source>Close document</source>
         <translation type="vanished">Κλείσιμο εγγράφου</translation>
     </message>
+    <message>
+        <source>Master Board editable document (*.ubz)</source>
+        <translation>Επεξεργάσιμο έγγραφο Master Board (*.ubz)</translation>
+    </message>
 </context>
 <context>
     <name>UBBoardView</name>
@@ -3048,6 +3052,10 @@ Providing a new name will create a new document.</source>
         <location line="+1"/>
         <source>Master Board stopped without closing. Open again the %1 documents that were open?</source>
         <translation>Το Master Board σταμάτησε χωρίς να κλείσει. Να ανοίξουν ξανά τα %1 έγγραφα που ήταν ανοιχτά;</translation>
+    </message>
+    <message>
+        <source>Save the board as an editable document (.ubz) before closing?</source>
+        <translation>Αποθήκευση του πίνακα ως επεξεργάσιμου εγγράφου (.ubz) πριν το κλείσιμο;</translation>
     </message>
 </context>
 <context>
@@ -4765,6 +4773,14 @@ Download and install it now? Master Board saves your documents, closes and opens
     <message>
         <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
         <translation>Καθαρή οθόνη ανάγνωσης με απαλή απόχρωση σέπια για τα μάτια, ένδειξη σελίδας, ανάγνωση και υπογραμμιστή</translation>
+    </message>
+    <message>
+        <source>Save the editable document (.ubz) for a board, or the annotations in the PDF</source>
+        <translation>Αποθηκεύει το επεξεργάσιμο έγγραφο (.ubz) του πίνακα ή τις σημειώσεις στο PDF</translation>
+    </message>
+    <message>
+        <source>Save a copy as PNG, JPEG, PDF or editable Master Board (.ubz)</source>
+        <translation>Αποθηκεύει αντίγραφο ως PNG, JPEG, PDF ή επεξεργάσιμο Master Board (.ubz)</translation>
     </message>
 </context>
 <context>

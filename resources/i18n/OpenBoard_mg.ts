@@ -2375,6 +2375,10 @@ Tianao hodinganina ve ny fanamarinana fiarovana ary hotohizana?   </translation>
         <source>Close document</source>
         <translation type="vanished">Hanidy ny antontan-taratasy</translation>
     </message>
+    <message>
+        <source>Master Board editable document (*.ubz)</source>
+        <translation>Antontan-taratasy azo ovaina Master Board (*.ubz)</translation>
+    </message>
 </context>
 <context>
     <name>UBBoardView</name>
@@ -3024,6 +3028,10 @@ Anarana vaovao dia hamorona antontan-taratasy vaovao.</translation>
         <location line="+1"/>
         <source>Master Board stopped without closing. Open again the %1 documents that were open?</source>
         <translation>Nijanona tsy nikatona ny Master Board. Hanokatra indray ireo antontan-taratasy %1 nisokatra ve?</translation>
+    </message>
+    <message>
+        <source>Save the board as an editable document (.ubz) before closing?</source>
+        <translation>Tehirizina ho antontan-taratasy azo ovaina (.ubz) ve ny solaitrabe alohan'ny hanakatonana?</translation>
     </message>
 </context>
 <context>
@@ -4731,6 +4739,14 @@ Hampidinina sy hapetraka izao ve? Mitahiry ny antontan-taratasinao ny Master Boa
     <message>
         <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
         <translation>Efijery famakiana madio misy loko sepia miaro maso, laharan'ny pejy, famakiana mafy ary fanasongadinana</translation>
+    </message>
+    <message>
+        <source>Save the editable document (.ubz) for a board, or the annotations in the PDF</source>
+        <translation>Mitahiry ny antontan-taratasy azo ovaina (.ubz) na ny fanamarihana ao anaty PDF</translation>
+    </message>
+    <message>
+        <source>Save a copy as PNG, JPEG, PDF or editable Master Board (.ubz)</source>
+        <translation>Mitahiry dika mitovy ho PNG, JPEG, PDF na Master Board azo ovaina (.ubz)</translation>
     </message>
 </context>
 <context>

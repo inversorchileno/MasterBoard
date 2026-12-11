@@ -2375,6 +2375,10 @@ Doriți să treceți peste verificarea de securitate și să continuați?   </tr
         <source>Close document</source>
         <translation type="vanished">Închide documentul</translation>
     </message>
+    <message>
+        <source>Master Board editable document (*.ubz)</source>
+        <translation>Document editabil Master Board (*.ubz)</translation>
+    </message>
 </context>
 <context>
     <name>UBBoardView</name>
@@ -3024,6 +3028,10 @@ Un nume nou va crea un document nou.</translation>
         <location line="+1"/>
         <source>Master Board stopped without closing. Open again the %1 documents that were open?</source>
         <translation>Master Board s-a oprit fără să se închidă. Redeschideți cele %1 documente care erau deschise?</translation>
+    </message>
+    <message>
+        <source>Save the board as an editable document (.ubz) before closing?</source>
+        <translation>Salvați tabla ca document editabil (.ubz) înainte de închidere?</translation>
     </message>
 </context>
 <context>
@@ -4731,6 +4739,14 @@ O descărcați și instalați acum? Master Board vă salvează documentele, se �
     <message>
         <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
         <translation>Ecran curat de citire cu ton sepia pentru protecția ochilor, indicator de pagină, citire cu voce tare și evidențiator</translation>
+    </message>
+    <message>
+        <source>Save the editable document (.ubz) for a board, or the annotations in the PDF</source>
+        <translation>Salvează documentul editabil (.ubz) al tablei sau adnotările în PDF</translation>
+    </message>
+    <message>
+        <source>Save a copy as PNG, JPEG, PDF or editable Master Board (.ubz)</source>
+        <translation>Salvează o copie ca PNG, JPEG, PDF sau Master Board editabil (.ubz)</translation>
     </message>
 </context>
 <context>

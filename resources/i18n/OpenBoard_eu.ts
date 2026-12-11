@@ -2505,6 +2505,10 @@ Segurtasun-egiaztapena saltatu eta jarraitu nahi duzu?   </translation>
         <source>Close document</source>
         <translation type="vanished">Itxi dokumentua</translation>
     </message>
+    <message>
+        <source>Master Board editable document (*.ubz)</source>
+        <translation>Master Board dokumentu editagarria (*.ubz)</translation>
+    </message>
 </context>
 <context>
     <name>UBBoardView</name>
@@ -3214,6 +3218,10 @@ Izen berri batekin dokumentu berri bat sortuko da.</translation>
         <location line="+1"/>
         <source>Master Board stopped without closing. Open again the %1 documents that were open?</source>
         <translation>Master Board itxi gabe gelditu da. Irekita zeuden %1 dokumentuak berriro ireki?</translation>
+    </message>
+    <message>
+        <source>Save the board as an editable document (.ubz) before closing?</source>
+        <translation>Arbela dokumentu editagarri (.ubz) gisa gorde itxi aurretik?</translation>
     </message>
 </context>
 <context>
@@ -4923,6 +4931,14 @@ Orain deskargatu eta instalatu? Master Board-ek dokumentuak gordetzen ditu, itxi
     <message>
         <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
         <translation>Irakurketa-pantaila garbia sepia tonuarekin, orrialde-adierazlearekin, ozenki irakurtzearekin eta nabarmendzailearekin</translation>
+    </message>
+    <message>
+        <source>Save the editable document (.ubz) for a board, or the annotations in the PDF</source>
+        <translation>Arbelaren dokumentu editagarria (.ubz) edo PDFko oharrak gordetzen ditu</translation>
+    </message>
+    <message>
+        <source>Save a copy as PNG, JPEG, PDF or editable Master Board (.ubz)</source>
+        <translation>Kopia bat gordetzen du PNG, JPEG, PDF edo Master Board editagarri (.ubz) gisa</translation>
     </message>
 </context>
 <context>
