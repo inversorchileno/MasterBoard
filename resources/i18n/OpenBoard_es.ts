@@ -4533,6 +4533,41 @@ Download and install it now? Master Board saves your documents, closes and opens
     </message>
 </context>
 <context>
+    <name>UBAndroidStartScreen</name>
+    <message>
+        <source>Choose a recent project, create a new board, or open a PDF</source>
+        <translation>Elige un proyecto reciente, crea un lienzo nuevo o abre un PDF</translation>
+    </message>
+    <message>
+        <source>New project:</source>
+        <translation>Proyecto nuevo:</translation>
+    </message>
+    <message>
+        <source>Project name</source>
+        <translation>Nombre del proyecto</translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation>Proyecto</translation>
+    </message>
+    <message>
+        <source>Create</source>
+        <translation>Crear</translation>
+    </message>
+    <message>
+        <source>  Open PDF / file</source>
+        <translation>  Abrir PDF / archivo</translation>
+    </message>
+    <message>
+        <source>Recent projects</source>
+        <translation>Proyectos recientes</translation>
+    </message>
+    <message>
+        <source>No recent board projects yet. Create a new project above or open a PDF.</source>
+        <translation>Aún no tienes proyectos recientes. Crea un proyecto nuevo arriba o abre un PDF.</translation>
+    </message>
+</context>
+<context>
     <name>UBMainMenu</name>
     <message>
         <location filename="../../src/gui/UBMainMenu.cpp" line="+670"/>
