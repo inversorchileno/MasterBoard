@@ -146,10 +146,12 @@ jobs:
           cmake --install "$SRC/build-poppler"
 
           # 7. QuaZip (for .ubz editable documents)
+          QT_HOST_DIR="${{ github.workspace }}/qt-host/Qt/${{ env.QT_VERSION_STR }}/gcc_64"
+          QT_ANDROID_DIR="${{ github.workspace }}/qt-android/Qt/${{ env.QT_VERSION_STR }}/android_arm64_v8a"
           curl -fsSL https://github.com/stachenov/quazip/archive/refs/tags/v1.4.tar.gz | tar -xz -C "$SRC"
-          "${{ steps.qt_android.outputs.qt_dir }}/bin/qt-cmake" \
+          "$QT_ANDROID_DIR/bin/qt-cmake" \
             -S "$SRC/quazip-1.4" -B "$SRC/build-quazip" -G Ninja \
-            -DQT_HOST_PATH="${{ steps.qt_host.outputs.qt_dir }}" \
+            -DQT_HOST_PATH="$QT_HOST_DIR" \
             -DANDROID_ABI="$ANDROID_ABI" \
             -DANDROID_PLATFORM="android-$ANDROID_API" \
             -DCMAKE_BUILD_TYPE=Release \
@@ -167,11 +169,13 @@ jobs:
         run: |
           set -euo pipefail
           PREFIX="${{ github.workspace }}/android-deps"
+          QT_HOST_DIR="${{ github.workspace }}/qt-host/Qt/${{ env.QT_VERSION_STR }}/gcc_64"
+          QT_ANDROID_DIR="${{ github.workspace }}/qt-android/Qt/${{ env.QT_VERSION_STR }}/android_arm64_v8a"
           export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig"
-          "${{ steps.qt_android.outputs.qt_dir }}/bin/qt-cmake" \
+          "$QT_ANDROID_DIR/bin/qt-cmake" \
             -S . -B build-android -G Ninja \
             -DQT_VERSION=6 \
-            -DQT_HOST_PATH="${{ steps.qt_host.outputs.qt_dir }}" \
+            -DQT_HOST_PATH="$QT_HOST_DIR" \
             -DANDROID_ABI="$ANDROID_ABI" \
             -DANDROID_PLATFORM="android-$ANDROID_API" \
             -DCMAKE_BUILD_TYPE=Release \
