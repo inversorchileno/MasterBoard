@@ -4540,6 +4540,14 @@ Download and install it now? Master Board saves your documents, closes and opens
         <translation>Ocultar o mostrar la barra</translation>
     </message>
     <message>
+        <source>Pen only</source>
+        <translation>Solo lápiz</translation>
+    </message>
+    <message>
+        <source>Draw only with the stylus; one finger moves the page and two fingers zoom</source>
+        <translation>Dibujar solo con el lápiz; un dedo mueve la página y dos dedos hacen zoom</translation>
+    </message>
+    <message>
         <source>&amp;View</source>
         <translation type="vanished">&amp;Ver</translation>
     </message>
