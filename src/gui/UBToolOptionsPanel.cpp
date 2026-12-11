@@ -195,7 +195,9 @@ void UBToolOptionsPanel::setHorizontal()
     mLayout->setContentsMargins(8, 2, 8, 2);
     mLayout->setSpacing(10);
     setMinimumWidth(0);
-    setStyleSheet(toolOptionsStyleSheet() + "UBToolOptionsPanel { background: transparent; }");
+    setStyleSheet(toolOptionsStyleSheet()
+                  + "UBToolOptionsPanel { background: transparent; }"
+                  + "UBToolOptionsPanel QToolButton { margin: 0px; max-height: 62px; }");
 
     // The toolbar shows which tool is selected: no title and no preview.
     mTitle->hide();

@@ -112,6 +112,7 @@ UBToolOptionsBar::UBToolOptionsBar(QWidget* parent)
     setStyleSheet("QWidget#toolOptionsBar, QScrollArea, QWidget#toolOptionsContent { background: transparent; border: none; }"
                   "QLabel#noOptions { color: #9aa3b2; padding: 0 12px; }");
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    updateBarHeight();
 
     mScrollArea = new ToolOptionsScrollArea(this);
 
@@ -257,20 +258,30 @@ void UBToolOptionsBar::showTool(int tool)
     updateGeometry();
 }
 
+void UBToolOptionsBar::updateBarHeight()
+{
+    // Keep one uniform height across all tools so switching tools never shifts
+    // the toolbar or canvas vertically, while fitting the tallest horizontal
+    // panel (3-row shapes/emojis at 68 px + margins) with room for OS fonts.
+    const int target = qMax(72, fontMetrics().height() + 54);
+
+    if (mBarHeight != target)
+    {
+        mBarHeight = target;
+        setFixedHeight(mBarHeight);
+        updateGeometry();
+    }
+}
+
 int UBToolOptionsBar::contentHeight() const
 {
-    if (mCurrentPanel && mCurrentPanel->isVisible())
-    {
-        return qMax(44, mCurrentPanel->sizeHint().height());
-    }
-
-    return qMax(44, mNoOptions ? mNoOptions->sizeHint().height() : 44);
+    return mBarHeight > 0 ? mBarHeight : 72;
 }
 
 QSize UBToolOptionsBar::sizeHint() const
 {
     // Ask the toolbar for the natural width so all options fit when there is room,
-    // while keeping the exact height needed so nothing is clipped vertically.
+    // while keeping a uniform height across all tools so nothing jumps or clips.
     const int widthHint = mCurrentPanel
                               ? mNaturalWidths.value(mCurrentPanel, mCurrentPanel->sizeHint().width())
                               : mContent->sizeHint().width();
@@ -280,7 +291,7 @@ QSize UBToolOptionsBar::sizeHint() const
 QSize UBToolOptionsBar::minimumSizeHint() const
 {
     // Small minimum width so the toolbar can shrink this bar instead of pushing
-    // right-side page buttons off-screen, paired with the full content height.
+    // right-side page buttons off-screen, paired with the uniform bar height.
     return QSize(120, contentHeight());
 }
 
@@ -288,6 +299,11 @@ bool UBToolOptionsBar::event(QEvent* event)
 {
     switch (event->type())
     {
+        case QEvent::FontChange:
+        {
+            updateBarHeight();
+            break;
+        }
         case QEvent::HoverEnter:
         case QEvent::HoverMove:
         {

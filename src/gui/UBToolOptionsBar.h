@@ -63,6 +63,7 @@ private:
     void watchActiveScene();
     void onTextBoxChanged();
     int contentHeight() const;
+    void updateBarHeight();
     void fitCurrentPanel();
     void positionScrollButtons();
     void updateHoverFromCursor();
@@ -83,6 +84,7 @@ private:
     QPropertyAnimation* mLeftFade{nullptr};
     QPropertyAnimation* mRightFade{nullptr};
     QPropertyAnimation* mScrollAnim{nullptr};
+    int mBarHeight{0};
     bool mHovered{false};
     qreal mHoverX{0};
     bool mFitting{false};
