@@ -4753,6 +4753,14 @@ Download and install it now? Master Board saves your documents, closes and opens
         <source>Open</source>
         <translation>Aç</translation>
     </message>
+    <message>
+        <source>Reading</source>
+        <translation>Okuma</translation>
+    </message>
+    <message>
+        <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
+        <translation>Göz koruyan sepya tonu, sayfa göstergesi, sesli okuma ve vurgulayıcı ile sade okuma ekranı</translation>
+    </message>
 </context>
 <context>
     <name>UBMainWindow</name>
@@ -8331,6 +8339,117 @@ p, li { white-space: pre-wrap; }
     <message>
         <source>Open the folder</source>
         <translation>Klasörü aç</translation>
+    </message>
+</context>
+<context>
+    <name>UBReadingMode</name>
+    <message>
+        <source>Text highlight</source>
+        <translation>Metin vurgulama</translation>
+    </message>
+    <message>
+        <source>Fit to the text size</source>
+        <translation>Yazı boyutuna uydur</translation>
+    </message>
+    <message>
+        <source>On a PDF, the band takes the height of the line of text, with a little margin.</source>
+        <translation>PDF'de bant, küçük bir kenar boşluğuyla metin satırının yüksekliğini alır.</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Yükseklik</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> pt</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>Opaklık</translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>Önceki sayfa</translation>
+    </message>
+    <message>
+        <source>Type a page number and press Enter</source>
+        <translation>Bir sayfa numarası yazıp Enter'a basın</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>Sonraki sayfa</translation>
+    </message>
+    <message>
+        <source>Stop reading aloud</source>
+        <translation>Sesli okumayı durdur</translation>
+    </message>
+    <message>
+        <source>Read the next page</source>
+        <translation>Sonraki sayfayı oku</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Vurgula</translation>
+    </message>
+    <message>
+        <source>Highlight text (off: drag to pan the page)</source>
+        <translation>Metni vurgula (kapalıyken: sayfayı kaydırmak için sürükleyin)</translation>
+    </message>
+    <message>
+        <source>Highlight color and options</source>
+        <translation>Vurgulayıcı rengi ve seçenekleri</translation>
+    </message>
+    <message>
+        <source>Switch reading tone: Sepia, Dark or Normal</source>
+        <translation>Okuma tonunu değiştir: Sepya, Koyu veya Normal</translation>
+    </message>
+    <message>
+        <source>Exit</source>
+        <translation>Çık</translation>
+    </message>
+    <message>
+        <source>Exit reading mode (Esc)</source>
+        <translation>Okuma modundan çık (Esc)</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Duraklat</translation>
+    </message>
+    <message>
+        <source>Pause reading aloud</source>
+        <translation>Sesli okumayı duraklat</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>Devam et</translation>
+    </message>
+    <message>
+        <source>Resume reading aloud</source>
+        <translation>Sesli okumaya devam et</translation>
+    </message>
+    <message>
+        <source>Read aloud</source>
+        <translation>Sesli oku</translation>
+    </message>
+    <message>
+        <source>Read the document aloud from this page</source>
+        <translation>Belgeyi bu sayfadan itibaren sesli oku</translation>
+    </message>
+    <message>
+        <source>Sepia</source>
+        <translation>Sepya</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Koyu</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Normal</translation>
     </message>
 </context>
 </TS>

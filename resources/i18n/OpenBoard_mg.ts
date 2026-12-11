@@ -4724,6 +4724,14 @@ Hampidinina sy hapetraka izao ve? Mitahiry ny antontan-taratasinao ny Master Boa
         <source>Open</source>
         <translation>Hanokatra</translation>
     </message>
+    <message>
+        <source>Reading</source>
+        <translation>Famakiana</translation>
+    </message>
+    <message>
+        <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
+        <translation>Efijery famakiana madio misy loko sepia miaro maso, laharan'ny pejy, famakiana mafy ary fanasongadinana</translation>
+    </message>
 </context>
 <context>
     <name>UBMainWindow</name>
@@ -8258,6 +8266,117 @@ p, li { white-space: pre-wrap; }
     <message>
         <source>Open the folder</source>
         <translation>Sokafy ny lahatahiry</translation>
+    </message>
+</context>
+<context>
+    <name>UBReadingMode</name>
+    <message>
+        <source>Text highlight</source>
+        <translation>Fanasongadinana soratra</translation>
+    </message>
+    <message>
+        <source>Fit to the text size</source>
+        <translation>Ampifanarahana amin'ny haben'ny soratra</translation>
+    </message>
+    <message>
+        <source>On a PDF, the band takes the height of the line of text, with a little margin.</source>
+        <translation>Amin'ny PDF, ny tsipika dia maka ny haavon'ny andalan-tsoratra misy sisiny kely.</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Haavo</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> pt</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>Mangatsakatsaka</translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>Pejy teo aloha</translation>
+    </message>
+    <message>
+        <source>Type a page number and press Enter</source>
+        <translation>Soraty ny laharan'ny pejy ary tsindrio Enter</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>Pejy manaraka</translation>
+    </message>
+    <message>
+        <source>Stop reading aloud</source>
+        <translation>Ajanony ny famakiana mafy</translation>
+    </message>
+    <message>
+        <source>Read the next page</source>
+        <translation>Vakio ny pejy manaraka</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Asongadino</translation>
+    </message>
+    <message>
+        <source>Highlight text (off: drag to pan the page)</source>
+        <translation>Asongadino ny soratra (maty: tariho hamindra ny pejy)</translation>
+    </message>
+    <message>
+        <source>Highlight color and options</source>
+        <translation>Loko sy safidin'ny fanasongadinana</translation>
+    </message>
+    <message>
+        <source>Switch reading tone: Sepia, Dark or Normal</source>
+        <translation>Ovay ny lokon'ny famakiana: Sepia, Maizina na Tsotra</translation>
+    </message>
+    <message>
+        <source>Exit</source>
+        <translation>Hivoaka</translation>
+    </message>
+    <message>
+        <source>Exit reading mode (Esc)</source>
+        <translation>Hivoaka amin'ny fomba famakiana (Esc)</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Miato</translation>
+    </message>
+    <message>
+        <source>Pause reading aloud</source>
+        <translation>Atohy kely ny famakiana mafy</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>Tohizo</translation>
+    </message>
+    <message>
+        <source>Resume reading aloud</source>
+        <translation>Tohizo ny famakiana mafy</translation>
+    </message>
+    <message>
+        <source>Read aloud</source>
+        <translation>Vakio mafy</translation>
+    </message>
+    <message>
+        <source>Read the document aloud from this page</source>
+        <translation>Vakio mafy ny antontan-taratasy manomboka amin'ity pejy ity</translation>
+    </message>
+    <message>
+        <source>Sepia</source>
+        <translation>Sepia</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Maizina</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Tsotra</translation>
     </message>
 </context>
 </TS>

@@ -4731,6 +4731,14 @@ Transferir e instalar agora? O Master Board salva seus documentos, fecha e abre 
         <source>Open</source>
         <translation>Abrir</translation>
     </message>
+    <message>
+        <source>Reading</source>
+        <translation>Leitura</translation>
+    </message>
+    <message>
+        <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
+        <translation>Ecrã de leitura limpo com tom sépia para proteger a vista, indicador de página, leitura em voz alta e marcador</translation>
+    </message>
 </context>
 <context>
     <name>UBMainWindow</name>
@@ -8288,6 +8296,117 @@ p, li { white-space: pre-wrap; }
     <message>
         <source>Open the folder</source>
         <translation>Abrir a pasta</translation>
+    </message>
+</context>
+<context>
+    <name>UBReadingMode</name>
+    <message>
+        <source>Text highlight</source>
+        <translation>Realçar texto</translation>
+    </message>
+    <message>
+        <source>Fit to the text size</source>
+        <translation>Ajustar ao tamanho do texto</translation>
+    </message>
+    <message>
+        <source>On a PDF, the band takes the height of the line of text, with a little margin.</source>
+        <translation>Num PDF, a faixa assume a altura da linha de texto, com uma pequena margem.</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Altura</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> pt</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>Opacidade</translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>Página anterior</translation>
+    </message>
+    <message>
+        <source>Type a page number and press Enter</source>
+        <translation>Escreva o número da página e prima Enter</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>Página seguinte</translation>
+    </message>
+    <message>
+        <source>Stop reading aloud</source>
+        <translation>Parar leitura em voz alta</translation>
+    </message>
+    <message>
+        <source>Read the next page</source>
+        <translation>Ler a página seguinte</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Realçar</translation>
+    </message>
+    <message>
+        <source>Highlight text (off: drag to pan the page)</source>
+        <translation>Realçar texto (desligado: arraste para mover a página)</translation>
+    </message>
+    <message>
+        <source>Highlight color and options</source>
+        <translation>Cor e opções do realce</translation>
+    </message>
+    <message>
+        <source>Switch reading tone: Sepia, Dark or Normal</source>
+        <translation>Alternar tom de leitura: Sépia, Escuro ou Normal</translation>
+    </message>
+    <message>
+        <source>Exit</source>
+        <translation>Sair</translation>
+    </message>
+    <message>
+        <source>Exit reading mode (Esc)</source>
+        <translation>Sair do modo de leitura (Esc)</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pausar</translation>
+    </message>
+    <message>
+        <source>Pause reading aloud</source>
+        <translation>Pausar leitura em voz alta</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>Retomar</translation>
+    </message>
+    <message>
+        <source>Resume reading aloud</source>
+        <translation>Retomar leitura em voz alta</translation>
+    </message>
+    <message>
+        <source>Read aloud</source>
+        <translation>Ler em voz alta</translation>
+    </message>
+    <message>
+        <source>Read the document aloud from this page</source>
+        <translation>Ler o documento em voz alta a partir desta página</translation>
+    </message>
+    <message>
+        <source>Sepia</source>
+        <translation>Sépia</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Escuro</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Normal</translation>
     </message>
 </context>
 </TS>

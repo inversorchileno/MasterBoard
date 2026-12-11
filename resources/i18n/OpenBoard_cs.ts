@@ -4733,6 +4733,14 @@ Stáhnout a nainstalovat nyní? Master Board uloží dokumenty, zavře se a znov
         <source>Open</source>
         <translation>Otevřít</translation>
     </message>
+    <message>
+        <source>Reading</source>
+        <translation>Čtení</translation>
+    </message>
+    <message>
+        <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
+        <translation>Čistá obrazovka pro čtení se sépiovým odstínem pro oči, ukazatelem stran, čtením nahlas a zvýrazňovačem</translation>
+    </message>
 </context>
 <context>
     <name>UBMainWindow</name>
@@ -8267,6 +8275,117 @@ p, li { white-space: pre-wrap; }
     <message>
         <source>Open the folder</source>
         <translation>Otevřít složku</translation>
+    </message>
+</context>
+<context>
+    <name>UBReadingMode</name>
+    <message>
+        <source>Text highlight</source>
+        <translation>Zvýraznění textu</translation>
+    </message>
+    <message>
+        <source>Fit to the text size</source>
+        <translation>Přizpůsobit velikosti písma</translation>
+    </message>
+    <message>
+        <source>On a PDF, the band takes the height of the line of text, with a little margin.</source>
+        <translation>V PDF převezme pruh výšku řádku textu s malým okrajem.</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Výška</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> pt</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>Průhlednost</translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>Předchozí stránka</translation>
+    </message>
+    <message>
+        <source>Type a page number and press Enter</source>
+        <translation>Zadejte číslo stránky a stiskněte Enter</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>Další stránka</translation>
+    </message>
+    <message>
+        <source>Stop reading aloud</source>
+        <translation>Zastavit čtení nahlas</translation>
+    </message>
+    <message>
+        <source>Read the next page</source>
+        <translation>Číst další stránku</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Zvýraznit</translation>
+    </message>
+    <message>
+        <source>Highlight text (off: drag to pan the page)</source>
+        <translation>Zvýraznit text (vypnuto: tažením posouváte stránku)</translation>
+    </message>
+    <message>
+        <source>Highlight color and options</source>
+        <translation>Barva a možnosti zvýrazňovače</translation>
+    </message>
+    <message>
+        <source>Switch reading tone: Sepia, Dark or Normal</source>
+        <translation>Přepnout tón čtení: Sépie, Tmavý nebo Normální</translation>
+    </message>
+    <message>
+        <source>Exit</source>
+        <translation>Ukončit</translation>
+    </message>
+    <message>
+        <source>Exit reading mode (Esc)</source>
+        <translation>Ukončit režim čtení (Esc)</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pozastavit</translation>
+    </message>
+    <message>
+        <source>Pause reading aloud</source>
+        <translation>Pozastavit čtení nahlas</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>Pokračovat</translation>
+    </message>
+    <message>
+        <source>Resume reading aloud</source>
+        <translation>Pokračovat ve čtení nahlas</translation>
+    </message>
+    <message>
+        <source>Read aloud</source>
+        <translation>Číst nahlas</translation>
+    </message>
+    <message>
+        <source>Read the document aloud from this page</source>
+        <translation>Číst dokument nahlas od této stránky</translation>
+    </message>
+    <message>
+        <source>Sepia</source>
+        <translation>Sépie</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Tmavý</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Normální</translation>
     </message>
 </context>
 </TS>

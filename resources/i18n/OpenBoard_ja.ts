@@ -4820,6 +4820,14 @@ Download and install it now? Master Board saves your documents, closes and opens
         <source>Open</source>
         <translation>開く</translation>
     </message>
+    <message>
+        <source>Reading</source>
+        <translation>読書モード</translation>
+    </message>
+    <message>
+        <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
+        <translation>目に優しいセピア調のすっきりした読書画面（ページ表示・音声読み上げ・ハイライト付き）</translation>
+    </message>
 </context>
 <context>
     <name>UBMainWindow</name>
@@ -8395,6 +8403,117 @@ p, li { white-space: pre-wrap; }
     <message>
         <source>Open the folder</source>
         <translation>フォルダーを開く</translation>
+    </message>
+</context>
+<context>
+    <name>UBReadingMode</name>
+    <message>
+        <source>Text highlight</source>
+        <translation>テキストのハイライト</translation>
+    </message>
+    <message>
+        <source>Fit to the text size</source>
+        <translation>文字サイズに合わせる</translation>
+    </message>
+    <message>
+        <source>On a PDF, the band takes the height of the line of text, with a little margin.</source>
+        <translation>PDFではテキスト行の高さに少し余白を加えて合わせます。</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>高さ</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> pt</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>不透明度</translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>前のページ</translation>
+    </message>
+    <message>
+        <source>Type a page number and press Enter</source>
+        <translation>ページ番号を入力して Enter を押してください</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>次のページ</translation>
+    </message>
+    <message>
+        <source>Stop reading aloud</source>
+        <translation>読み上げを停止</translation>
+    </message>
+    <message>
+        <source>Read the next page</source>
+        <translation>次のページを読み上げ</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>ハイライト</translation>
+    </message>
+    <message>
+        <source>Highlight text (off: drag to pan the page)</source>
+        <translation>テキストをハイライト（オフ時：ドラッグでページ移動）</translation>
+    </message>
+    <message>
+        <source>Highlight color and options</source>
+        <translation>ハイライトの色と設定</translation>
+    </message>
+    <message>
+        <source>Switch reading tone: Sepia, Dark or Normal</source>
+        <translation>表示トーンを切替：セピア・ダーク・標準</translation>
+    </message>
+    <message>
+        <source>Exit</source>
+        <translation>終了</translation>
+    </message>
+    <message>
+        <source>Exit reading mode (Esc)</source>
+        <translation>読書モードを終了 (Esc)</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>一時停止</translation>
+    </message>
+    <message>
+        <source>Pause reading aloud</source>
+        <translation>読み上げを一時停止</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>再開</translation>
+    </message>
+    <message>
+        <source>Resume reading aloud</source>
+        <translation>読み上げを再開</translation>
+    </message>
+    <message>
+        <source>Read aloud</source>
+        <translation>音声読み上げ</translation>
+    </message>
+    <message>
+        <source>Read the document aloud from this page</source>
+        <translation>このページから文書を読み上げる</translation>
+    </message>
+    <message>
+        <source>Sepia</source>
+        <translation>セピア</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>ダーク</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>標準</translation>
     </message>
 </context>
 </TS>

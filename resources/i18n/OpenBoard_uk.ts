@@ -4739,6 +4739,14 @@ Download and install it now? Master Board saves your documents, closes and opens
         <source>Open</source>
         <translation>Відкрити</translation>
     </message>
+    <message>
+        <source>Reading</source>
+        <translation>Читання</translation>
+    </message>
+    <message>
+        <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
+        <translation>Чистий екран читання з теплим тоном сепії для очей, індикатором сторінок, читанням уголос і маркером</translation>
+    </message>
 </context>
 <context>
     <name>UBMainWindow</name>
@@ -8305,6 +8313,117 @@ p, li { white-space: pre-wrap; }
     <message>
         <source>Open the folder</source>
         <translation>Відкрити теку</translation>
+    </message>
+</context>
+<context>
+    <name>UBReadingMode</name>
+    <message>
+        <source>Text highlight</source>
+        <translation>Виділення тексту</translation>
+    </message>
+    <message>
+        <source>Fit to the text size</source>
+        <translation>За розміром шрифту</translation>
+    </message>
+    <message>
+        <source>On a PDF, the band takes the height of the line of text, with a little margin.</source>
+        <translation>У PDF смуга набуває висоти рядка тексту з невеликим відступом.</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Висота</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> pt</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>Непрозорість</translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>Попередня сторінка</translation>
+    </message>
+    <message>
+        <source>Type a page number and press Enter</source>
+        <translation>Введіть номер сторінки та натисніть Enter</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>Наступна сторінка</translation>
+    </message>
+    <message>
+        <source>Stop reading aloud</source>
+        <translation>Зупинити читання вголос</translation>
+    </message>
+    <message>
+        <source>Read the next page</source>
+        <translation>Читати наступну сторінку</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Виділити</translation>
+    </message>
+    <message>
+        <source>Highlight text (off: drag to pan the page)</source>
+        <translation>Виділення тексту (вимк.: перетягуйте сторінку)</translation>
+    </message>
+    <message>
+        <source>Highlight color and options</source>
+        <translation>Колір і параметри виділення</translation>
+    </message>
+    <message>
+        <source>Switch reading tone: Sepia, Dark or Normal</source>
+        <translation>Змінити тон читання: Сепія, Темний або Звичайний</translation>
+    </message>
+    <message>
+        <source>Exit</source>
+        <translation>Вийти</translation>
+    </message>
+    <message>
+        <source>Exit reading mode (Esc)</source>
+        <translation>Вийти з режиму читання (Esc)</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Пауза</translation>
+    </message>
+    <message>
+        <source>Pause reading aloud</source>
+        <translation>Призупинити читання вголос</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>Продовжити</translation>
+    </message>
+    <message>
+        <source>Resume reading aloud</source>
+        <translation>Продовжити читання вголос</translation>
+    </message>
+    <message>
+        <source>Read aloud</source>
+        <translation>Читати вголос</translation>
+    </message>
+    <message>
+        <source>Read the document aloud from this page</source>
+        <translation>Читати документ уголос із цієї сторінки</translation>
+    </message>
+    <message>
+        <source>Sepia</source>
+        <translation>Сепія</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Темний</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Звичайний</translation>
     </message>
 </context>
 </TS>

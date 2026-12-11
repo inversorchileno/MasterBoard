@@ -4730,6 +4730,14 @@ Download and install it now? Master Board saves your documents, closes and opens
         <source>Open</source>
         <translation>פתיחה</translation>
     </message>
+    <message>
+        <source>Reading</source>
+        <translation>קריאה</translation>
+    </message>
+    <message>
+        <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
+        <translation>מסך קריאה נקי בגוון ספיה לשמירה על העיניים, מחוון עמודים, הקראה בקול ומדגיש</translation>
+    </message>
 </context>
 <context>
     <name>UBMainWindow</name>
@@ -8258,6 +8266,117 @@ p, li { white-space: pre-wrap; }
     <message>
         <source>Open the folder</source>
         <translation>פתיחת התיקייה</translation>
+    </message>
+</context>
+<context>
+    <name>UBReadingMode</name>
+    <message>
+        <source>Text highlight</source>
+        <translation>הדגשת טקסט</translation>
+    </message>
+    <message>
+        <source>Fit to the text size</source>
+        <translation>התאמה לגודל הטקסט</translation>
+    </message>
+    <message>
+        <source>On a PDF, the band takes the height of the line of text, with a little margin.</source>
+        <translation>בקובץ PDF הפס מקבל את גובה שורת הטקסט עם שוליים קטנים.</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>גובה</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> pt</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>אטימות</translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>עמוד קודם</translation>
+    </message>
+    <message>
+        <source>Type a page number and press Enter</source>
+        <translation>הקלד מספר עמוד ולחץ Enter</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>עמוד הבא</translation>
+    </message>
+    <message>
+        <source>Stop reading aloud</source>
+        <translation>עצור הקראה</translation>
+    </message>
+    <message>
+        <source>Read the next page</source>
+        <translation>הקרא את העמוד הבא</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>הדגשה</translation>
+    </message>
+    <message>
+        <source>Highlight text (off: drag to pan the page)</source>
+        <translation>הדגשת טקסט (כבוי: גרור להזזת העמוד)</translation>
+    </message>
+    <message>
+        <source>Highlight color and options</source>
+        <translation>צבע ואפשרויות הדגשה</translation>
+    </message>
+    <message>
+        <source>Switch reading tone: Sepia, Dark or Normal</source>
+        <translation>החלף גוון קריאה: ספיה, כהה או רגיל</translation>
+    </message>
+    <message>
+        <source>Exit</source>
+        <translation>יציאה</translation>
+    </message>
+    <message>
+        <source>Exit reading mode (Esc)</source>
+        <translation>יציאה ממצב קריאה (Esc)</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>השהה</translation>
+    </message>
+    <message>
+        <source>Pause reading aloud</source>
+        <translation>השהה הקראה</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>המשך</translation>
+    </message>
+    <message>
+        <source>Resume reading aloud</source>
+        <translation>המשך הקראה</translation>
+    </message>
+    <message>
+        <source>Read aloud</source>
+        <translation>הקרא בקול</translation>
+    </message>
+    <message>
+        <source>Read the document aloud from this page</source>
+        <translation>הקרא את המסמך בקול מעמוד זה</translation>
+    </message>
+    <message>
+        <source>Sepia</source>
+        <translation>ספיה</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>כהה</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>רגיל</translation>
     </message>
 </context>
 </TS>

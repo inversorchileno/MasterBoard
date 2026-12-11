@@ -4733,6 +4733,14 @@ Download and install it now? Master Board saves your documents, closes and opens
         <source>Open</source>
         <translation>열기</translation>
     </message>
+    <message>
+        <source>Reading</source>
+        <translation>읽기 모드</translation>
+    </message>
+    <message>
+        <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
+        <translation>눈을 보호하는 세피아 톤, 페이지 표시, 소리 내어 읽기 및 형광펜이 있는 깔끔한 읽기 화면</translation>
+    </message>
 </context>
 <context>
     <name>UBMainWindow</name>
@@ -8267,6 +8275,117 @@ p, li { white-space: pre-wrap; }
     <message>
         <source>Open the folder</source>
         <translation>폴더 열기</translation>
+    </message>
+</context>
+<context>
+    <name>UBReadingMode</name>
+    <message>
+        <source>Text highlight</source>
+        <translation>텍스트 강조</translation>
+    </message>
+    <message>
+        <source>Fit to the text size</source>
+        <translation>글자 크기에 맞추기</translation>
+    </message>
+    <message>
+        <source>On a PDF, the band takes the height of the line of text, with a little margin.</source>
+        <translation>PDF에서는 약간의 여백을 두고 텍스트 줄 높이에 맞춥니다.</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>높이</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> pt</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>불투명도</translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>이전 페이지</translation>
+    </message>
+    <message>
+        <source>Type a page number and press Enter</source>
+        <translation>페이지 번호를 입력하고 Enter를 누르세요</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>다음 페이지</translation>
+    </message>
+    <message>
+        <source>Stop reading aloud</source>
+        <translation>소리 내어 읽기 중지</translation>
+    </message>
+    <message>
+        <source>Read the next page</source>
+        <translation>다음 페이지 읽기</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>강조</translation>
+    </message>
+    <message>
+        <source>Highlight text (off: drag to pan the page)</source>
+        <translation>텍스트 강조 (꺼짐: 드래그하여 페이지 이동)</translation>
+    </message>
+    <message>
+        <source>Highlight color and options</source>
+        <translation>강조 색상 및 옵션</translation>
+    </message>
+    <message>
+        <source>Switch reading tone: Sepia, Dark or Normal</source>
+        <translation>읽기 톤 전환: 세피아, 다크 또는 기본</translation>
+    </message>
+    <message>
+        <source>Exit</source>
+        <translation>종료</translation>
+    </message>
+    <message>
+        <source>Exit reading mode (Esc)</source>
+        <translation>읽기 모드 종료 (Esc)</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>일시 정지</translation>
+    </message>
+    <message>
+        <source>Pause reading aloud</source>
+        <translation>소리 내어 읽기 일시 정지</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>계속</translation>
+    </message>
+    <message>
+        <source>Resume reading aloud</source>
+        <translation>소리 내어 읽기 계속</translation>
+    </message>
+    <message>
+        <source>Read aloud</source>
+        <translation>소리 내어 읽기</translation>
+    </message>
+    <message>
+        <source>Read the document aloud from this page</source>
+        <translation>이 페이지부터 문서를 소리 내어 읽기</translation>
+    </message>
+    <message>
+        <source>Sepia</source>
+        <translation>세피아</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>다크</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>기본</translation>
     </message>
 </context>
 </TS>

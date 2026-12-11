@@ -4921,6 +4921,14 @@ Jetzt herunterladen und installieren? Master Board speichert Ihre Dokumente, sch
         <source>Open</source>
         <translation>Öffnen</translation>
     </message>
+    <message>
+        <source>Reading</source>
+        <translation>Lesemodus</translation>
+    </message>
+    <message>
+        <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
+        <translation>Aufgeräumte Leseansicht mit augenschonendem Sepia-Ton, Seitenanzeige, Vorlesen und Textmarker</translation>
+    </message>
 </context>
 <context>
     <name>UBMainWindow</name>
@@ -8544,6 +8552,117 @@ p, li { white-space: pre-wrap; }
     <message>
         <source>Open the folder</source>
         <translation>Ordner öffnen</translation>
+    </message>
+</context>
+<context>
+    <name>UBReadingMode</name>
+    <message>
+        <source>Text highlight</source>
+        <translation>Text hervorheben</translation>
+    </message>
+    <message>
+        <source>Fit to the text size</source>
+        <translation>An Schriftgröße anpassen</translation>
+    </message>
+    <message>
+        <source>On a PDF, the band takes the height of the line of text, with a little margin.</source>
+        <translation>In einer PDF-Datei übernimmt der Balken die Höhe der Textzeile mit etwas Rand.</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Höhe</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> pt</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>Deckkraft</translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>Vorherige Seite</translation>
+    </message>
+    <message>
+        <source>Type a page number and press Enter</source>
+        <translation>Seitenzahl eingeben und Eingabe drücken</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>Nächste Seite</translation>
+    </message>
+    <message>
+        <source>Stop reading aloud</source>
+        <translation>Vorlesen stoppen</translation>
+    </message>
+    <message>
+        <source>Read the next page</source>
+        <translation>Nächste Seite vorlesen</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Hervorheben</translation>
+    </message>
+    <message>
+        <source>Highlight text (off: drag to pan the page)</source>
+        <translation>Text hervorheben (aus: ziehen zum Verschieben der Seite)</translation>
+    </message>
+    <message>
+        <source>Highlight color and options</source>
+        <translation>Farbe und Optionen des Textmarkers</translation>
+    </message>
+    <message>
+        <source>Switch reading tone: Sepia, Dark or Normal</source>
+        <translation>Leseton wechseln: Sepia, Dunkel oder Normal</translation>
+    </message>
+    <message>
+        <source>Exit</source>
+        <translation>Beenden</translation>
+    </message>
+    <message>
+        <source>Exit reading mode (Esc)</source>
+        <translation>Lesemodus beenden (Esc)</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pause</translation>
+    </message>
+    <message>
+        <source>Pause reading aloud</source>
+        <translation>Vorlesen pausieren</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>Fortsetzen</translation>
+    </message>
+    <message>
+        <source>Resume reading aloud</source>
+        <translation>Vorlesen fortsetzen</translation>
+    </message>
+    <message>
+        <source>Read aloud</source>
+        <translation>Vorlesen</translation>
+    </message>
+    <message>
+        <source>Read the document aloud from this page</source>
+        <translation>Dokument ab dieser Seite vorlesen</translation>
+    </message>
+    <message>
+        <source>Sepia</source>
+        <translation>Sepia</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Dunkel</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Normal</translation>
     </message>
 </context>
 </TS>

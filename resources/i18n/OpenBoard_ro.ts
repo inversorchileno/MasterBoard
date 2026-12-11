@@ -4724,6 +4724,14 @@ O descărcați și instalați acum? Master Board vă salvează documentele, se �
         <source>Open</source>
         <translation>Deschide</translation>
     </message>
+    <message>
+        <source>Reading</source>
+        <translation>Citire</translation>
+    </message>
+    <message>
+        <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
+        <translation>Ecran curat de citire cu ton sepia pentru protecția ochilor, indicator de pagină, citire cu voce tare și evidențiator</translation>
+    </message>
 </context>
 <context>
     <name>UBMainWindow</name>
@@ -8258,6 +8266,117 @@ p, li { white-space: pre-wrap; }
     <message>
         <source>Open the folder</source>
         <translation>Deschide dosarul</translation>
+    </message>
+</context>
+<context>
+    <name>UBReadingMode</name>
+    <message>
+        <source>Text highlight</source>
+        <translation>Evidențiere text</translation>
+    </message>
+    <message>
+        <source>Fit to the text size</source>
+        <translation>Potrivește la dimensiunea textului</translation>
+    </message>
+    <message>
+        <source>On a PDF, the band takes the height of the line of text, with a little margin.</source>
+        <translation>Într-un PDF, banda preia înălțimea rândului de text cu o mică margine.</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Înălțime</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> pt</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>Opacitate</translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>Pagina anterioară</translation>
+    </message>
+    <message>
+        <source>Type a page number and press Enter</source>
+        <translation>Tastează numărul paginii și apasă Enter</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>Pagina următoare</translation>
+    </message>
+    <message>
+        <source>Stop reading aloud</source>
+        <translation>Oprește citirea cu voce tare</translation>
+    </message>
+    <message>
+        <source>Read the next page</source>
+        <translation>Citește pagina următoare</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Evidențiază</translation>
+    </message>
+    <message>
+        <source>Highlight text (off: drag to pan the page)</source>
+        <translation>Evidențiază textul (oprit: trage pentru a muta pagina)</translation>
+    </message>
+    <message>
+        <source>Highlight color and options</source>
+        <translation>Culoare și opțiuni de evidențiere</translation>
+    </message>
+    <message>
+        <source>Switch reading tone: Sepia, Dark or Normal</source>
+        <translation>Schimbă tonul de citire: Sepia, Întunecat sau Normal</translation>
+    </message>
+    <message>
+        <source>Exit</source>
+        <translation>Ieșire</translation>
+    </message>
+    <message>
+        <source>Exit reading mode (Esc)</source>
+        <translation>Ieși din modul citire (Esc)</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pauză</translation>
+    </message>
+    <message>
+        <source>Pause reading aloud</source>
+        <translation>Pune pauză citirii cu voce tare</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>Reia</translation>
+    </message>
+    <message>
+        <source>Resume reading aloud</source>
+        <translation>Reia citirea cu voce tare</translation>
+    </message>
+    <message>
+        <source>Read aloud</source>
+        <translation>Citește cu voce tare</translation>
+    </message>
+    <message>
+        <source>Read the document aloud from this page</source>
+        <translation>Citește documentul cu voce tare de la această pagină</translation>
+    </message>
+    <message>
+        <source>Sepia</source>
+        <translation>Sepia</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Întunecat</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Normal</translation>
     </message>
 </context>
 </TS>

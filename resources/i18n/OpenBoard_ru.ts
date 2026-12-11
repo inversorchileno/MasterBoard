@@ -4759,6 +4759,14 @@ Download and install it now? Master Board saves your documents, closes and opens
         <source>Open</source>
         <translation>Открыть</translation>
     </message>
+    <message>
+        <source>Reading</source>
+        <translation>Чтение</translation>
+    </message>
+    <message>
+        <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
+        <translation>Чистый экран чтения с мягким оттенком сепии для глаз, индикатором страниц, чтением вслух и маркером</translation>
+    </message>
 </context>
 <context>
     <name>UBMainWindow</name>
@@ -8325,6 +8333,117 @@ p, li { white-space: pre-wrap; }
     <message>
         <source>Open the folder</source>
         <translation>Открыть папку</translation>
+    </message>
+</context>
+<context>
+    <name>UBReadingMode</name>
+    <message>
+        <source>Text highlight</source>
+        <translation>Выделение текста</translation>
+    </message>
+    <message>
+        <source>Fit to the text size</source>
+        <translation>По размеру шрифта</translation>
+    </message>
+    <message>
+        <source>On a PDF, the band takes the height of the line of text, with a little margin.</source>
+        <translation>В PDF полоса подстраивается под высоту строки текста с небольшим отступом.</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Высота</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> pt</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>Непрозрачность</translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>Предыдущая страница</translation>
+    </message>
+    <message>
+        <source>Type a page number and press Enter</source>
+        <translation>Введите номер страницы и нажмите Enter</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>Следующая страница</translation>
+    </message>
+    <message>
+        <source>Stop reading aloud</source>
+        <translation>Остановить чтение вслух</translation>
+    </message>
+    <message>
+        <source>Read the next page</source>
+        <translation>Читать следующую страницу</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Выделить</translation>
+    </message>
+    <message>
+        <source>Highlight text (off: drag to pan the page)</source>
+        <translation>Выделение текста (выкл.: перетаскивайте страницу)</translation>
+    </message>
+    <message>
+        <source>Highlight color and options</source>
+        <translation>Цвет и настройки выделения</translation>
+    </message>
+    <message>
+        <source>Switch reading tone: Sepia, Dark or Normal</source>
+        <translation>Сменить тон чтения: Сепия, Тёмный или Обычный</translation>
+    </message>
+    <message>
+        <source>Exit</source>
+        <translation>Выход</translation>
+    </message>
+    <message>
+        <source>Exit reading mode (Esc)</source>
+        <translation>Выйти из режима чтения (Esc)</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Пауза</translation>
+    </message>
+    <message>
+        <source>Pause reading aloud</source>
+        <translation>Приостановить чтение вслух</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>Продолжить</translation>
+    </message>
+    <message>
+        <source>Resume reading aloud</source>
+        <translation>Продолжить чтение вслух</translation>
+    </message>
+    <message>
+        <source>Read aloud</source>
+        <translation>Читать вслух</translation>
+    </message>
+    <message>
+        <source>Read the document aloud from this page</source>
+        <translation>Читать документ вслух с этой страницы</translation>
+    </message>
+    <message>
+        <source>Sepia</source>
+        <translation>Сепия</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Тёмный</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Обычный</translation>
     </message>
 </context>
 </TS>

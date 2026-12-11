@@ -4808,6 +4808,14 @@ Scaricarla e installarla ora? Master Board salva i tuoi documenti, si chiude e s
         <source>Open</source>
         <translation>Apri</translation>
     </message>
+    <message>
+        <source>Reading</source>
+        <translation>Lettura</translation>
+    </message>
+    <message>
+        <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
+        <translation>Schermata di lettura pulita con tono seppia riposante, indicatore di pagina, lettura ad alta voce ed evidenziatore</translation>
+    </message>
 </context>
 <context>
     <name>UBMainWindow</name>
@@ -8390,6 +8398,117 @@ p, li { white-space: pre-wrap; }
     <message>
         <source>Open the folder</source>
         <translation>Apri la cartella</translation>
+    </message>
+</context>
+<context>
+    <name>UBReadingMode</name>
+    <message>
+        <source>Text highlight</source>
+        <translation>Evidenzia testo</translation>
+    </message>
+    <message>
+        <source>Fit to the text size</source>
+        <translation>Adatta alla dimensione del testo</translation>
+    </message>
+    <message>
+        <source>On a PDF, the band takes the height of the line of text, with a little margin.</source>
+        <translation>In un PDF la banda prende l'altezza della riga di testo, con un piccolo margine.</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Altezza</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> pt</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>Opacità</translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>Pagina precedente</translation>
+    </message>
+    <message>
+        <source>Type a page number and press Enter</source>
+        <translation>Digita un numero di pagina e premi Invio</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>Pagina successiva</translation>
+    </message>
+    <message>
+        <source>Stop reading aloud</source>
+        <translation>Ferma la lettura ad alta voce</translation>
+    </message>
+    <message>
+        <source>Read the next page</source>
+        <translation>Leggi la pagina successiva</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Evidenzia</translation>
+    </message>
+    <message>
+        <source>Highlight text (off: drag to pan the page)</source>
+        <translation>Evidenzia testo (spento: trascina per spostare la pagina)</translation>
+    </message>
+    <message>
+        <source>Highlight color and options</source>
+        <translation>Colore e opzioni dell'evidenziatore</translation>
+    </message>
+    <message>
+        <source>Switch reading tone: Sepia, Dark or Normal</source>
+        <translation>Cambia tono di lettura: Seppia, Scuro o Normale</translation>
+    </message>
+    <message>
+        <source>Exit</source>
+        <translation>Esci</translation>
+    </message>
+    <message>
+        <source>Exit reading mode (Esc)</source>
+        <translation>Esci dalla modalità lettura (Esc)</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pausa</translation>
+    </message>
+    <message>
+        <source>Pause reading aloud</source>
+        <translation>Metti in pausa la lettura ad alta voce</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>Riprendi</translation>
+    </message>
+    <message>
+        <source>Resume reading aloud</source>
+        <translation>Riprendi la lettura ad alta voce</translation>
+    </message>
+    <message>
+        <source>Read aloud</source>
+        <translation>Leggi ad alta voce</translation>
+    </message>
+    <message>
+        <source>Read the document aloud from this page</source>
+        <translation>Leggi il documento ad alta voce da questa pagina</translation>
+    </message>
+    <message>
+        <source>Sepia</source>
+        <translation>Seppia</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Scuro</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Normale</translation>
     </message>
 </context>
 </TS>

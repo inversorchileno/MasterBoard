@@ -4730,6 +4730,14 @@ Laste ned og installere nå? Master Board lagrer dokumentene, lukkes og åpnes i
         <source>Open</source>
         <translation>Åpne</translation>
     </message>
+    <message>
+        <source>Reading</source>
+        <translation>Lesemodus</translation>
+    </message>
+    <message>
+        <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
+        <translation>Ren leseskjerm med øyevennlig sepiatone, sidevisning, høytlesning og markering</translation>
+    </message>
 </context>
 <context>
     <name>UBMainWindow</name>
@@ -8259,6 +8267,117 @@ p, li { white-space: pre-wrap; }
     <message>
         <source>Open the folder</source>
         <translation>Åpne mappen</translation>
+    </message>
+</context>
+<context>
+    <name>UBReadingMode</name>
+    <message>
+        <source>Text highlight</source>
+        <translation>Uthev tekst</translation>
+    </message>
+    <message>
+        <source>Fit to the text size</source>
+        <translation>Tilpass til tekststørrelse</translation>
+    </message>
+    <message>
+        <source>On a PDF, the band takes the height of the line of text, with a little margin.</source>
+        <translation>I en PDF får båndet høyden til tekstlinjen med en liten marg.</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Høyde</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> pt</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>Ugjennomsiktighet</translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>Forrige side</translation>
+    </message>
+    <message>
+        <source>Type a page number and press Enter</source>
+        <translation>Skriv inn et sidetall og trykk Enter</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>Neste side</translation>
+    </message>
+    <message>
+        <source>Stop reading aloud</source>
+        <translation>Stopp høytlesning</translation>
+    </message>
+    <message>
+        <source>Read the next page</source>
+        <translation>Les neste side</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Uthev</translation>
+    </message>
+    <message>
+        <source>Highlight text (off: drag to pan the page)</source>
+        <translation>Uthev tekst (av: dra for å flytte siden)</translation>
+    </message>
+    <message>
+        <source>Highlight color and options</source>
+        <translation>Farge og valg for utheving</translation>
+    </message>
+    <message>
+        <source>Switch reading tone: Sepia, Dark or Normal</source>
+        <translation>Bytt lesetone: Sepia, Mørk eller Normal</translation>
+    </message>
+    <message>
+        <source>Exit</source>
+        <translation>Avslutt</translation>
+    </message>
+    <message>
+        <source>Exit reading mode (Esc)</source>
+        <translation>Avslutt lesemodus (Esc)</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pause</translation>
+    </message>
+    <message>
+        <source>Pause reading aloud</source>
+        <translation>Sett høytlesning på pause</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>Fortsett</translation>
+    </message>
+    <message>
+        <source>Resume reading aloud</source>
+        <translation>Fortsett høytlesning</translation>
+    </message>
+    <message>
+        <source>Read aloud</source>
+        <translation>Les høyt</translation>
+    </message>
+    <message>
+        <source>Read the document aloud from this page</source>
+        <translation>Les dokumentet høyt fra denne siden</translation>
+    </message>
+    <message>
+        <source>Sepia</source>
+        <translation>Sepia</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Mørk</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Normal</translation>
     </message>
 </context>
 </TS>

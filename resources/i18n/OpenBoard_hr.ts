@@ -4813,6 +4813,14 @@ Preuzeti i instalirati sada? Master Board sprema dokumente, zatvara se i ponovno
         <source>Open</source>
         <translation>Otvori</translation>
     </message>
+    <message>
+        <source>Reading</source>
+        <translation>Čitanje</translation>
+    </message>
+    <message>
+        <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
+        <translation>Čist zaslon za čitanje sa sepija tonom za oči, pokazivačem stranica, čitanjem naglas i markerom</translation>
+    </message>
 </context>
 <context>
     <name>UBMainWindow</name>
@@ -8585,6 +8593,117 @@ p, li { white-space: pre-wrap; }
     <message>
         <source>Open the folder</source>
         <translation>Otvori mapu</translation>
+    </message>
+</context>
+<context>
+    <name>UBReadingMode</name>
+    <message>
+        <source>Text highlight</source>
+        <translation>Isticanje teksta</translation>
+    </message>
+    <message>
+        <source>Fit to the text size</source>
+        <translation>Prilagodi veličini teksta</translation>
+    </message>
+    <message>
+        <source>On a PDF, the band takes the height of the line of text, with a little margin.</source>
+        <translation>U PDF-u traka preuzima visinu retka teksta uz mali rub.</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Visina</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> pt</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>Neprozirnost</translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>Prethodna stranica</translation>
+    </message>
+    <message>
+        <source>Type a page number and press Enter</source>
+        <translation>Upišite broj stranice i pritisnite Enter</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>Sljedeća stranica</translation>
+    </message>
+    <message>
+        <source>Stop reading aloud</source>
+        <translation>Zaustavi čitanje naglas</translation>
+    </message>
+    <message>
+        <source>Read the next page</source>
+        <translation>Čitaj sljedeću stranicu</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Istakni</translation>
+    </message>
+    <message>
+        <source>Highlight text (off: drag to pan the page)</source>
+        <translation>Istakni tekst (isključeno: povucite za pomicanje stranice)</translation>
+    </message>
+    <message>
+        <source>Highlight color and options</source>
+        <translation>Boja i opcije isticanja</translation>
+    </message>
+    <message>
+        <source>Switch reading tone: Sepia, Dark or Normal</source>
+        <translation>Promijeni ton čitanja: Sepija, Tamno ili Normalno</translation>
+    </message>
+    <message>
+        <source>Exit</source>
+        <translation>Izlaz</translation>
+    </message>
+    <message>
+        <source>Exit reading mode (Esc)</source>
+        <translation>Izađi iz načina čitanja (Esc)</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pauza</translation>
+    </message>
+    <message>
+        <source>Pause reading aloud</source>
+        <translation>Pauziraj čitanje naglas</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>Nastavi</translation>
+    </message>
+    <message>
+        <source>Resume reading aloud</source>
+        <translation>Nastavi čitanje naglas</translation>
+    </message>
+    <message>
+        <source>Read aloud</source>
+        <translation>Čitaj naglas</translation>
+    </message>
+    <message>
+        <source>Read the document aloud from this page</source>
+        <translation>Čitaj dokument naglas od ove stranice</translation>
+    </message>
+    <message>
+        <source>Sepia</source>
+        <translation>Sepija</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Tamno</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Normalno</translation>
     </message>
 </context>
 </TS>

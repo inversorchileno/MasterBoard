@@ -4720,6 +4720,14 @@ Nu downloaden en installeren? Master Board slaat je documenten op, sluit en open
         <source>Open</source>
         <translation>Openen</translation>
     </message>
+    <message>
+        <source>Reading</source>
+        <translation>Leesmodus</translation>
+    </message>
+    <message>
+        <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
+        <translation>Rustig leesscherm met oogvriendelijke sepiatint, paginanummer, voorlezen en markeerstift</translation>
+    </message>
 </context>
 <context>
     <name>UBMainWindow</name>
@@ -8247,6 +8255,117 @@ p, li { white-space: pre-wrap; }
     <message>
         <source>Open the folder</source>
         <translation>De map openen</translation>
+    </message>
+</context>
+<context>
+    <name>UBReadingMode</name>
+    <message>
+        <source>Text highlight</source>
+        <translation>Tekst markeren</translation>
+    </message>
+    <message>
+        <source>Fit to the text size</source>
+        <translation>Aanpassen aan tekstgrootte</translation>
+    </message>
+    <message>
+        <source>On a PDF, the band takes the height of the line of text, with a little margin.</source>
+        <translation>In een PDF neemt de balk de hoogte van de tekstregel met een kleine marge.</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Hoogte</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> pt</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>Dekking</translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>Vorige pagina</translation>
+    </message>
+    <message>
+        <source>Type a page number and press Enter</source>
+        <translation>Typ een paginanummer en druk op Enter</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>Volgende pagina</translation>
+    </message>
+    <message>
+        <source>Stop reading aloud</source>
+        <translation>Voorlezen stoppen</translation>
+    </message>
+    <message>
+        <source>Read the next page</source>
+        <translation>Volgende pagina voorlezen</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Markeren</translation>
+    </message>
+    <message>
+        <source>Highlight text (off: drag to pan the page)</source>
+        <translation>Tekst markeren (uit: sleep om de pagina te verschuiven)</translation>
+    </message>
+    <message>
+        <source>Highlight color and options</source>
+        <translation>Kleur en opties voor markeren</translation>
+    </message>
+    <message>
+        <source>Switch reading tone: Sepia, Dark or Normal</source>
+        <translation>Leestint wisselen: Sepia, Donker of Normaal</translation>
+    </message>
+    <message>
+        <source>Exit</source>
+        <translation>Sluiten</translation>
+    </message>
+    <message>
+        <source>Exit reading mode (Esc)</source>
+        <translation>Leesmodus verlaten (Esc)</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pauzeren</translation>
+    </message>
+    <message>
+        <source>Pause reading aloud</source>
+        <translation>Voorlezen pauzeren</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>Hervatten</translation>
+    </message>
+    <message>
+        <source>Resume reading aloud</source>
+        <translation>Voorlezen hervatten</translation>
+    </message>
+    <message>
+        <source>Read aloud</source>
+        <translation>Voorlezen</translation>
+    </message>
+    <message>
+        <source>Read the document aloud from this page</source>
+        <translation>Document voorlezen vanaf deze pagina</translation>
+    </message>
+    <message>
+        <source>Sepia</source>
+        <translation>Sepia</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Donker</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Normaal</translation>
     </message>
 </context>
 </TS>

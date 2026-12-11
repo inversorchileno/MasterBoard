@@ -4758,6 +4758,14 @@ Download and install it now? Master Board saves your documents, closes and opens
         <source>Open</source>
         <translation>Άνοιγμα</translation>
     </message>
+    <message>
+        <source>Reading</source>
+        <translation>Ανάγνωση</translation>
+    </message>
+    <message>
+        <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
+        <translation>Καθαρή οθόνη ανάγνωσης με απαλή απόχρωση σέπια για τα μάτια, ένδειξη σελίδας, ανάγνωση και υπογραμμιστή</translation>
+    </message>
 </context>
 <context>
     <name>UBMainWindow</name>
@@ -8328,6 +8336,117 @@ p, li { white-space: pre-wrap; }
     <message>
         <source>Open the folder</source>
         <translation>Άνοιγμα του φακέλου</translation>
+    </message>
+</context>
+<context>
+    <name>UBReadingMode</name>
+    <message>
+        <source>Text highlight</source>
+        <translation>Επισήμανση κειμένου</translation>
+    </message>
+    <message>
+        <source>Fit to the text size</source>
+        <translation>Προσαρμογή στο μέγεθος κειμένου</translation>
+    </message>
+    <message>
+        <source>On a PDF, the band takes the height of the line of text, with a little margin.</source>
+        <translation>Σε PDF η λωρίδα παίρνει το ύψος της γραμμής κειμένου με μικρό περιθώριο.</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Ύψος</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> pt</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>Αδιαφάνεια</translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>Προηγούμενη σελίδα</translation>
+    </message>
+    <message>
+        <source>Type a page number and press Enter</source>
+        <translation>Πληκτρολογήστε αριθμό σελίδας και πατήστε Enter</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>Επόμενη σελίδα</translation>
+    </message>
+    <message>
+        <source>Stop reading aloud</source>
+        <translation>Διακοπή ανάγνωσης</translation>
+    </message>
+    <message>
+        <source>Read the next page</source>
+        <translation>Ανάγνωση επόμενης σελίδας</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Επισήμανση</translation>
+    </message>
+    <message>
+        <source>Highlight text (off: drag to pan the page)</source>
+        <translation>Επισήμανση κειμένου (ανενεργό: σύρετε για μετακίνηση της σελίδας)</translation>
+    </message>
+    <message>
+        <source>Highlight color and options</source>
+        <translation>Χρώμα και επιλογές επισήμανσης</translation>
+    </message>
+    <message>
+        <source>Switch reading tone: Sepia, Dark or Normal</source>
+        <translation>Αλλαγή τόνου ανάγνωσης: Σέπια, Σκούρο ή Κανονικό</translation>
+    </message>
+    <message>
+        <source>Exit</source>
+        <translation>Έξοδος</translation>
+    </message>
+    <message>
+        <source>Exit reading mode (Esc)</source>
+        <translation>Έξοδος από τη λειτουργία ανάγνωσης (Esc)</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Παύση</translation>
+    </message>
+    <message>
+        <source>Pause reading aloud</source>
+        <translation>Παύση ανάγνωσης</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>Συνέχεια</translation>
+    </message>
+    <message>
+        <source>Resume reading aloud</source>
+        <translation>Συνέχεια ανάγνωσης</translation>
+    </message>
+    <message>
+        <source>Read aloud</source>
+        <translation>Ανάγνωση</translation>
+    </message>
+    <message>
+        <source>Read the document aloud from this page</source>
+        <translation>Ανάγνωση του εγγράφου από αυτή τη σελίδα</translation>
+    </message>
+    <message>
+        <source>Sepia</source>
+        <translation>Σέπια</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Σκούρο</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Κανονικό</translation>
     </message>
 </context>
 </TS>

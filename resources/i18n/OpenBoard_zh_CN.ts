@@ -4878,6 +4878,14 @@ Download and install it now? Master Board saves your documents, closes and opens
         <source>Open</source>
         <translation>打开</translation>
     </message>
+    <message>
+        <source>Reading</source>
+        <translation>阅读模式</translation>
+    </message>
+    <message>
+        <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
+        <translation>简洁的护眼护目阅读界面，带护眼泛黄护眼色、页码显示、朗读和高亮工具</translation>
+    </message>
 </context>
 <context>
     <name>UBMainWindow</name>
@@ -8496,6 +8504,117 @@ p, li { white-space: pre-wrap; }
     <message>
         <source>Open the folder</source>
         <translation>打开文件夹</translation>
+    </message>
+</context>
+<context>
+    <name>UBReadingMode</name>
+    <message>
+        <source>Text highlight</source>
+        <translation>高亮文本</translation>
+    </message>
+    <message>
+        <source>Fit to the text size</source>
+        <translation>适应文字大小</translation>
+    </message>
+    <message>
+        <source>On a PDF, the band takes the height of the line of text, with a little margin.</source>
+        <translation>在 PDF 中，高亮条会自动匹配文字行高并留出少量边距。</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>高度</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> pt</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>不透明度</translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>上一页</translation>
+    </message>
+    <message>
+        <source>Type a page number and press Enter</source>
+        <translation>输入页码并按回车键</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>下一页</translation>
+    </message>
+    <message>
+        <source>Stop reading aloud</source>
+        <translation>停止朗读</translation>
+    </message>
+    <message>
+        <source>Read the next page</source>
+        <translation>朗读下一页</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>高亮</translation>
+    </message>
+    <message>
+        <source>Highlight text (off: drag to pan the page)</source>
+        <translation>高亮文本（关闭时：拖动可移动页面）</translation>
+    </message>
+    <message>
+        <source>Highlight color and options</source>
+        <translation>高亮颜色与选项</translation>
+    </message>
+    <message>
+        <source>Switch reading tone: Sepia, Dark or Normal</source>
+        <translation>切换阅读色调：护眼、深色或正常</translation>
+    </message>
+    <message>
+        <source>Exit</source>
+        <translation>退出</translation>
+    </message>
+    <message>
+        <source>Exit reading mode (Esc)</source>
+        <translation>退出阅读模式 (Esc)</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>暂停</translation>
+    </message>
+    <message>
+        <source>Pause reading aloud</source>
+        <translation>暂停朗读</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>继续</translation>
+    </message>
+    <message>
+        <source>Resume reading aloud</source>
+        <translation>继续朗读</translation>
+    </message>
+    <message>
+        <source>Read aloud</source>
+        <translation>朗读</translation>
+    </message>
+    <message>
+        <source>Read the document aloud from this page</source>
+        <translation>从当前页开始朗读文档</translation>
+    </message>
+    <message>
+        <source>Sepia</source>
+        <translation>护眼</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>深色</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>正常</translation>
     </message>
 </context>
 </TS>

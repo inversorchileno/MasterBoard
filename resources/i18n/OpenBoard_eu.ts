@@ -4916,6 +4916,14 @@ Orain deskargatu eta instalatu? Master Board-ek dokumentuak gordetzen ditu, itxi
         <source>Open</source>
         <translation>Ireki</translation>
     </message>
+    <message>
+        <source>Reading</source>
+        <translation>Irakurketa</translation>
+    </message>
+    <message>
+        <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
+        <translation>Irakurketa-pantaila garbia sepia tonuarekin, orrialde-adierazlearekin, ozenki irakurtzearekin eta nabarmendzailearekin</translation>
+    </message>
 </context>
 <context>
     <name>UBMainWindow</name>
@@ -8614,6 +8622,117 @@ p, li { white-space: pre-wrap; }
     <message>
         <source>Open the folder</source>
         <translation>Ireki karpeta</translation>
+    </message>
+</context>
+<context>
+    <name>UBReadingMode</name>
+    <message>
+        <source>Text highlight</source>
+        <translation>Testua nabarmendu</translation>
+    </message>
+    <message>
+        <source>Fit to the text size</source>
+        <translation>Egokitu testuaren tamainara</translation>
+    </message>
+    <message>
+        <source>On a PDF, the band takes the height of the line of text, with a little margin.</source>
+        <translation>PDF batean, bandak testu-lerroaren altuera hartzen du, marjina txiki batekin.</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Altuera</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> pt</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>Opakutasuna</translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>Aurreko orrialdea</translation>
+    </message>
+    <message>
+        <source>Type a page number and press Enter</source>
+        <translation>Idatzi orrialde-zenbakia eta sakatu Sartu</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>Hurrengo orrialdea</translation>
+    </message>
+    <message>
+        <source>Stop reading aloud</source>
+        <translation>Gelditu ozenki irakurtzea</translation>
+    </message>
+    <message>
+        <source>Read the next page</source>
+        <translation>Irakurri hurrengo orrialdea</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Nabarmendu</translation>
+    </message>
+    <message>
+        <source>Highlight text (off: drag to pan the page)</source>
+        <translation>Testua nabarmendu (itzalita: arrastatu orrialdea mugitzeko)</translation>
+    </message>
+    <message>
+        <source>Highlight color and options</source>
+        <translation>Nabarmendzailearen kolorea eta aukerak</translation>
+    </message>
+    <message>
+        <source>Switch reading tone: Sepia, Dark or Normal</source>
+        <translation>Aldatu irakurketa-tonua: Sepia, Iluna edo Arrunta</translation>
+    </message>
+    <message>
+        <source>Exit</source>
+        <translation>Irten</translation>
+    </message>
+    <message>
+        <source>Exit reading mode (Esc)</source>
+        <translation>Irten irakurketa modutik (Esc)</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pausatu</translation>
+    </message>
+    <message>
+        <source>Pause reading aloud</source>
+        <translation>Pausatu ozenki irakurtzea</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>Jarraitu</translation>
+    </message>
+    <message>
+        <source>Resume reading aloud</source>
+        <translation>Jarraitu ozenki irakurtzen</translation>
+    </message>
+    <message>
+        <source>Read aloud</source>
+        <translation>Ozenki irakurri</translation>
+    </message>
+    <message>
+        <source>Read the document aloud from this page</source>
+        <translation>Irakurri dokumentua ozenki orrialde honetatik</translation>
+    </message>
+    <message>
+        <source>Sepia</source>
+        <translation>Sepia</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Iluna</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Arrunta</translation>
     </message>
 </context>
 </TS>

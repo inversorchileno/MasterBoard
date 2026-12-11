@@ -4745,6 +4745,14 @@ Download and install it now? Master Board saves your documents, closes and opens
         <source>Open</source>
         <translation>فتح</translation>
     </message>
+    <message>
+        <source>Reading</source>
+        <translation>القراءة</translation>
+    </message>
+    <message>
+        <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
+        <translation>شاشة قراءة نظيفة بلون سيبيا مريح للعين مع مؤشر الصفحات والقراءة الصوتية والتمييز</translation>
+    </message>
 </context>
 <context>
     <name>UBMainWindow</name>
@@ -8275,6 +8283,117 @@ p, li { white-space: pre-wrap; }
     <message>
         <source>Open the folder</source>
         <translation>فتح المجلد</translation>
+    </message>
+</context>
+<context>
+    <name>UBReadingMode</name>
+    <message>
+        <source>Text highlight</source>
+        <translation>تمييز النص</translation>
+    </message>
+    <message>
+        <source>Fit to the text size</source>
+        <translation>ملاءمة حجم الخط</translation>
+    </message>
+    <message>
+        <source>On a PDF, the band takes the height of the line of text, with a little margin.</source>
+        <translation>في ملف PDF يأخذ الشريط ارتفاع سطر النص مع هامش صغير.</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>الارتفاع</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> pt</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>الشفافية</translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>الصفحة السابقة</translation>
+    </message>
+    <message>
+        <source>Type a page number and press Enter</source>
+        <translation>اكتب رقم الصفحة واضغط Enter</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>الصفحة التالية</translation>
+    </message>
+    <message>
+        <source>Stop reading aloud</source>
+        <translation>إيقاف القراءة الصوتية</translation>
+    </message>
+    <message>
+        <source>Read the next page</source>
+        <translation>قراءة الصفحة التالية</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>تمييز</translation>
+    </message>
+    <message>
+        <source>Highlight text (off: drag to pan the page)</source>
+        <translation>تمييز النص (عند الإيقاف: اسحب لتحريك الصفحة)</translation>
+    </message>
+    <message>
+        <source>Highlight color and options</source>
+        <translation>لون وخيارات التمييز</translation>
+    </message>
+    <message>
+        <source>Switch reading tone: Sepia, Dark or Normal</source>
+        <translation>تبديل لون القراءة: سيبيا أو داكن أو عادي</translation>
+    </message>
+    <message>
+        <source>Exit</source>
+        <translation>خروج</translation>
+    </message>
+    <message>
+        <source>Exit reading mode (Esc)</source>
+        <translation>الخروج من وضع القراءة (Esc)</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>إيقاف مؤقت</translation>
+    </message>
+    <message>
+        <source>Pause reading aloud</source>
+        <translation>إيقاف القراءة الصوتية مؤقتاً</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>استئناف</translation>
+    </message>
+    <message>
+        <source>Resume reading aloud</source>
+        <translation>استئناف القراءة الصوتية</translation>
+    </message>
+    <message>
+        <source>Read aloud</source>
+        <translation>قراءة صوتية</translation>
+    </message>
+    <message>
+        <source>Read the document aloud from this page</source>
+        <translation>قراءة المستند بصوت عالٍ من هذه الصفحة</translation>
+    </message>
+    <message>
+        <source>Sepia</source>
+        <translation>سيبيا</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>داكن</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>عادي</translation>
     </message>
 </context>
 </TS>

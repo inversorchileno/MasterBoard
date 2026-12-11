@@ -4823,6 +4823,14 @@ Letölti és telepíti most? A Master Board menti a dokumentumokat, bezárul és
         <source>Open</source>
         <translation>Megnyitás</translation>
     </message>
+    <message>
+        <source>Reading</source>
+        <translation>Olvasás</translation>
+    </message>
+    <message>
+        <source>Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter</source>
+        <translation>Letisztult olvasási nézet szemkímélő szépia árnyalattal, oldalszámmal, felolvasással és kiemelővel</translation>
+    </message>
 </context>
 <context>
     <name>UBMainWindow</name>
@@ -8408,6 +8416,117 @@ p, li { white-space: pre-wrap; }
     <message>
         <source>Open the folder</source>
         <translation>Mappa megnyitása</translation>
+    </message>
+</context>
+<context>
+    <name>UBReadingMode</name>
+    <message>
+        <source>Text highlight</source>
+        <translation>Szövegkiemelés</translation>
+    </message>
+    <message>
+        <source>Fit to the text size</source>
+        <translation>Igazítás a betűmérethez</translation>
+    </message>
+    <message>
+        <source>On a PDF, the band takes the height of the line of text, with a little margin.</source>
+        <translation>PDF esetén a sáv felveszi a szövegsor magasságát egy kis margóval.</translation>
+    </message>
+    <message>
+        <source>Height</source>
+        <translation>Magasság</translation>
+    </message>
+    <message>
+        <source> pt</source>
+        <translation> pt</translation>
+    </message>
+    <message>
+        <source>Opacity</source>
+        <translation>Átlátszatlanság</translation>
+    </message>
+    <message>
+        <source> %</source>
+        <translation> %</translation>
+    </message>
+    <message>
+        <source>Previous page</source>
+        <translation>Előző oldal</translation>
+    </message>
+    <message>
+        <source>Type a page number and press Enter</source>
+        <translation>Írjon be egy oldalszámot, majd nyomjon Entert</translation>
+    </message>
+    <message>
+        <source>Next page</source>
+        <translation>Következő oldal</translation>
+    </message>
+    <message>
+        <source>Stop reading aloud</source>
+        <translation>Felolvasás leállítása</translation>
+    </message>
+    <message>
+        <source>Read the next page</source>
+        <translation>Következő oldal felolvasása</translation>
+    </message>
+    <message>
+        <source>Highlight</source>
+        <translation>Kiemelés</translation>
+    </message>
+    <message>
+        <source>Highlight text (off: drag to pan the page)</source>
+        <translation>Szöveg kiemelése (kikapcsolva: húzással görgetheti az oldalt)</translation>
+    </message>
+    <message>
+        <source>Highlight color and options</source>
+        <translation>Kiemelő színe és beállításai</translation>
+    </message>
+    <message>
+        <source>Switch reading tone: Sepia, Dark or Normal</source>
+        <translation>Olvasási tónus váltása: Szépia, Sötét vagy Normál</translation>
+    </message>
+    <message>
+        <source>Exit</source>
+        <translation>Kilépés</translation>
+    </message>
+    <message>
+        <source>Exit reading mode (Esc)</source>
+        <translation>Kilépés az olvasási módból (Esc)</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Szünet</translation>
+    </message>
+    <message>
+        <source>Pause reading aloud</source>
+        <translation>Felolvasás szüneteltetése</translation>
+    </message>
+    <message>
+        <source>Resume</source>
+        <translation>Folytatás</translation>
+    </message>
+    <message>
+        <source>Resume reading aloud</source>
+        <translation>Felolvasás folytatása</translation>
+    </message>
+    <message>
+        <source>Read aloud</source>
+        <translation>Felolvasás</translation>
+    </message>
+    <message>
+        <source>Read the document aloud from this page</source>
+        <translation>Dokumentum felolvasása ettől az oldaltól</translation>
+    </message>
+    <message>
+        <source>Sepia</source>
+        <translation>Szépia</translation>
+    </message>
+    <message>
+        <source>Dark</source>
+        <translation>Sötét</translation>
+    </message>
+    <message>
+        <source>Normal</source>
+        <translation>Normál</translation>
     </message>
 </context>
 </TS>
