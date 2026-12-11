@@ -5,6 +5,7 @@ HEADERS      += src/board/UBBoardController.h \
                 src/board/UBDocumentPrinter.h \
                 src/board/UBPageExtractor.h \
                 src/board/UBDualBoard.h \
+                src/board/UBReadingMode.h \
                 src/board/UBComments.h \
                 src/board/UBPageRotation.h \
                 src/board/UBBoardView.h \
@@ -17,6 +18,7 @@ SOURCES      += src/board/UBBoardController.cpp \
                 src/board/UBDocumentPrinter.cpp \
                 src/board/UBPageExtractor.cpp \
                 src/board/UBDualBoard.cpp \
+                src/board/UBReadingMode.cpp \
                 src/board/UBComments.cpp \
                 src/board/UBPageRotation.cpp \
                 src/board/UBBoardView.cpp \

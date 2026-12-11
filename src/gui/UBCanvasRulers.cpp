@@ -42,6 +42,7 @@ static constexpr int sThickness = 24;
 
 static QPointer<UBCanvasRulers> sTop;
 static QPointer<UBCanvasRulers> sLeft;
+static bool sSuppressed = false;
 
 void UBCanvasRulers::setShown(bool shown)
 {
@@ -58,13 +59,27 @@ void UBCanvasRulers::setShown(bool shown)
     {
         if (ruler)
         {
-            ruler->setVisible(shown);
+            ruler->setVisible(shown && !sSuppressed);
         }
     }
 
     if (UBBoardPaletteManager* palettes = UBApplication::boardController->paletteManager())
     {
         palettes->placeZoomPalette();
+    }
+}
+
+void UBCanvasRulers::setSuppressed(bool suppressed)
+{
+    sSuppressed = suppressed;
+    const bool visible = isShown() && !sSuppressed;
+
+    for (UBCanvasRulers* ruler : { sTop.data(), sLeft.data() })
+    {
+        if (ruler)
+        {
+            ruler->setVisible(visible);
+        }
     }
 }
 

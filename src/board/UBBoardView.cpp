@@ -3509,6 +3509,7 @@ void UBBoardView::drawBackground (QPainter *painter, const QRectF &rect)
 
 static const QString sDarkModeKey = QStringLiteral("Board/LibertyBoardDarkMode");
 static int sDarkMode = -1;
+static UBBoardView::ReadingTone sReadingTone = UBBoardView::ReadingTone::None;
 
 bool UBBoardView::isDarkMode()
 {
@@ -3531,16 +3532,44 @@ void UBBoardView::setDarkMode(bool dark)
     }
 }
 
+UBBoardView::ReadingTone UBBoardView::readingTone()
+{
+    return sReadingTone;
+}
+
+void UBBoardView::setReadingTone(ReadingTone tone)
+{
+    sReadingTone = tone;
+
+    if (UBApplication::boardController && UBApplication::boardController->controlView())
+    {
+        UBApplication::boardController->controlView()->viewport()->update();
+    }
+}
+
 void UBBoardView::drawForeground(QPainter* painter, const QRectF& rect)
 {
-    // The dark mode turns white into black and black into white, the
-    // pages, the PDF and the ink alike, as the dark mode of PDF readers.
-    if (bIsControl && !bIsDesktop && isDarkMode() && mController && this == mController->controlView())
+    if (bIsControl && !bIsDesktop && mController && this == mController->controlView())
     {
-        painter->save();
-        painter->setCompositionMode(QPainter::CompositionMode_Difference);
-        painter->fillRect(rect, Qt::white);
-        painter->restore();
+        // Reading mode overrides the visual tone without touching the saved dark mode setting.
+        const bool invert = (sReadingTone == ReadingTone::Dark)
+                            || (sReadingTone == ReadingTone::None && isDarkMode());
+
+        if (invert)
+        {
+            painter->save();
+            painter->setCompositionMode(QPainter::CompositionMode_Difference);
+            painter->fillRect(rect, Qt::white);
+            painter->restore();
+        }
+        else if (sReadingTone == ReadingTone::Sepia)
+        {
+            // Multiply keeps black text crisp while warming white paper into eye-friendly sepia.
+            painter->save();
+            painter->setCompositionMode(QPainter::CompositionMode_Multiply);
+            painter->fillRect(rect, QColor(246, 232, 194));
+            painter->restore();
+        }
     }
 
     // The text being read aloud, marked until it is read.

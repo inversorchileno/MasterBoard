@@ -78,6 +78,7 @@ namespace
             // Mode
             { "actionLbSingleBoard", "Ctrl+1" },
             { "actionLbDualBoard", "Ctrl+2" },
+            { "actionLbReadingMode", "Ctrl+3" },
             // Edit
             { "actionSleep", "Ctrl+F12" },
             { "actionWidePageSize", "Ctrl+F8" },

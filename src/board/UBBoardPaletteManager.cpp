@@ -30,6 +30,7 @@
 #include "UBBoardPaletteManager.h"
 
 #include "board/UBBoardView.h"
+#include "board/UBReadingMode.h"
 #include "gui/UBDocumentScrollBar.h"
 #include "gui/UBStrokeStylePanel.h"
 #include "gui/UBScreenshot.h"
@@ -1036,6 +1037,12 @@ void UBBoardPaletteManager::placeZoomPalette()
 {
     if (!mZoomPalette)
     {
+        return;
+    }
+
+    if (UBReadingMode::isActive())
+    {
+        mZoomPalette->hide();
         return;
     }
 

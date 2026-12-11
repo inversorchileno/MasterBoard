@@ -11,6 +11,8 @@ target_sources(${PROJECT_NAME} PRIVATE
     UBPageExtractor.h
     UBDualBoard.cpp
     UBDualBoard.h
+    UBReadingMode.cpp
+    UBReadingMode.h
     UBComments.cpp
     UBComments.h
     UBPageRotation.cpp

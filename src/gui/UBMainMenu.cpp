@@ -48,6 +48,7 @@
 #include "board/UBBoardView.h"
 #include "board/UBDrawingController.h"
 #include "board/UBDualBoard.h"
+#include "board/UBReadingMode.h"
 #include "gui/UBCanvasRulers.h"
 #include "core/UBApplication.h"
 #include "core/UBApplicationController.h"
@@ -247,12 +248,15 @@ void UBMainMenu::createMenus()
     QMenu* modeMenu = menuBar->addMenu(tr("&Mode"));
     // Two documents side by side on the board.
     auto dualBoard = new UBDualBoard(mDocumentTabs, this);
+    // Clean reading screen with warm sepia tone, page indicator, read aloud and highlighter.
+    mReadingMode = new UBReadingMode(mMainWindow, this);
 
-    // The board, single: also the way back from the double board, which
-    // leaves both documents in their tabs.
+    // The board, single: also the way back from the double board and from reading mode.
     auto singleBoardAction = new QAction(mMainWindow->actionBoard->icon(), mMainWindow->actionBoard->text(), mMainWindow);
     singleBoardAction->setObjectName("actionLbSingleBoard");
-    connect(singleBoardAction, &QAction::triggered, this, [dualBoard]() {
+    mMainWindow->addAction(singleBoardAction);
+    connect(singleBoardAction, &QAction::triggered, this, [this, dualBoard]() {
+        mReadingMode->setEnabled(false);
         UBApplication::applicationController->showBoard();
         dualBoard->setEnabled(false);
     });
@@ -261,7 +265,13 @@ void UBMainMenu::createMenus()
     dualBoardAction->setObjectName("actionLbDualBoard");
     dualBoardAction->setCheckable(true);
     dualBoardAction->setToolTip(tr("Two documents side by side: click a side to work on it"));
-    connect(dualBoardAction, &QAction::toggled, this, [dualBoard](bool enabled) {
+    mMainWindow->addAction(dualBoardAction);
+    connect(dualBoardAction, &QAction::toggled, this, [this, dualBoard](bool enabled) {
+        if (enabled)
+        {
+            mReadingMode->setEnabled(false);
+        }
+
         UBApplication::applicationController->showBoard();
         dualBoard->setEnabled(enabled);
     });
@@ -270,6 +280,28 @@ void UBMainMenu::createMenus()
         const QSignalBlocker blocker(dualBoardAction);
         dualBoardAction->setChecked(enabled);
     });
+
+    auto readingModeAction = new QAction(QIcon(":/images/toolbar/readingMode.svg"), tr("Reading"), mMainWindow);
+    readingModeAction->setObjectName("actionLbReadingMode");
+    readingModeAction->setCheckable(true);
+    readingModeAction->setToolTip(tr("Clean reading screen with eye-protection sepia tone, page indicator, read aloud and highlighter"));
+    mMainWindow->addAction(readingModeAction);
+    connect(readingModeAction, &QAction::toggled, this, [this, dualBoard](bool enabled) {
+        if (enabled)
+        {
+            UBApplication::applicationController->showBoard();
+            dualBoard->setEnabled(false);
+        }
+
+        mReadingMode->setEnabled(enabled);
+    });
+    modeMenu->addAction(readingModeAction);
+    connect(mReadingMode, &UBReadingMode::enabledChanged, readingModeAction, [this, readingModeAction](bool enabled) {
+        const QSignalBlocker blocker(readingModeAction);
+        readingModeAction->setChecked(enabled);
+        updateDocumentTabsVisibility();
+    });
+
     modeMenu->addAction(mMainWindow->actionWeb);
     modeMenu->addAction(mMainWindow->actionDesktop);
 
@@ -559,6 +591,13 @@ void UBMainMenu::createCornerButtons()
         outlinePanel->open();
     });
     connect(searchAction, &QAction::triggered, outlinePanel, &QWidget::hide);
+    connect(mReadingMode, &UBReadingMode::enabledChanged, this, [searchBar, outlinePanel](bool enabled) {
+        if (enabled)
+        {
+            searchBar->hide();
+            outlinePanel->hide();
+        }
+    });
 
     auto outlineButton = new QToolButton(corner);
     outlineButton->setDefaultAction(outlineAction);
@@ -864,13 +903,16 @@ void UBMainMenu::updateLockedTools(bool locked)
 void UBMainMenu::updateDocumentTabsVisibility()
 {
     // Only useful to switch between documents, hidden with a single one,
-    // except in full screen, where it holds the way back.
+    // except in full screen, where it holds the way back. Always hidden in Reading mode.
+    const bool reading = mReadingMode && mReadingMode->isEnabled();
     const bool fullScreen = mFullScreenAction && mFullScreenAction->isChecked();
-    mDocumentTabsToolBar->setVisible(mMode == UBApplicationController::Board && (mDocumentTabs->count() > 1 || fullScreen));
+    mDocumentTabsToolBar->setVisible(!reading && mMode == UBApplicationController::Board && (mDocumentTabs->count() > 1 || fullScreen));
 }
 
 void UBMainMenu::setFullScreen(bool fullScreen)
 {
+    const bool reading = mReadingMode && mReadingMode->isEnabled();
+
     if (fullScreen)
     {
         mWindowWasMaximized = mMainWindow->isMaximized();
@@ -879,7 +921,10 @@ void UBMainMenu::setFullScreen(bool fullScreen)
     }
     else
     {
-        mMainWindow->menuBar()->show();
+        if (!reading)
+        {
+            mMainWindow->menuBar()->show();
+        }
 
         if (mWindowWasMaximized)
         {
@@ -952,12 +997,27 @@ void UBMainMenu::setToolBarsHidden(bool hidden)
 void UBMainMenu::onMainModeChanged(UBApplicationController::MainMode mode)
 {
     mMode = mode;
+
+    if (mode != UBApplicationController::Board && mReadingMode && mReadingMode->isEnabled())
+    {
+        mReadingMode->setEnabled(false);
+    }
+
     updateDocumentTabsVisibility();
 
     // The application controller shows the toolbar of each mode: keep it
-    // hidden if the user hid it.
+    // hidden if the user hid it or while Reading mode is active.
     if (mToolBarsHidden)
     {
         QMetaObject::invokeMethod(this, [this]() { setToolBarsHidden(true); }, Qt::QueuedConnection);
+    }
+    else if (mReadingMode && mReadingMode->isEnabled())
+    {
+        QMetaObject::invokeMethod(this, [this]() {
+            if (mReadingMode && mReadingMode->isEnabled())
+            {
+                mMainWindow->boardToolBar->hide();
+            }
+        }, Qt::QueuedConnection);
     }
 }

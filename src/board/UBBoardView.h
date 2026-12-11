@@ -107,6 +107,17 @@ public:
     static bool isDarkMode();
     static void setDarkMode(bool dark);
 
+    /** @brief Visual tone applied in Reading mode without changing the document. */
+    enum class ReadingTone
+    {
+        None,
+        Sepia,
+        Normal,
+        Dark
+    };
+    static ReadingTone readingTone();
+    static void setReadingTone(ReadingTone tone);
+
     /** @brief Keeps the way the pages follow each other and shows the pages that way. */
     void setPageFlow(PageFlow flow);
 

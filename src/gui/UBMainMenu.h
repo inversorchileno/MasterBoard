@@ -33,6 +33,7 @@ class QToolButton;
 class UBDocumentTabs;
 class UBGitHubUpdater;
 class UBMainWindow;
+class UBReadingMode;
 
 /**
  * @brief The menu bar of the main window, like most desktop programs: Home
@@ -84,6 +85,7 @@ private:
     QAction* mExitFullScreenAction{nullptr};
     bool mWindowWasMaximized{true};
     UBGitHubUpdater* mUpdater{nullptr};
+    UBReadingMode* mReadingMode{nullptr};
     QToolButton* mToggleToolBarButton{nullptr};
     UBApplicationController::MainMode mMode{UBApplicationController::Board};
     bool mToolBarsHidden{false};

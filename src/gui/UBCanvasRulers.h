@@ -43,6 +43,9 @@ public:
     static void setShown(bool shown);
     static bool isShown();
 
+    /** @brief Hides the rulers temporarily without changing the saved preference. */
+    static void setSuppressed(bool suppressed);
+
     /** @brief The width of a ruler, in pixels. */
     static int thickness();
 
