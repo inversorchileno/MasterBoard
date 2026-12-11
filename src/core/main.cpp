@@ -133,6 +133,13 @@ int main(int argc, char *argv[])
         argc++;
     }
 
+#ifdef Q_OS_ANDROID
+    // Integer HiDPI rounding avoids fractional-DPR seams and mis-scaled partial
+    // backing-store updates on Android tablets.
+    QGuiApplication::setHighDpiScaleFactorRoundingPolicy(
+        Qt::HighDpiScaleFactorRoundingPolicy::Round);
+#endif
+
     UBApplication app("LibertyBoard", argc, argv);
 
     QStringList args = app.arguments();

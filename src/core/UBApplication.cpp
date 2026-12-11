@@ -790,6 +790,22 @@ bool UBApplication::eventFilter(QObject *obj, QEvent *event)
     }
 
 #ifdef Q_OS_ANDROID
+    else if (event->type() == QEvent::UpdateRequest)
+    {
+        if (QWidget *w = qobject_cast<QWidget *>(obj))
+        {
+            if (w->isWindow() && w->isVisible() && !w->size().isEmpty())
+            {
+                // Work around QTBUG-97482: Qt 6 Android's raster backing store
+                // mis-scales partial dirty regions when devicePixelRatio > 1,
+                // leaving the upper/left portion of widgets stale until a full
+                // window redraw occurs. Expanding the pending dirty region to
+                // the full window rect right before QWidgetRepaintManager::sync()
+                // guarantees every flush starts at (0, 0).
+                w->update(w->rect());
+            }
+        }
+    }
     else if (event->type() == QEvent::RequestSoftwareInputPanel)
     {
         if (UBPlatformUtils::hasPhysicalKeyboard())

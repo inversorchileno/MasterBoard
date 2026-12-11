@@ -251,7 +251,11 @@ void UBBoardView::init ()
     });
 
     setOptimizationFlags (QGraphicsView::IndirectPainting | QGraphicsView::DontSavePainterState); // enable UBBoardView::drawItems filter
+#ifdef Q_OS_ANDROID
+    setViewportUpdateMode(QGraphicsView::FullViewportUpdate);
+#else
     setViewportUpdateMode(QGraphicsView::SmartViewportUpdate);
+#endif
     setWindowFlags (Qt::FramelessWindowHint);
     setFrameStyle (QFrame::NoFrame);
     setRenderHints (QPainter::Antialiasing | QPainter::SmoothPixmapTransform | QPainter::TextAntialiasing);

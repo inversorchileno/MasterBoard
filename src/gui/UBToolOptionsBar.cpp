@@ -140,6 +140,9 @@ UBToolOptionsBar::UBToolOptionsBar(QWidget* parent)
     sp.setScrollMetric(QScrollerProperties::HorizontalOvershootPolicy, QScrollerProperties::OvershootAlwaysOff);
     sp.setScrollMetric(QScrollerProperties::DragStartDistance, 0.004);
     QScroller::scroller(mScrollArea->viewport())->setScrollerProperties(sp);
+    connect(mScrollArea->horizontalScrollBar(), &QScrollBar::valueChanged, this, [this]() {
+        mScrollArea->viewport()->update();
+    });
 #endif
 
     auto layout = new QHBoxLayout(this);

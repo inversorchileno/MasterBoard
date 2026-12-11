@@ -49,6 +49,7 @@
 #include <QPushButton>
 #include <QScreen>
 #include <QScrollArea>
+#include <QScrollBar>
 #include <QScroller>
 #endif
 
@@ -92,6 +93,20 @@
 #include "gui/UBAndroidStartScreen.h"
 namespace
 {
+    QIcon hamburgerIcon()
+    {
+        QPixmap pixmap(36, 36);
+        pixmap.fill(Qt::transparent);
+        QPainter painter(&pixmap);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor("#ffffff"));
+        painter.drawRoundedRect(QRectF(5, 8, 26, 3.6), 1.8, 1.8);
+        painter.drawRoundedRect(QRectF(5, 16.2, 26, 3.6), 1.8, 1.8);
+        painter.drawRoundedRect(QRectF(5, 24.4, 26, 3.6), 1.8, 1.8);
+        return QIcon(pixmap);
+    }
+
     /**
      * @brief Floating 2-column touch menu for Android tablets (Alternative 2):
      * categories on the left sidebar, large touch-friendly action cards on the right.
@@ -149,6 +164,10 @@ namespace
             scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
             scroll->setStyleSheet("QScrollArea { background: transparent; border: none; }");
             QScroller::grabGesture(scroll->viewport(), QScroller::LeftMouseButtonGesture);
+            connect(scroll->verticalScrollBar(), &QScrollBar::valueChanged, this, [this, scroll]() {
+                scroll->viewport()->update();
+                update();
+            });
 
             mRightContainer = new QWidget(scroll);
             mRightContainer->setStyleSheet("background: transparent;");
@@ -257,6 +276,8 @@ namespace
                     ++row;
                 }
             }
+            mRightContainer->update();
+            update();
         }
 
         QList<QMenu*> mMenus;
@@ -638,7 +659,10 @@ void UBMainMenu::createMenus()
 
     auto menuPopup = new AndroidMenuPopup(androidMenus, mMainWindow);
     auto menuBtn = new QToolButton(menuBar);
-    menuBtn->setText(QStringLiteral("☰  ") + tr("Menu"));
+    menuBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    menuBtn->setIcon(hamburgerIcon());
+    menuBtn->setIconSize(QSize(18, 18));
+    menuBtn->setText(tr("Menu"));
     menuBtn->setStyleSheet(UBTheme::style(
         "QToolButton { background: #3e4652; color: #ffffff; border: none; border-radius: 6px;"
         " padding: 5px 14px; margin: 2px 6px; font-size: 14px; font-weight: 600; }"
