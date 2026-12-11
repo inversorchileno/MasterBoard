@@ -38,6 +38,7 @@
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <QWheelEvent>
 #include <QtMath>
 
 #include <functional>
@@ -78,8 +79,7 @@ namespace
             return controller ? controller->drawingView() : nullptr;
         }
 
-        UBBoardView* view = UBApplication::boardController->controlView();
-        return view ? view->viewport() : nullptr;
+        return UBApplication::boardController->controlView();
     }
 
     QGraphicsView* boardView(bool desktop)
@@ -223,6 +223,23 @@ namespace
             layout->addLayout(bottom);
 
             setFixedWidth(300);
+
+            if (parent)
+            {
+                parent->installEventFilter(this);
+            }
+        }
+
+        void keepInsideParent()
+        {
+            if (!parentWidget())
+            {
+                return;
+            }
+
+            const int maxX = qMax(0, parentWidget()->width() - width());
+            const int maxY = qMax(0, parentWidget()->height() - height());
+            move(qBound(0, x(), maxX), qBound(0, y(), maxY));
         }
 
         void show(const QString& title, const QString& value, const QString& hint)
@@ -234,6 +251,7 @@ namespace
             mHint->setText(hint);
             mHint->setVisible(!hint.isEmpty() && !choosing);
             adjustSize();
+            keepInsideParent();
             QFrame::show();
             raise();
         }
@@ -255,6 +273,7 @@ namespace
             mModify->hide();
             mUnits->show();
             adjustSize();
+            keepInsideParent();
             QFrame::show();
             raise();
         }
@@ -277,6 +296,16 @@ namespace
         QPushButton* mModify{nullptr};
 
     protected:
+        bool eventFilter(QObject* watched, QEvent* event) override
+        {
+            if (watched == parentWidget() && event->type() == QEvent::Resize)
+            {
+                keepInsideParent();
+            }
+
+            return QFrame::eventFilter(watched, event);
+        }
+
         void mousePressEvent(QMouseEvent* event) override
         {
             mGrab = event->pos();
@@ -287,8 +316,8 @@ namespace
             if (event->buttons() & Qt::LeftButton)
             {
                 QPoint position = mapToParent(event->pos() - mGrab);
-                position.setX(qBound(0, position.x(), parentWidget()->width() - width()));
-                position.setY(qBound(0, position.y(), parentWidget()->height() - height()));
+                position.setX(qBound(0, position.x(), qMax(0, parentWidget()->width() - width())));
+                position.setY(qBound(0, position.y(), qMax(0, parentWidget()->height() - height())));
                 move(position);
             }
         }
@@ -328,21 +357,41 @@ namespace
             setMouseTracking(true);
             setCursor(Qt::CrossCursor);
             setFocusPolicy(Qt::StrongFocus);
-            setGeometry(parent->rect());
+            syncGeometry();
 
-            // The page may scroll or zoom under the lines.
+            if (parent)
+            {
+                parent->installEventFilter(this);
+            }
+
+            // Repaint immediately when the page scrolls, and periodically for zoom changes.
+            if (!mDesktop)
+            {
+                if (auto view = qobject_cast<UBBoardView*>(parent))
+                {
+                    connect(view, &UBBoardView::documentPositionChanged, this, QOverload<>::of(&QWidget::update));
+                }
+            }
+
             auto repaint = new QTimer(this);
-            connect(repaint, &QTimer::timeout, this, QOverload<>::of(&QWidget::update));
+            connect(repaint, &QTimer::timeout, this, [this]() {
+                syncGeometry();
+                update();
+            });
             repaint->start(80);
 
             show();
 
             // On the desktop, under the palette and the windows of the layer
-            // over the desktop, above its drawings only.
-            if (auto view = qobject_cast<QGraphicsView*>(parent))
+            // over the desktop, above its drawings only. On the board, above
+            // the scrolled viewport so scrolling never shifts this layer.
+            if (mDesktop)
             {
-                lower();
-                view->viewport()->lower();
+                if (auto view = qobject_cast<QGraphicsView*>(parent))
+                {
+                    lower();
+                    view->viewport()->lower();
+                }
             }
             else
             {
@@ -351,6 +400,29 @@ namespace
 
             setFocus();
             showMeasure();
+        }
+
+        /** @brief Keeps this layer covering the visible viewport or desktop host. */
+        void syncGeometry()
+        {
+            QWidget* parent = parentWidget();
+
+            if (!parent)
+            {
+                return;
+            }
+
+            QRect target = parent->rect();
+
+            if (QGraphicsView* view = boardView(mDesktop))
+            {
+                target = view->viewport()->geometry();
+            }
+
+            if (geometry() != target)
+            {
+                setGeometry(target);
+            }
         }
 
         /** @brief The next line drawn is the reference of one unit. */
@@ -373,16 +445,43 @@ namespace
         }
 
     protected:
+        bool eventFilter(QObject* watched, QEvent* event) override
+        {
+            if (watched == parentWidget() && event->type() == QEvent::Resize)
+            {
+                syncGeometry();
+                update();
+            }
+
+            return QWidget::eventFilter(watched, event);
+        }
+
         QPointF toPoint(const QPointF& position) const
         {
             QGraphicsView* view = boardView(mDesktop);
-            return view ? view->mapToScene(position.toPoint()) : position;
+
+            if (!view)
+            {
+                return position;
+            }
+
+            const QPointF viewportPos = position + QPointF(pos() - view->viewport()->pos());
+            bool invertible = false;
+            const QTransform inverse = view->viewportTransform().inverted(&invertible);
+            return invertible ? inverse.map(viewportPos) : view->mapToScene(viewportPos.toPoint());
         }
 
         QPointF toScreen(const QPointF& point) const
         {
             QGraphicsView* view = boardView(mDesktop);
-            return view ? QPointF(view->mapFromScene(point)) : point;
+
+            if (!view)
+            {
+                return point;
+            }
+
+            const QPointF viewportPos = view->viewportTransform().map(point);
+            return viewportPos - QPointF(pos() - view->viewport()->pos());
         }
 
         bool isLine() const
@@ -582,6 +681,18 @@ namespace
         void wheelEvent(QWheelEvent* event) override
         {
             // The page scrolls and zooms under the measures.
+            if (QGraphicsView* view = boardView(mDesktop))
+            {
+                const QPointF viewportPos = event->position() + QPointF(pos() - view->viewport()->pos());
+                QWheelEvent forwarded(viewportPos, event->globalPosition(), event->pixelDelta(),
+                                      event->angleDelta(), event->buttons(), event->modifiers(),
+                                      event->phase(), event->inverted(), event->source(), event->pointingDevice());
+                QApplication::sendEvent(view->viewport(), &forwarded);
+                event->setAccepted(forwarded.isAccepted());
+                update();
+                return;
+            }
+
             event->ignore();
         }
 
