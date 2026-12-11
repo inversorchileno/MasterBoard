@@ -43,7 +43,7 @@ elseif(QT_VERSION STREQUAL "6")
         LinguistTools
     )
 
-    target_link_libraries(${PROJECT_NAME}
+    target_link_libraries(${PROJECT_NAME} PRIVATE
         Qt6::SvgWidgets
     )
 else()
@@ -52,6 +52,6 @@ endif()
 
 list(TRANSFORM QT_COMPONENTS PREPEND Qt${QT_VERSION}::)
 
-target_link_libraries(${PROJECT_NAME}
+target_link_libraries(${PROJECT_NAME} PRIVATE
     ${QT_COMPONENTS}
 )

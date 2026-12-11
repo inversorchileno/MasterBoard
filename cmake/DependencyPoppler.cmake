@@ -12,7 +12,7 @@ if(ANDROID)
         "${POPPLER_INCLUDE_DIR}"
         "${POPPLER_INCLUDE_DIR}/poppler"
     )
-    target_link_libraries(${PROJECT_NAME}
+    target_link_libraries(${PROJECT_NAME} PRIVATE
         "${POPPLER_CPP_LIB}"
         "${POPPLER_CORE_LIB}"
         "${FREETYPE_LIB}"
@@ -27,7 +27,7 @@ endif()
 find_package(Poppler QUIET COMPONENTS Core Cpp)
 
 if (Poppler_FOUND)
-    target_link_libraries(${PROJECT_NAME}
+    target_link_libraries(${PROJECT_NAME} PRIVATE
         Poppler::Core
         Poppler::Cpp
     )
@@ -36,7 +36,7 @@ else()
     pkg_check_modules(Poppler REQUIRED IMPORTED_TARGET poppler poppler-cpp)
 
     if (Poppler_FOUND)
-        target_link_libraries(${PROJECT_NAME} 
+        target_link_libraries(${PROJECT_NAME} PRIVATE
             PkgConfig::Poppler
         )
     endif()

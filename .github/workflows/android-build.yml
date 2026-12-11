@@ -68,9 +68,9 @@ jobs:
           dir: ${{ github.workspace }}/qt-android
           cache: true
 
-      - name: Cache Android third-party dependencies
+      - name: Restore Android third-party dependencies cache
         id: cache_deps
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ${{ github.workspace }}/android-deps
           key: android-deps-v1-${{ env.ANDROID_ABI }}-${{ env.NDK_VERSION }}-${{ env.QT_VERSION_STR }}
@@ -162,6 +162,13 @@ jobs:
           cmake --install "$SRC/build-quazip"
 
           rm -rf "$SRC"
+
+      - name: Save Android third-party dependencies cache
+        if: steps.cache_deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ github.workspace }}/android-deps
+          key: android-deps-v1-${{ env.ANDROID_ABI }}-${{ env.NDK_VERSION }}-${{ env.QT_VERSION_STR }}
 
       - name: Configure and build Master Board APK
         env:

@@ -19,7 +19,7 @@ target_sources(${PROJECT_NAME} PRIVATE
 # The reader of text of scanned pages: the one of Windows, else tesseract.
 if(WIN32)
     target_sources(${PROJECT_NAME} PRIVATE UBOcrEngine_win.cpp)
-    target_link_libraries(${PROJECT_NAME} windowsapp)
+    target_link_libraries(${PROJECT_NAME} PRIVATE windowsapp)
 else()
     target_sources(${PROJECT_NAME} PRIVATE UBOcrEngine_tesseract.cpp)
 endif()

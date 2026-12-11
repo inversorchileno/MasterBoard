@@ -45,5 +45,5 @@ target_sources(${PROJECT_NAME} PRIVATE
 
 # The diagnostic log reads the call stack when Master Board closes unexpectedly.
 if(WIN32)
-    target_link_libraries(${PROJECT_NAME} DbgHelp)
+    target_link_libraries(${PROJECT_NAME} PRIVATE DbgHelp)
 endif()

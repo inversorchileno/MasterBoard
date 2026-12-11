@@ -2,6 +2,6 @@
 
 find_package(OpenSSL 1.1 REQUIRED)
  
-target_link_libraries(${PROJECT_NAME}
+target_link_libraries(${PROJECT_NAME} PRIVATE
     OpenSSL::Crypto
 )

@@ -151,7 +151,7 @@ if(APPLE)
     )
     target_compile_definitions(${PROJECT_NAME} PRIVATE Q_WS_MACX)
     target_compile_options(${PROJECT_NAME} PRIVATE -Wno-overloaded-virtual)
-    target_link_libraries(${PROJECT_NAME}
+    target_link_libraries(${PROJECT_NAME} PRIVATE
         "-framework Foundation" "-framework Cocoa" "-framework Carbon"
         "-framework AVFoundation" "-framework CoreMedia" "-framework ApplicationServices"
     )
@@ -204,7 +204,7 @@ add_subdirectory(resources/forms)
 
 # statically link singleapplication
 if(NOT ANDROID)
-    target_link_libraries(${PROJECT_NAME}
+    target_link_libraries(${PROJECT_NAME} PRIVATE
         SingleApplication::SingleApplication
     )
 endif()

@@ -3,7 +3,7 @@
 find_package(X11 QUIET)
 
 if (X11_FOUND)
-    target_link_libraries(${PROJECT_NAME}
+    target_link_libraries(${PROJECT_NAME} PRIVATE
         X11
     )
 else()
@@ -11,7 +11,7 @@ else()
     pkg_check_modules(X11 REQUIRED x11)
 
     if (X11_FOUND)
-        target_link_libraries(${PROJECT_NAME} 
+        target_link_libraries(${PROJECT_NAME} PRIVATE
             PkgConfig::X11
         )
     endif()

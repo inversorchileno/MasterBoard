@@ -3,7 +3,7 @@
 find_package(QuaZip-Qt${QT_VERSION} 1.0 QUIET)
 
 if(QuaZip-Qt${QT_VERSION}_FOUND)
-    target_link_libraries(openboard
+    target_link_libraries(${PROJECT_NAME} PRIVATE
         QuaZip::QuaZip
     )
 else()
@@ -26,7 +26,7 @@ else()
 
     if(QuaZip_FOUND)
         message(STATUS "Found QuaZip version " ${QuaZip_VERSION})
-        target_link_libraries(${PROJECT_NAME} 
+        target_link_libraries(${PROJECT_NAME} PRIVATE
             PkgConfig::QuaZip
         )
     else()
@@ -35,7 +35,7 @@ else()
         target_include_directories(${PROJECT_NAME} SYSTEM PRIVATE
             /usr/include/quazip${QT_VERSION}
         )
-        target_link_libraries(${PROJECT_NAME}
+        target_link_libraries(${PROJECT_NAME} PRIVATE
             quazip${QT_VERSION}
         )
     endif()
