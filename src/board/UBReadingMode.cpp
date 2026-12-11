@@ -24,11 +24,11 @@
 #include <functional>
 
 #include <QApplication>
+#include <QBoxLayout>
 #include <QCheckBox>
 #include <QColor>
 #include <QEvent>
 #include <QFrame>
-#include <QHBoxLayout>
 #include <QIntValidator>
 #include <QKeyEvent>
 #include <QLabel>
@@ -55,6 +55,7 @@
 #include "core/UBSettings.h"
 #include "document/UBDocumentContainer.h"
 #include "document/UBDocumentProxy.h"
+#include "gui/UBBarStyle.h"
 #include "gui/UBCanvasRulers.h"
 #include "gui/UBMainWindow.h"
 #include "gui/UBPagesSidebar.h"
@@ -67,6 +68,7 @@
 namespace
 {
     bool sReadingModeActive = false;
+    const QString sReadingBarEdgeKey = QStringLiteral("App/LibertyBoardReadingBarEdge");
 
     QIcon toneSwatchIcon(UBReadingMode::Tone tone)
     {
@@ -154,22 +156,130 @@ namespace
         return QIcon(pixmap);
     }
 
-    QFrame* makeDivider(QWidget* parent)
+    QIcon exitBarIcon()
     {
-        auto line = new QFrame(parent);
-        line->setObjectName("readingBarDivider");
-        line->setFixedSize(1, 20);
-        return line;
+        QPixmap pixmap(16, 16);
+        pixmap.fill(Qt::transparent);
+        QPainter painter(&pixmap);
+        painter.setRenderHint(QPainter::Antialiasing);
+        QPen pen(QColor("#f0ebe0"), 1.8, Qt::SolidLine, Qt::RoundCap);
+        painter.setPen(pen);
+        painter.drawLine(4, 4, 12, 12);
+        painter.drawLine(12, 4, 4, 12);
+        return QIcon(pixmap);
     }
 
     QString colorSettingName(const QColor& color)
     {
         return color.isValid() ? color.name(QColor::HexRgb) : QString();
     }
+
+    bool isValidEdge(int edge)
+    {
+        return edge == Qt::TopEdge || edge == Qt::BottomEdge
+               || edge == Qt::LeftEdge || edge == Qt::RightEdge;
+    }
+
+    int closestEdgeForPoint(const QRect& area, const QPoint& center)
+    {
+        const qreal w = qMax(1, area.width());
+        const qreal h = qMax(1, area.height());
+        const qreal dLeft = qMax<qreal>(0.0, center.x() - area.left()) / w;
+        const qreal dRight = qMax<qreal>(0.0, area.right() - center.x()) / w;
+        const qreal dTop = qMax<qreal>(0.0, center.y() - area.top()) / h;
+        const qreal dBottom = qMax<qreal>(0.0, area.bottom() - center.y()) / h;
+
+        int edge = Qt::BottomEdge;
+        qreal best = dBottom;
+
+        if (dTop < best)
+        {
+            best = dTop;
+            edge = Qt::TopEdge;
+        }
+
+        if (dLeft < best)
+        {
+            best = dLeft;
+            edge = Qt::LeftEdge;
+        }
+
+        if (dRight < best)
+        {
+            edge = Qt::RightEdge;
+        }
+
+        return edge;
+    }
 }
 
 /**
- * @brief Compact popup above the reading bar for choosing the highlight color,
+ * @brief Subtle 6-dot drag grip on the reading bar so the user can see and
+ * grab it to dock the bar on any edge of the screen.
+ */
+class UBReadingGrip : public QWidget
+{
+public:
+    explicit UBReadingGrip(QWidget* parent = nullptr)
+        : QWidget(parent)
+    {
+        setCursor(Qt::SizeAllCursor);
+        setToolTip(UBReadingMode::tr("Drag to move the bar to any edge"));
+        setOrientation(Qt::Horizontal);
+    }
+
+    void setOrientation(Qt::Orientation orientation)
+    {
+        mOrientation = orientation;
+
+        if (orientation == Qt::Horizontal)
+        {
+            setFixedSize(12, 24);
+        }
+        else
+        {
+            setFixedSize(28, 12);
+        }
+
+        update();
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override
+    {
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(QColor(235, 226, 208, 130));
+
+        if (mOrientation == Qt::Horizontal)
+        {
+            for (int row = 0; row < 3; ++row)
+            {
+                for (int col = 0; col < 2; ++col)
+                {
+                    painter.drawEllipse(QPointF(4.0 + col * 4.0, 6.0 + row * 6.0), 1.3, 1.3);
+                }
+            }
+        }
+        else
+        {
+            for (int row = 0; row < 2; ++row)
+            {
+                for (int col = 0; col < 3; ++col)
+                {
+                    painter.drawEllipse(QPointF(8.0 + col * 6.0, 4.0 + row * 4.0), 1.3, 1.3);
+                }
+            }
+        }
+    }
+
+private:
+    Qt::Orientation mOrientation{Qt::Horizontal};
+};
+
+/**
+ * @brief Compact popup beside the reading bar for choosing the highlight color,
  * height, opacity and the PDF fit-to-text option.
  */
 class UBReadingHighlightPopup : public QFrame
@@ -264,9 +374,10 @@ private:
 };
 
 /**
- * @brief Discreet floating pill bar at the bottom of the board in Reading mode:
- * page indicator, read aloud controls, text highlight toggle + options, tone
- * switcher (Sepia / Dark / Normal) and exit button.
+ * @brief Discreet floating pill bar in Reading mode: movable to any of the
+ * four edges (adapting between horizontal and vertical), compatible with
+ * UBBarStyle automatic hiding, with page indicator, read aloud controls,
+ * text highlight toggle + options, tone switcher and exit button.
  */
 class UBReadingBar : public QFrame
 {
@@ -278,39 +389,39 @@ public:
         setObjectName("readingBar");
         setAttribute(Qt::WA_StyledBackground, true);
 
-        auto layout = new QHBoxLayout(this);
-        layout->setContentsMargins(12, 6, 12, 6);
-        layout->setSpacing(6);
+        mLayout = new QBoxLayout(QBoxLayout::LeftToRight, this);
+        mLayout->setContentsMargins(10, 6, 12, 6);
+        mLayout->setSpacing(6);
+
+        mGrip = new UBReadingGrip(this);
+        mLayout->addWidget(mGrip, 0, Qt::AlignCenter);
 
         // Page navigation and editable "current / total" indicator.
         mPrevPage = new QToolButton(this);
-        mPrevPage->setText(QStringLiteral("\u25C0"));
         mPrevPage->setToolTip(UBReadingMode::tr("Previous page"));
         mPrevPage->setFixedSize(26, 26);
 
         mPageInput = new QLineEdit(this);
-        mPageInput->setAlignment(Qt::AlignRight);
-        mPageInput->setFixedSize(46, 24);
+        mPageInput->setAlignment(Qt::AlignCenter);
+        mPageInput->setFixedSize(44, 24);
         mPageInput->setValidator(new QIntValidator(1, 99999, mPageInput));
         mPageInput->setToolTip(UBReadingMode::tr("Type a page number and press Enter"));
 
         mPageTotal = new QLabel(this);
-        mPageTotal->setAlignment(Qt::AlignVCenter | Qt::AlignLeft);
+        mPageTotal->setAlignment(Qt::AlignCenter);
 
         mNextPage = new QToolButton(this);
-        mNextPage->setText(QStringLiteral("\u25B6"));
         mNextPage->setToolTip(UBReadingMode::tr("Next page"));
         mNextPage->setFixedSize(26, 26);
 
-        layout->addWidget(mPrevPage);
-        layout->addWidget(mPageInput);
-        layout->addWidget(mPageTotal);
-        layout->addWidget(mNextPage);
-        layout->addWidget(makeDivider(this));
+        mLayout->addWidget(mPrevPage, 0, Qt::AlignCenter);
+        mLayout->addWidget(mPageInput, 0, Qt::AlignCenter);
+        mLayout->addWidget(mPageTotal, 0, Qt::AlignCenter);
+        mLayout->addWidget(mNextPage, 0, Qt::AlignCenter);
+        mLayout->addWidget(addDivider(), 0, Qt::AlignCenter);
 
         // Read aloud controls: compact Play/Pause, plus Stop and Next page while active.
         mReadPlayPause = new QToolButton(this);
-        mReadPlayPause->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
         mReadPlayPause->setIconSize(QSize(18, 18));
         mReadPlayPause->setFixedHeight(28);
 
@@ -328,15 +439,14 @@ public:
         mReadNext->setToolTip(UBReadingMode::tr("Read the next page"));
         mReadNext->hide();
 
-        layout->addWidget(mReadPlayPause);
-        layout->addWidget(mReadStop);
-        layout->addWidget(mReadNext);
-        layout->addWidget(makeDivider(this));
+        mLayout->addWidget(mReadPlayPause, 0, Qt::AlignCenter);
+        mLayout->addWidget(mReadStop, 0, Qt::AlignCenter);
+        mLayout->addWidget(mReadNext, 0, Qt::AlignCenter);
+        mLayout->addWidget(addDivider(), 0, Qt::AlignCenter);
 
         // Text highlight toggle + compact options popup.
         mHighlightButton = new QToolButton(this);
         mHighlightButton->setCheckable(true);
-        mHighlightButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
         mHighlightButton->setIconSize(QSize(20, 20));
         mHighlightButton->setFixedHeight(28);
         mHighlightButton->setText(UBReadingMode::tr("Highlight"));
@@ -349,26 +459,27 @@ public:
         mHighlightOptionsButton->setFixedHeight(28);
         mHighlightOptionsButton->setToolTip(UBReadingMode::tr("Highlight color and options"));
 
-        layout->addWidget(mHighlightButton);
-        layout->addWidget(mHighlightOptionsButton);
-        layout->addWidget(makeDivider(this));
+        mLayout->addWidget(mHighlightButton, 0, Qt::AlignCenter);
+        mLayout->addWidget(mHighlightOptionsButton, 0, Qt::AlignCenter);
+        mLayout->addWidget(addDivider(), 0, Qt::AlignCenter);
 
         // Reading tone cycle: Sepia -> Dark -> Normal.
         mToneButton = new QToolButton(this);
-        mToneButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
         mToneButton->setIconSize(QSize(18, 18));
         mToneButton->setFixedHeight(28);
         mToneButton->setToolTip(UBReadingMode::tr("Switch reading tone: Sepia, Dark or Normal"));
 
-        layout->addWidget(mToneButton);
-        layout->addWidget(makeDivider(this));
+        mLayout->addWidget(mToneButton, 0, Qt::AlignCenter);
+        mLayout->addWidget(addDivider(), 0, Qt::AlignCenter);
 
         // Exit Reading mode.
         mExitButton = new QToolButton(this);
+        mExitButton->setIcon(exitBarIcon());
+        mExitButton->setIconSize(QSize(14, 14));
         mExitButton->setText(UBReadingMode::tr("Exit"));
         mExitButton->setToolTip(UBReadingMode::tr("Exit reading mode (Esc)"));
         mExitButton->setFixedHeight(28);
-        layout->addWidget(mExitButton);
+        mLayout->addWidget(mExitButton, 0, Qt::AlignCenter);
 
         mHighlightPopup = new UBReadingHighlightPopup(mode, this);
 
@@ -429,6 +540,7 @@ public:
         updateHighlightIcon();
         updateReadAloud();
         updatePage();
+        setEdge(UBReadingMode::barEdge());
         applyTone(UBReadingMode::Tone::Sepia);
     }
 
@@ -440,6 +552,46 @@ public:
     void setOnSizeChanged(std::function<void()> callback)
     {
         mOnSizeChanged = std::move(callback);
+    }
+
+    void setOnEdgeDropped(std::function<void(int)> callback)
+    {
+        mOnEdgeDropped = std::move(callback);
+    }
+
+    void setEdge(int edge)
+    {
+        mEdge = isValidEdge(edge) ? edge : Qt::BottomEdge;
+        const bool vertical = (mEdge == Qt::LeftEdge || mEdge == Qt::RightEdge);
+
+        mLayout->setDirection(vertical ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
+        mLayout->setContentsMargins(vertical ? 6 : 10, vertical ? 10 : 6, vertical ? 6 : 12, vertical ? 10 : 6);
+        mLayout->setSpacing(vertical ? 5 : 6);
+        mGrip->setOrientation(vertical ? Qt::Vertical : Qt::Horizontal);
+
+        mPrevPage->setText(vertical ? QStringLiteral("\u25B2") : QStringLiteral("\u25C0"));
+        mNextPage->setText(vertical ? QStringLiteral("\u25BC") : QStringLiteral("\u25B6"));
+        mPageInput->setFixedWidth(vertical ? 38 : 44);
+
+        const Qt::ToolButtonStyle style = vertical ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon;
+        mReadPlayPause->setToolButtonStyle(style);
+        mHighlightButton->setToolButtonStyle(style);
+        mToneButton->setToolButtonStyle(style);
+        mExitButton->setToolButtonStyle(vertical ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextOnly);
+
+        mHighlightOptionsButton->setToolButtonStyle(vertical ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
+
+        for (QFrame* divider : mDividers)
+        {
+            divider->setFixedSize(vertical ? QSize(24, 1) : QSize(1, 20));
+        }
+
+        adjustSize();
+    }
+
+    int edge() const
+    {
+        return mEdge;
     }
 
     void setHighlightChecked(bool checked)
@@ -622,18 +774,80 @@ public:
     }
 
 protected:
-    // Keep clicks on the reading bar from passing through to the page underneath.
+    // Dragging the grip or bar frame moves the bar and snaps it to any edge on release.
     void mousePressEvent(QMouseEvent* event) override
     {
+        if (event->button() == Qt::LeftButton)
+        {
+            mPressGlobal = event->globalPosition().toPoint();
+            mStartPos = pos();
+            mDragging = false;
+            mPressHeld = true;
+            setCursor(Qt::ClosedHandCursor);
+        }
+
+        event->accept();
+    }
+
+    void mouseMoveEvent(QMouseEvent* event) override
+    {
+        if (!mPressHeld || !(event->buttons() & Qt::LeftButton))
+        {
+            event->accept();
+            return;
+        }
+
+        const QPoint delta = event->globalPosition().toPoint() - mPressGlobal;
+
+        if (!mDragging && delta.manhattanLength() >= 6)
+        {
+            mDragging = true;
+            hideHighlightPopup();
+        }
+
+        if (mDragging && parentWidget())
+        {
+            const QRect bounds = parentWidget()->rect();
+            const int x = qBound(4, mStartPos.x() + delta.x(), qMax(4, bounds.width() - width() - 4));
+            const int y = qBound(4, mStartPos.y() + delta.y(), qMax(4, bounds.height() - height() - 4));
+            move(x, y);
+        }
+
         event->accept();
     }
 
     void mouseReleaseEvent(QMouseEvent* event) override
     {
+        if (mPressHeld)
+        {
+            mPressHeld = false;
+            unsetCursor();
+
+            if (mDragging && parentWidget())
+            {
+                mDragging = false;
+                const int chosenEdge = closestEdgeForPoint(parentWidget()->rect(), geometry().center());
+
+                if (mOnEdgeDropped)
+                {
+                    mOnEdgeDropped(chosenEdge);
+                }
+            }
+        }
+
         event->accept();
     }
 
 private:
+    QFrame* addDivider()
+    {
+        auto line = new QFrame(this);
+        line->setObjectName("readingBarDivider");
+        line->setFixedSize(1, 20);
+        mDividers.append(line);
+        return line;
+    }
+
     void goToTypedPage()
     {
         const auto document = UBApplication::boardController->selectedDocument();
@@ -660,14 +874,32 @@ private:
         mHighlightPopup->refresh();
         mHighlightPopup->adjustSize();
 
-        const QPoint buttonTop = mHighlightOptionsButton->mapToGlobal(QPoint(mHighlightOptionsButton->width() / 2, 0));
-        QPoint pos(buttonTop.x() - mHighlightPopup->width() / 2, buttonTop.y() - mHighlightPopup->height() - 10);
+        const QRect buttonGlobal(mHighlightOptionsButton->mapToGlobal(QPoint(0, 0)), mHighlightOptionsButton->size());
+        const QPoint anchor = buttonGlobal.center();
+        const int gap = 10;
+        QPoint pos;
 
-        if (QScreen* screen = QApplication::screenAt(buttonTop))
+        switch (mEdge)
+        {
+            case Qt::TopEdge:
+                pos = QPoint(anchor.x() - mHighlightPopup->width() / 2, buttonGlobal.bottom() + gap);
+                break;
+            case Qt::LeftEdge:
+                pos = QPoint(buttonGlobal.right() + gap, anchor.y() - mHighlightPopup->height() / 2);
+                break;
+            case Qt::RightEdge:
+                pos = QPoint(buttonGlobal.left() - mHighlightPopup->width() - gap, anchor.y() - mHighlightPopup->height() / 2);
+                break;
+            default:
+                pos = QPoint(anchor.x() - mHighlightPopup->width() / 2, buttonGlobal.top() - mHighlightPopup->height() - gap);
+                break;
+        }
+
+        if (QScreen* screen = QApplication::screenAt(anchor))
         {
             const QRect bounds = screen->availableGeometry();
             pos.setX(qBound(bounds.left() + 8, pos.x(), bounds.right() - mHighlightPopup->width() - 8));
-            pos.setY(qMax(bounds.top() + 8, pos.y()));
+            pos.setY(qBound(bounds.top() + 8, pos.y(), bounds.bottom() - mHighlightPopup->height() - 8));
         }
 
         mHighlightPopup->move(pos);
@@ -675,6 +907,9 @@ private:
     }
 
     UBReadingMode* mMode{nullptr};
+    QBoxLayout* mLayout{nullptr};
+    UBReadingGrip* mGrip{nullptr};
+    QList<QFrame*> mDividers;
     QToolButton* mPrevPage{nullptr};
     QLineEdit* mPageInput{nullptr};
     QLabel* mPageTotal{nullptr};
@@ -689,6 +924,12 @@ private:
     UBReadingHighlightPopup* mHighlightPopup{nullptr};
     std::function<void(bool)> mOnHighlightToggled;
     std::function<void()> mOnSizeChanged;
+    std::function<void(int)> mOnEdgeDropped;
+    int mEdge{Qt::BottomEdge};
+    bool mPressHeld{false};
+    bool mDragging{false};
+    QPoint mPressGlobal;
+    QPoint mStartPos;
 };
 
 UBReadingMode::UBReadingMode(UBMainWindow* mainWindow, QObject* parent)
@@ -726,6 +967,22 @@ UBReadingMode::Tone UBReadingMode::tone() const
 bool UBReadingMode::isActive()
 {
     return sReadingModeActive;
+}
+
+int UBReadingMode::barEdge()
+{
+    const int saved = UBSettings::settings()->value(sReadingBarEdgeKey, static_cast<int>(Qt::BottomEdge)).toInt();
+    return isValidEdge(saved) ? saved : static_cast<int>(Qt::BottomEdge);
+}
+
+void UBReadingMode::setBarEdge(int edge)
+{
+    if (!isValidEdge(edge))
+    {
+        return;
+    }
+
+    UBSettings::settings()->setValue(sReadingBarEdgeKey, edge);
 }
 
 void UBReadingMode::setEnabled(bool enabled)
@@ -784,6 +1041,7 @@ void UBReadingMode::setEnabled(bool enabled)
         drawing->setStylusTool(UBStylusTool::Hand);
         updateToolState();
 
+        mBar->setEdge(barEdge());
         mBar->updatePage();
         mBar->updateReadAloud();
         mBar->show();
@@ -946,7 +1204,15 @@ void UBReadingMode::ensureBar()
     mBar = new UBReadingBar(this, view);
     mBar->setOnHighlightToggled([this](bool active) { setHighlightActive(active); });
     mBar->setOnSizeChanged([this]() { placeBar(); });
+    mBar->setOnEdgeDropped([this](int edge) {
+        setBarEdge(edge);
+        mBar->setEdge(edge);
+        placeBar();
+    });
     mBar->hide();
+
+    // Follows the automatic hiding chosen in Customize > Bar style.
+    UBBarStyle::watch(mBar);
 
     connect(view, &UBBoardView::resized, this, &UBReadingMode::placeBar);
 }
@@ -967,8 +1233,30 @@ void UBReadingMode::placeBar()
 
     mBar->adjustSize();
     const int margin = 16;
-    const int x = qMax(margin, (view->width() - mBar->width()) / 2);
-    const int y = qMax(margin, view->height() - mBar->height() - margin);
+    const int edge = mBar->edge();
+    int x = margin;
+    int y = margin;
+
+    switch (edge)
+    {
+        case Qt::TopEdge:
+            x = qMax(margin, (view->width() - mBar->width()) / 2);
+            y = margin;
+            break;
+        case Qt::LeftEdge:
+            x = margin;
+            y = qMax(margin, (view->height() - mBar->height()) / 2);
+            break;
+        case Qt::RightEdge:
+            x = qMax(margin, view->width() - mBar->width() - margin);
+            y = qMax(margin, (view->height() - mBar->height()) / 2);
+            break;
+        default:
+            x = qMax(margin, (view->width() - mBar->width()) / 2);
+            y = qMax(margin, view->height() - mBar->height() - margin);
+            break;
+    }
+
     mBar->move(x, y);
     mBar->raise();
 }

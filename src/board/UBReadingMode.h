@@ -56,6 +56,10 @@ public:
     /** @brief True while any Reading mode instance is active, so palettes stay hidden on resize. */
     static bool isActive();
 
+    /** @brief Edge of the board where the reading bar sits (Qt::TopEdge, BottomEdge, LeftEdge or RightEdge). */
+    static int barEdge();
+    static void setBarEdge(int edge);
+
 public slots:
     void setEnabled(bool enabled);
     void setTone(Tone tone);

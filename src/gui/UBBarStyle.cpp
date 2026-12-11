@@ -446,12 +446,13 @@ namespace
             watched.edge = nearestEdge(palette);
 
             // Kept while it is used: the pointer on it or near its side, a
-            // button held, a menu or a window of its options open.
+            // button held, a menu or a window of its options open, or a field focused.
             const bool busy = globalRect(palette).adjusted(-24, -24, 24, 24).contains(pointer)
                               || nearSide(watched, pointer, previous)
                               || QApplication::mouseButtons() != Qt::NoButton
                               || QApplication::activePopupWidget()
-                              || QApplication::activeModalWidget();
+                              || QApplication::activeModalWidget()
+                              || palette->isAncestorOf(QApplication::focusWidget());
 
             if (busy)
             {
