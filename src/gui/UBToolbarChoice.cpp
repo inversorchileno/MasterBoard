@@ -505,7 +505,7 @@ void UBToolbarChoice::fillCustomizeMenu(QMenu* menu)
         {
 #ifdef Q_OS_ANDROID
             // Plain checkable actions render cleanly as touch cards in AndroidMenuPopup.
-            QAction* toggle = sub->addAction(tool->icon(), labelOf(tool));
+            QAction* toggle = sub->addAction(tool->icon(), displayName(tool));
             toggle->setCheckable(true);
             toggle->setChecked(isShown(palette, tool));
             QObject::connect(toggle, &QAction::toggled, sub, [palette, tool](bool shown) {
