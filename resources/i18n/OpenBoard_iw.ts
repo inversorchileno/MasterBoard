@@ -8378,5 +8378,9 @@ p, li { white-space: pre-wrap; }
         <source>Normal</source>
         <translation>רגיל</translation>
     </message>
+    <message>
+        <source>Drag to move the bar to any edge</source>
+        <translation>גרור כדי להזיז את הסרגל לכל קצה</translation>
+    </message>
 </context>
 </TS>

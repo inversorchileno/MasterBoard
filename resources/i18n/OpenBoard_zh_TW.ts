@@ -8550,5 +8550,9 @@ p, li { white-space: pre-wrap; }
         <source>Normal</source>
         <translation>一般</translation>
     </message>
+    <message>
+        <source>Drag to move the bar to any edge</source>
+        <translation>拖曳以將工具列移至任意邊緣</translation>
+    </message>
 </context>
 </TS>

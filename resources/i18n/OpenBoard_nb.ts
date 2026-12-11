@@ -8379,5 +8379,9 @@ p, li { white-space: pre-wrap; }
         <source>Normal</source>
         <translation>Normal</translation>
     </message>
+    <message>
+        <source>Drag to move the bar to any edge</source>
+        <translation>Dra for å flytte linjen til en hvilken som helst kant</translation>
+    </message>
 </context>
 </TS>

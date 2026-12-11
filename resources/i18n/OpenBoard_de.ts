@@ -8664,5 +8664,9 @@ p, li { white-space: pre-wrap; }
         <source>Normal</source>
         <translation>Normal</translation>
     </message>
+    <message>
+        <source>Drag to move the bar to any edge</source>
+        <translation>Ziehen, um die Leiste an einen beliebigen Rand zu verschieben</translation>
+    </message>
 </context>
 </TS>

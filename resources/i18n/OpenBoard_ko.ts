@@ -8387,5 +8387,9 @@ p, li { white-space: pre-wrap; }
         <source>Normal</source>
         <translation>기본</translation>
     </message>
+    <message>
+        <source>Drag to move the bar to any edge</source>
+        <translation>드래그하여 막대를 원하는 가장자리로 이동</translation>
+    </message>
 </context>
 </TS>

@@ -8445,5 +8445,9 @@ p, li { white-space: pre-wrap; }
         <source>Normal</source>
         <translation>Обычный</translation>
     </message>
+    <message>
+        <source>Drag to move the bar to any edge</source>
+        <translation>Перетащите, чтобы переместить панель к любому краю</translation>
+    </message>
 </context>
 </TS>

@@ -8515,5 +8515,9 @@ p, li { white-space: pre-wrap; }
         <source>Normal</source>
         <translation>標準</translation>
     </message>
+    <message>
+        <source>Drag to move the bar to any edge</source>
+        <translation>ドラッグしてバーを任意の端に移動</translation>
+    </message>
 </context>
 </TS>

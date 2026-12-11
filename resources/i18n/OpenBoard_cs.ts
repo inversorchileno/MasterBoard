@@ -8387,5 +8387,9 @@ p, li { white-space: pre-wrap; }
         <source>Normal</source>
         <translation>Normální</translation>
     </message>
+    <message>
+        <source>Drag to move the bar to any edge</source>
+        <translation>Přetažením přesunete lištu k libovolnému okraji</translation>
+    </message>
 </context>
 </TS>

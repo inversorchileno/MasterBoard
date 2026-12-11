@@ -8605,5 +8605,9 @@ p, li { white-space: pre-wrap; }
         <source>Normal</source>
         <translation>正常</translation>
     </message>
+    <message>
+        <source>Drag to move the bar to any edge</source>
+        <translation>拖动以将工具栏移动到任意边缘</translation>
+    </message>
 </context>
 </TS>

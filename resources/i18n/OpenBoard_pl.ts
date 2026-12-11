@@ -8460,5 +8460,9 @@ p, li { white-space: pre-wrap; }
         <source>Normal</source>
         <translation>Normalny</translation>
     </message>
+    <message>
+        <source>Drag to move the bar to any edge</source>
+        <translation>Przeciągnij, aby przenieść pasek do dowolnej krawędzi</translation>
+    </message>
 </context>
 </TS>

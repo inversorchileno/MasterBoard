@@ -8374,5 +8374,9 @@ p, li { white-space: pre-wrap; }
         <source>Normal</source>
         <translation>Нормален</translation>
     </message>
+    <message>
+        <source>Drag to move the bar to any edge</source>
+        <translation>Плъзнете, за да преместите лентата до произволен ръб</translation>
+    </message>
 </context>
 </TS>

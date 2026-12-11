@@ -8528,5 +8528,9 @@ p, li { white-space: pre-wrap; }
         <source>Normal</source>
         <translation>Normál</translation>
     </message>
+    <message>
+        <source>Drag to move the bar to any edge</source>
+        <translation>Húzza a sáv bármelyik szélre történő áthelyezéséhez</translation>
+    </message>
 </context>
 </TS>

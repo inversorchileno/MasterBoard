@@ -8448,5 +8448,9 @@ p, li { white-space: pre-wrap; }
         <source>Normal</source>
         <translation>Κανονικό</translation>
     </message>
+    <message>
+        <source>Drag to move the bar to any edge</source>
+        <translation>Σύρετε για να μετακινήσετε τη γραμμή σε οποιαδήποτε άκρη</translation>
+    </message>
 </context>
 </TS>

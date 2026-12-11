@@ -8383,5 +8383,9 @@ p, li { white-space: pre-wrap; }
         <source>Normal</source>
         <translation>Normal</translation>
     </message>
+    <message>
+        <source>Drag to move the bar to any edge</source>
+        <translation>Arrossega per moure la barra a qualsevol vora</translation>
+    </message>
 </context>
 </TS>

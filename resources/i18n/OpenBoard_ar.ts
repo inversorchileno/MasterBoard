@@ -8395,5 +8395,9 @@ p, li { white-space: pre-wrap; }
         <source>Normal</source>
         <translation>عادي</translation>
     </message>
+    <message>
+        <source>Drag to move the bar to any edge</source>
+        <translation>اسحب لنقل الشريط إلى أي حافة</translation>
+    </message>
 </context>
 </TS>

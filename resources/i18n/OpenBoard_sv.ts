@@ -8383,5 +8383,9 @@ p, li { white-space: pre-wrap; }
         <source>Normal</source>
         <translation>Normal</translation>
     </message>
+    <message>
+        <source>Drag to move the bar to any edge</source>
+        <translation>Dra för att flytta fältet till valfri kant</translation>
+    </message>
 </context>
 </TS>

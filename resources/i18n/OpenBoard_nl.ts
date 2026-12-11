@@ -8367,5 +8367,9 @@ p, li { white-space: pre-wrap; }
         <source>Normal</source>
         <translation>Normaal</translation>
     </message>
+    <message>
+        <source>Drag to move the bar to any edge</source>
+        <translation>Sleep om de balk naar een willekeurige rand te verplaatsen</translation>
+    </message>
 </context>
 </TS>
