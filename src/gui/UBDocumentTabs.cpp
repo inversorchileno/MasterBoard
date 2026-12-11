@@ -182,7 +182,9 @@ void UBDocumentTabs::openFile(const QString& filePath)
 
     for (int i = 0; i < mDocuments.size(); ++i)
     {
-        if (QFileInfo(mDocuments.at(i).pdfFile) == QFileInfo(absolute))
+        const QString& openFile = mDocuments.at(i).documentFile;
+
+        if (!openFile.isEmpty() && QFileInfo(openFile) == QFileInfo(absolute))
         {
             showDocument(i);
             return;
@@ -194,11 +196,24 @@ void UBDocumentTabs::openFile(const QString& filePath)
 
 bool UBDocumentTabs::saveCurrent()
 {
-    const QString filename = fileOfCurrentPage();
+    const QString filename = fileOfCurrentDocument();
 
     if (filename.isEmpty())
     {
-        return saveCurrentAs();
+        if (UBBoardSaver::isFromPdf())
+        {
+            return saveCurrentAs();
+        }
+
+        const QString savedFile = mSaver->saveEditableAs(window());
+
+        if (savedFile.isEmpty())
+        {
+            return false;
+        }
+
+        rememberSavedFile(savedFile);
+        return true;
     }
 
     if (!mSaver->saveTo(filename))
@@ -215,7 +230,7 @@ bool UBDocumentTabs::saveCurrent()
 
 bool UBDocumentTabs::saveCurrentAs()
 {
-    const QString filename = mSaver->saveAs(window(), fileOfCurrentPage());
+    const QString filename = mSaver->saveAs(window(), fileOfCurrentDocument());
 
     if (filename.isEmpty())
     {
@@ -263,24 +278,10 @@ int UBDocumentTabs::currentIndex() const
     return indexOf(UBApplication::boardController->selectedDocument());
 }
 
-QString UBDocumentTabs::fileOfCurrentPage() const
+QString UBDocumentTabs::fileOfCurrentDocument() const
 {
     const int index = currentIndex();
-
-    if (index < 0)
-    {
-        return QString();
-    }
-
-    const OpenDocument& open = mDocuments.at(index);
-
-    // A PDF is saved whole; a board page by page, as pictures.
-    if (!open.pdfFile.isEmpty())
-    {
-        return open.pdfFile;
-    }
-
-    return open.pageFiles.value(UBApplication::boardController->activeSceneIndex());
+    return index >= 0 ? mDocuments.at(index).documentFile : QString();
 }
 
 void UBDocumentTabs::rememberSavedFile(const QString& filename)
@@ -293,22 +294,22 @@ void UBDocumentTabs::rememberSavedFile(const QString& filename)
     }
 
     OpenDocument& open = mDocuments[index];
+    const QString suffix = QFileInfo(filename).suffix().toLower();
+    const bool isEditableDocument = (suffix == QLatin1String("ubz"))
+                                    || (suffix == QLatin1String("pdf") && UBBoardSaver::isFromPdf());
 
-    if (QFileInfo(filename).suffix().compare("pdf", Qt::CaseInsensitive) == 0)
+    // Exporting a board to PNG, JPEG or PDF keeps the tab linked to its editable .ubz file.
+    if (isEditableDocument)
     {
-        open.pdfFile = filename;
+        open.documentFile = filename;
 
-        // Opening the saved PDF again shows this document, with its annotations to edit.
+        // Opening the saved file again shows this document, ready to keep editing.
         UBOpenedFiles::remember(filename, open.document);
-    }
-    else
-    {
-        open.pageFiles.insert(UBApplication::boardController->activeSceneIndex(), filename);
+        open.modified = false;
+        updateTabText(index);
+        saveSession();
     }
 
-    open.modified = false;
-    updateTabText(index);
-    saveSession();
     emit saved();
 }
 
@@ -393,8 +394,9 @@ bool UBDocumentTabs::confirmClose(int index)
     // The question is about the document of the tab, shown while asking.
     showDocument(index);
 
-    const QString question = UBBoardSaver::isFromPdf() ? tr("Save the changes to the PDF before closing?")
-                                                       : tr("Save the board as a picture before closing?");
+    const QString question = UBBoardSaver::isFromPdf()
+                                 ? tr("Save the changes to the PDF before closing?")
+                                 : tr("Save the board as an editable document (.ubz) before closing?");
     const auto answer = QMessageBox::question(window(), tr("Close document"), question,
                                               QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel,
                                               QMessageBox::Save);
@@ -410,10 +412,10 @@ bool UBDocumentTabs::confirmClose(int index)
 void UBDocumentTabs::updateTabText(int index)
 {
     const OpenDocument& open = mDocuments.at(index);
-    QString name = open.pdfFile.isEmpty() ? open.document->name() : QFileInfo(open.pdfFile).completeBaseName();
+    QString name = open.documentFile.isEmpty() ? open.document->name() : QFileInfo(open.documentFile).completeBaseName();
 
     mTabBar->setTabText(index, open.modified ? name + QStringLiteral(" \u2022") : name);
-    mTabBar->setTabToolTip(index, open.pdfFile.isEmpty() ? name : QDir::toNativeSeparators(open.pdfFile));
+    mTabBar->setTabToolTip(index, open.documentFile.isEmpty() ? name : QDir::toNativeSeparators(open.documentFile));
 }
 
 void UBDocumentTabs::onActiveSceneChanged()
@@ -445,10 +447,11 @@ void UBDocumentTabs::onActiveSceneChanged()
 void UBDocumentTabs::onFileImported(std::shared_ptr<UBDocumentProxy> document, const QString& filePath)
 {
     const int index = indexOf(document);
+    const QString suffix = QFileInfo(filePath).suffix().toLower();
 
-    if (index >= 0 && QFileInfo(filePath).suffix().compare("pdf", Qt::CaseInsensitive) == 0)
+    if (index >= 0 && (suffix == QLatin1String("pdf") || suffix == QLatin1String("ubz")))
     {
-        mDocuments[index].pdfFile = filePath;
+        mDocuments[index].documentFile = filePath;
         updateTabText(index);
     }
 
@@ -468,7 +471,7 @@ void UBDocumentTabs::onFileImported(std::shared_ptr<UBDocumentProxy> document, c
 
 bool UBDocumentTabs::isBlank(const OpenDocument& open) const
 {
-    if (open.modified || !open.pdfFile.isEmpty() || !open.pageFiles.isEmpty() || open.document->pageCount() != 1)
+    if (open.modified || !open.documentFile.isEmpty() || open.document->pageCount() != 1)
     {
         return false;
     }
@@ -526,7 +529,7 @@ void UBDocumentTabs::saveSession() const
 
     for (const OpenDocument& open : mDocuments)
     {
-        session << QStringList{ open.document->documentFolderName(), open.pdfFile, QString::number(open.page) }.join('\n');
+        session << QStringList{ open.document->documentFolderName(), open.documentFile, QString::number(open.page) }.join('\n');
     }
 
     // Written at once: it is needed after a stop, when nothing else is written.
@@ -590,7 +593,7 @@ void UBDocumentTabs::offerRecovery()
 
             if (index >= 0 && !fields.at(1).isEmpty())
             {
-                mDocuments[index].pdfFile = fields.at(1);
+                mDocuments[index].documentFile = fields.at(1);
                 updateTabText(index);
             }
 

@@ -176,14 +176,14 @@ void UBMainMenu::createMenus()
     auto saveAction = new QAction(QIcon(":/images/toolbar/export.png"), tr("Save"), mMainWindow);
     saveAction->setObjectName("actionLbSave");
     saveAction->setShortcut(QKeySequence::Save);
-    saveAction->setToolTip(tr("Save the annotations in the PDF, or the page as a picture"));
+    saveAction->setToolTip(tr("Save the editable document (.ubz) for a board, or the annotations in the PDF"));
     mMainWindow->addAction(saveAction);
     connect(saveAction, &QAction::triggered, mDocumentTabs, &UBDocumentTabs::saveCurrent);
 
     auto saveAsAction = new QAction(QIcon(":/images/toolbar/saveAs.svg"), tr("Save as..."), mMainWindow);
     saveAsAction->setObjectName("actionLbSaveAs");
     saveAsAction->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S));
-    saveAsAction->setToolTip(tr("Save a copy as a PDF, PNG or JPEG file"));
+    saveAsAction->setToolTip(tr("Save a copy as PNG, JPEG, PDF or editable Master Board (.ubz)"));
     mMainWindow->addAction(saveAsAction);
     connect(saveAsAction, &QAction::triggered, mDocumentTabs, &UBDocumentTabs::saveCurrentAs);
 

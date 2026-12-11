@@ -112,14 +112,13 @@ private:
     {
         std::shared_ptr<UBDocumentProxy> document;
         int page{0};
-        QString pdfFile;
-        QMap<int, QString> pageFiles;
+        QString documentFile;
         bool modified{false};
     };
 
     int indexOf(const std::shared_ptr<UBDocumentProxy>& document) const;
     int currentIndex() const;
-    QString fileOfCurrentPage() const;
+    QString fileOfCurrentDocument() const;
     void rememberSavedFile(const QString& filename);
     void showDocument(int index);
     void closeTab(int index);

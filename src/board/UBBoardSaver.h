@@ -28,8 +28,9 @@
 class QWidget;
 
 /**
- * @brief Writes the document of the board to a file of the user: a PDF with
- * the annotations, or the current page as a PNG or JPEG picture.
+ * @brief Writes the document of the board to a file of the user: an editable
+ * Master Board document (.ubz), a PDF with the annotations, or the current
+ * page as a PNG or JPEG picture.
  */
 class UBBoardSaver : public QObject
 {
@@ -42,19 +43,27 @@ public:
     static bool isFromPdf();
 
     /**
-     * @brief Writes the file, in the format of its extension (pdf, png, jpg).
+     * @brief Writes the file, in the format of its extension (ubz, pdf, png, jpg).
      * An existing file is only replaced once the new one is complete.
      */
     bool saveTo(const QString& filename);
 
     /**
-     * @brief Asks for a file with the dialog of the system, then saves to it.
+     * @brief Asks where to save a board as an editable Master Board document (.ubz).
+     * Returns the file written, or an empty string when the user cancels or saving fails.
+     */
+    QString saveEditableAs(QWidget* dialogParent, const QString& suggestedFile = QString());
+
+    /**
+     * @brief Asks for a file with the dialog of the system, then saves to it
+     * in any supported format (PNG, JPEG, PDF or editable .ubz).
      * Returns the file written, or an empty string when the user cancels or
      * saving fails.
      */
     QString saveAs(QWidget* dialogParent, const QString& suggestedFile);
 
 private:
+    bool saveAsUbz(const QString& filename);
     bool saveAsPdf(const QString& filename);
     bool saveAsImage(const QString& filename, const char* format);
 };

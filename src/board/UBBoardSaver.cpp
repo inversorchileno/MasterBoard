@@ -30,16 +30,25 @@
 #include <QRegularExpression>
 #include <QStandardPaths>
 
+#include "adaptors/UBExportDocument.h"
 #include "adaptors/UBExportFullPDF.h"
 #include "board/UBBoardController.h"
 #include "core/UB.h"
 #include "core/UBApplication.h"
+#include "core/UBPersistenceManager.h"
 #include "core/UBSettings.h"
 #include "document/UBDocumentProxy.h"
 #include "domain/UBGraphicsScene.h"
 #include "gui/UBMainWindow.h"
 
 static const QString sLastFolderKey = QStringLiteral("App/LibertyBoardLastSaveFolder");
+
+static QString cleanBaseName(const QString& name)
+{
+    QString clean = name;
+    clean.replace(QRegularExpression("[\\\\/:*?\"<>|]"), "_");
+    return clean;
+}
 
 UBBoardSaver::UBBoardSaver(QObject* parent)
     : QObject(parent)
@@ -88,7 +97,14 @@ bool UBBoardSaver::saveTo(const QString& filename)
 
     bool written = false;
 
-    if (suffix == "png")
+    if (suffix == "ubz")
+    {
+        // Keep the document title aligned with the saved .ubz filename when reopened elsewhere.
+        board->selectedDocument()->setMetaData(UBSettings::documentName, target.completeBaseName());
+        UBPersistenceManager::persistenceManager()->persistDocumentMetadata(board->selectedDocument());
+        written = saveAsUbz(partial);
+    }
+    else if (suffix == "png")
     {
         written = saveAsImage(partial, "PNG");
     }
@@ -117,6 +133,51 @@ bool UBBoardSaver::saveTo(const QString& filename)
     return QFile::rename(partial, filename);
 }
 
+QString UBBoardSaver::saveEditableAs(QWidget* dialogParent, const QString& suggestedFile)
+{
+    UBBoardController* board = UBApplication::boardController;
+    std::shared_ptr<UBDocumentProxy> document = board ? board->selectedDocument() : nullptr;
+
+    if (!document)
+    {
+        return QString();
+    }
+
+    const QString ubzFilter = tr("Master Board editable document (*.ubz)");
+    QString suggested = suggestedFile;
+
+    if (suggested.isEmpty())
+    {
+        const QString folder = UBSettings::settings()->value(sLastFolderKey,
+            QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).toString();
+        suggested = folder + "/" + cleanBaseName(document->name()) + ".ubz";
+    }
+
+    QString selectedFilter = ubzFilter;
+    QString filename = QFileDialog::getSaveFileName(dialogParent, tr("Save"), suggested,
+                                                    ubzFilter, &selectedFilter);
+
+    if (filename.isEmpty())
+    {
+        return QString();
+    }
+
+    UBSettings::settings()->setValue(sLastFolderKey, QFileInfo(filename).absolutePath());
+
+    if (QFileInfo(filename).suffix().isEmpty())
+    {
+        filename += QStringLiteral(".ubz");
+    }
+
+    if (!saveTo(filename))
+    {
+        UBApplication::mainWindow->warning(tr("Save"), tr("The file could not be saved. Check that the folder can be written."));
+        return QString();
+    }
+
+    return filename;
+}
+
 QString UBBoardSaver::saveAs(QWidget* dialogParent, const QString& suggestedFile)
 {
     UBBoardController* board = UBApplication::boardController;
@@ -127,13 +188,14 @@ QString UBBoardSaver::saveAs(QWidget* dialogParent, const QString& suggestedFile
         return QString();
     }
 
+    const QString ubzFilter = tr("Master Board editable document (*.ubz)");
     const QString pdfFilter = tr("PDF with annotations (*.pdf)");
     const QString pngFilter = tr("PNG image of the current page (*.png)");
     const QString jpegFilter = tr("JPEG image of the current page (*.jpg *.jpeg)");
 
     const bool fromPdf = isFromPdf();
-    const QStringList filters = fromPdf ? QStringList{ pdfFilter, pngFilter, jpegFilter }
-                                        : QStringList{ pngFilter, jpegFilter, pdfFilter };
+    const QStringList filters = fromPdf ? QStringList{ pdfFilter, pngFilter, jpegFilter, ubzFilter }
+                                        : QStringList{ pngFilter, jpegFilter, pdfFilter, ubzFilter };
 
     QString suggested = suggestedFile;
 
@@ -141,8 +203,7 @@ QString UBBoardSaver::saveAs(QWidget* dialogParent, const QString& suggestedFile
     {
         const QString folder = UBSettings::settings()->value(sLastFolderKey,
             QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)).toString();
-        QString name = document->name();
-        name.replace(QRegularExpression("[\\\\/:*?\"<>|]"), "_");
+        QString name = cleanBaseName(document->name());
 
         if (!fromPdf)
         {
@@ -151,11 +212,21 @@ QString UBBoardSaver::saveAs(QWidget* dialogParent, const QString& suggestedFile
 
         suggested = folder + "/" + name + (fromPdf ? ".pdf" : ".png");
     }
+    else if (!fromPdf && QFileInfo(suggested).suffix().compare("ubz", Qt::CaseInsensitive) == 0)
+    {
+        // Save As from an editable board defaults to exporting a popular format beside it.
+        const QFileInfo info(suggested);
+        suggested = info.path() + "/" + info.completeBaseName() + ".png";
+    }
 
     QString selectedFilter = filters.first();
     const QString suggestedSuffix = QFileInfo(suggested).suffix().toLower();
 
-    if (suggestedSuffix == "pdf")
+    if (suggestedSuffix == "ubz")
+    {
+        selectedFilter = ubzFilter;
+    }
+    else if (suggestedSuffix == "pdf")
     {
         selectedFilter = pdfFilter;
     }
@@ -180,7 +251,22 @@ QString UBBoardSaver::saveAs(QWidget* dialogParent, const QString& suggestedFile
 
     if (QFileInfo(filename).suffix().isEmpty())
     {
-        filename += selectedFilter == pngFilter ? ".png" : selectedFilter == jpegFilter ? ".jpg" : ".pdf";
+        if (selectedFilter == ubzFilter)
+        {
+            filename += QStringLiteral(".ubz");
+        }
+        else if (selectedFilter == pngFilter)
+        {
+            filename += QStringLiteral(".png");
+        }
+        else if (selectedFilter == jpegFilter)
+        {
+            filename += QStringLiteral(".jpg");
+        }
+        else
+        {
+            filename += QStringLiteral(".pdf");
+        }
     }
 
     if (!saveTo(filename))
@@ -190,6 +276,12 @@ QString UBBoardSaver::saveAs(QWidget* dialogParent, const QString& suggestedFile
     }
 
     return filename;
+}
+
+bool UBBoardSaver::saveAsUbz(const QString& filename)
+{
+    UBExportDocument exporter;
+    return exporter.persistsDocument(UBApplication::boardController->selectedDocument(), filename);
 }
 
 bool UBBoardSaver::saveAsPdf(const QString& filename)
