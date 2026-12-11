@@ -72,10 +72,9 @@ void UBAiPanel::startAction(Action, QWidget* parent)
 void UBAiPanel::toggle(QWidget*)
 {
     const QList<Service> list = services();
-    const int idx = qBound(0, UBSettings::settings()->aiServiceIndex->get().toInt(), qMax(0, list.size() - 1));
     if (!list.isEmpty())
     {
-        QDesktopServices::openUrl(list.at(idx).url);
+        QDesktopServices::openUrl(list.first().url);
     }
 }
 
