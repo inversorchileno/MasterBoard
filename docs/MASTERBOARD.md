@@ -413,7 +413,7 @@ Probado en Linux con capturas: los 4 modos de desplazamiento, modo oscuro, favor
   - Botón de tono (**Sepia / Oscuro / Normal**) y botón **Salir**.
 - Traducido a los 33 idiomas. Probado en Linux con capturas en un PDF de 5 páginas: menú Modo con ícono de manga, tono Sepia/Oscuro/Normal, cambio de páginas, desplegable de colores y resaltado sobre el PDF, arrastre de la barra a los bordes (arriba, derecha vertical, abajo), autoocultamiento y reaparición al acercar el mouse, y restauración completa al salir con Esc. Pendiente probar lectura en voz alta con voces de Windows y lápiz digital en Windows.
 
-## Estilo de la barra de lectura y guardado editable .ubz (sin compilar aún)
+## Barra de lectura, guardado editable .ubz, Medir y posición por pestaña (compilación 42)
 
 - **Barra de lectura con Estilo barra:** `UBReadingBar` ahora se pinta con `UBBarStyle::paint` (borde de 5 px, color interior, color del borde, opacidad y puntas redondeadas de **Personalización → Estilo barra**), actualizándose al instante y adaptando el contraste del texto y los íconos según si el fondo es claro u oscuro.
 - **Guardar diseños desde cero como `.ubz` editable** (`UBBoardSaver`, `UBDocumentTabs`):
