@@ -155,6 +155,10 @@ UBApplication::UBApplication(const QString &id, int &argc, char **argv) : Single
         || args.contains("log");
 
 
+#ifdef Q_OS_ANDROID
+    UBPlatformUtils::init();
+#endif
+
     setupTranslators(args);
 
     UBResources::resources();
@@ -162,7 +166,9 @@ UBApplication::UBApplication(const QString &id, int &argc, char **argv) : Single
     if (!undoStack)
         undoStack = new QUndoStack(staticMemoryCleaner);
 
+#ifndef Q_OS_ANDROID
     UBPlatformUtils::init();
+#endif
 
     UBSettings *settings = UBSettings::settings();
 

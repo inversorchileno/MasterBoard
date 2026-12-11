@@ -96,11 +96,13 @@ list(APPEND CMAKE_AUTOUIC_SEARCH_PATHS
 
 message(STATUS "Using C++" ${CMAKE_CXX_STANDARD})
 
-# OpenMP support
-include(FindOpenMP)
+# OpenMP support (skipped on Android to avoid an unbundled libomp.so dependency)
+if(NOT ANDROID)
+    include(FindOpenMP)
 
-if(OPENMP_FOUND)
-    string(APPEND CMAKE_CXX_FLAGS " " ${OpenMP_CXX_FLAGS})
+    if(OPENMP_FOUND)
+        string(APPEND CMAKE_CXX_FLAGS " " ${OpenMP_CXX_FLAGS})
+    endif()
 endif()
 
 
