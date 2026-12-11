@@ -281,6 +281,7 @@ QString UBBoardSaver::saveAs(QWidget* dialogParent, const QString& suggestedFile
 bool UBBoardSaver::saveAsUbz(const QString& filename)
 {
     UBExportDocument exporter;
+    exporter.setVerbose(false);
     return exporter.persistsDocument(UBApplication::boardController->selectedDocument(), filename);
 }
 
