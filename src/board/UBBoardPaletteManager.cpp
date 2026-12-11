@@ -750,6 +750,7 @@ void UBBoardPaletteManager::changeMode(eUBDockPaletteWidgetMode newMode, bool is
             break;
 
         case eUBDockPaletteWidget_DESKTOP:
+#ifndef UB_NO_DESKTOP_MODE
             {
                 mAddItemPalette->setParent((QWidget*)UBApplication::applicationController->uninotesController()->drawingView());
                 mLeftPalette->assignParent((QWidget*)UBApplication::applicationController->uninotesController()->drawingView());
@@ -794,14 +795,13 @@ void UBBoardPaletteManager::changeMode(eUBDockPaletteWidgetMode newMode, bool is
                     mRightPalette->setAdditionalVOffset(30);
 #endif
 
-#ifndef UB_NO_DESKTOP_MODE
                 if(!isInit)
                     UBApplication::applicationController->uninotesController()->TransparentWidgetResized();
-#endif
 
                 if (mWebToolsCurrentPalette)
                     mWebToolsCurrentPalette->hide();
             }
+#endif
             break;
 
         case eUBDockPaletteWidget_WEB:
