@@ -71,6 +71,7 @@ Solo se pide la primera vez. Master Board guarda sus documentos y su configuraci
 - **Guardar** con las anotaciones dentro del PDF original, **Guardar como** PDF, PNG o JPEG, **Imprimir** con vista previa y **Extraer páginas**.
 - **Buscar** con lista de resultados, **Índice** del PDF y enlaces que funcionan; copiar el texto del PDF con la flecha o el lazo.
 - **Reconocer texto (OCR)** de un PDF escaneado, para poder buscar y copiar su texto.
+- **Modo Lectura** (**Modo → Lectura**, `Ctrl+3`): pantalla limpia sin barras, con tono **Sepia** para cuidar la vista (o **Oscuro** / **Normal**), indicador de páginas, lectura en voz alta y resaltador en una barra flotante movible a cualquier borde y autoocultable.
 - Vista de varias páginas, barra de páginas en el borde derecho, **girar** páginas, **agregar** y **borrar** páginas, zoom con porcentaje editable y pantalla táctil con dos dedos.
 - Las notas rápidas y los adjuntos quedan como comentarios y adjuntos dentro del PDF guardado.
 
