@@ -399,6 +399,18 @@ Probado en Linux con capturas: los 4 modos de desplazamiento, modo oscuro, favor
 - Arreglo: el resaltado y el lazo se agregan con `QGraphicsScene::addItem` (no van a la lista; si la página se cierra antes, se los lleva y solo se olvida el puntero); el resto llama `removeItemFromDeletion` antes de `delete`. El deshacer entre hojas busca la parte por su id y solo la borra si es suya (deshecha), nunca guarda un puntero a algo de una página que pudo cerrarse.
 - Regla para código nuevo: nunca `scene->removeItem(x); delete x;` sin `removeItemFromDeletion(x)` (o `removeItem(x, true)`).
 
+## Modo lectura (sin compilar aún)
+
+- **Modo → Lectura** (`UBReadingMode`, atajo `Ctrl+3`, ícono de manga en miniatura `resources/images/toolbar/readingMode.svg`): pantalla limpia estilo ReadEra para leer PDF y documentos sin distracciones.
+- Al entrar esconde el menú superior, las pestañas, la barra de opciones, la barra de herramientas, las miniaturas de páginas, el zoom y las reglas en lienzo (sin modificar las preferencias guardadas); al salir (botón **Salir**, `Esc`, `Ctrl+3` o cambiar de modo) restaura todo tal como estaba.
+- **Tono de lectura** (`UBBoardView::ReadingTone`): parte automáticamente en **Sepia** (amarillento cálido con `CompositionMode_Multiply`, manteniendo las letras negras nítidas y sin alterar el documento guardado). Un botón en la barra flotante alterna entre **Sepia**, **Oscuro** y **Normal**.
+- **Barra flotante discreta abajo** (`UBReadingBar`):
+  - Navegación de páginas (`◀`, número editable `/ total`, `▶`).
+  - **Leer en voz alta** (`UBReadAloud`): reproducir desde la página actual y seguir a las siguientes, pausar/reanudar, detener y pasar a la página siguiente.
+  - **Resaltar** (`UBStylusTool::Highlight`): botón para prender/apagar el resaltador de texto (cuando está apagado queda la Mano para desplazar la página sin rayar) y botón desplegable con los 13 colores + rueda + cuentagotas, «Ajustar al tamaño de letra», Alto y Opacidad.
+  - Botón de tono (**Sepia / Oscuro / Normal**) y botón **Salir**.
+- Traducido a los 33 idiomas. Probado en Linux con capturas en un PDF de 5 páginas: menú Modo con ícono de manga, tono Sepia/Oscuro/Normal, cambio de páginas, desplegable de colores y resaltado sobre el PDF, y restauración completa al salir con Esc. Pendiente probar lectura en voz alta con voces de Windows y lápiz digital en Windows.
+
 ## Forma de trabajo
 
 - El dueño es **Luis** (Chile), analista financiero, sin experiencia en programación. Habla en español; se le responde en español, claro y sin jerga. Usa Windows 11, pantalla ancha (unos 2540 px) y lápiz digital.
