@@ -1,0 +1,758 @@
+package org.masterboard.nativeapp.ui
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.DashPathEffect
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PointF
+import android.graphics.RectF
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
+import android.view.View
+import org.masterboard.nativeapp.data.UbzRepository
+import org.masterboard.nativeapp.model.BoardPage
+import org.masterboard.nativeapp.model.MeasureMode
+import org.masterboard.nativeapp.model.PenStyle
+import org.masterboard.nativeapp.model.ReadingTone
+import org.masterboard.nativeapp.model.ShapeItem
+import org.masterboard.nativeapp.model.ShapeKind
+import org.masterboard.nativeapp.model.SpotlightMode
+import org.masterboard.nativeapp.model.StrokeItem
+import org.masterboard.nativeapp.model.StrokePoint
+import org.masterboard.nativeapp.model.ToolKind
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+
+/**
+ * Hardware-accelerated GPU canvas view engineered for 60-120 FPS S-Pen drawing,
+ * real palm rejection (penOnly mode), pinch-zoom/pan, live shapes, eraser, laser,
+ * spotlight/magnifier, selection, and draggable-vertex measurement.
+ */
+class GpuBoardView(context: Context) : View(context) {
+
+    var page: BoardPage = BoardPage()
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    var pdfBitmap: Bitmap? = null
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    var activeTool: ToolKind = ToolKind.PEN
+    var penStyle: PenStyle = PenStyle.BALLPOINT
+    var penColor: Int = 0xFF111827.toInt()
+    var penWidth: Float = 5f
+    var penAlpha: Float = 1f
+    var shapeKind: ShapeKind = ShapeKind.RECTANGLE
+    var penOnly: Boolean = false
+    var canvasLocked: Boolean = false
+    var readingTone: ReadingTone = ReadingTone.NORMAL
+
+    // Spotlight & Magnifier (rendered inside canvas, never blocks toolbar taps!)
+    var spotlightActive: Boolean = false
+        set(value) {
+            field = value
+            invalidate()
+        }
+    var spotlightMode: SpotlightMode = SpotlightMode.SPOTLIGHT
+    var spotlightRadiusPx: Float = 180f
+    private var pointerScreenX: Float = -1f
+    private var pointerScreenY: Float = -1f
+
+    // Measure tool state
+    var measureMode: MeasureMode = MeasureMode.NONE
+        set(value) {
+            if (field != value) {
+                field = value
+                measurePoints.clear()
+                grabbedMeasureVertex = -1
+                onMeasureResultChanged?.invoke(null)
+                invalidate()
+            }
+        }
+    var measureUnit: String = "m"
+    var measurePixelsPerUnit: Float = 0f
+    private val measurePoints = mutableListOf<PointF>()
+    private var grabbedMeasureVertex: Int = -1
+
+    // Selection state
+    var selectedStrokeIds: Set<String> = emptySet()
+        set(value) {
+            field = value
+            invalidate()
+        }
+    private var selectionRect: RectF? = null
+
+    // Viewport transform
+    var zoom: Float = 1f
+        private set
+    var panX: Float = 0f
+        private set
+    var panY: Float = 0f
+        private set
+    private var hasInitializedViewport = false
+
+    // Callbacks
+    var onStrokeCommitted: ((StrokeItem) -> Unit)? = null
+    var onShapeCommitted: ((ShapeItem) -> Unit)? = null
+    var onEraseStrokeIds: ((Set<String>) -> Unit)? = null
+    var onTapForText: ((Float, Float) -> Unit)? = null
+    var onTapForNote: ((Float, Float) -> Unit)? = null
+    var onSelectionChanged: ((Set<String>) -> Unit)? = null
+    var onTransformChanged: ((Float, Float, Float) -> Unit)? = null
+    var onMeasureCalibrated: ((Float) -> Unit)? = null
+    var onMeasureResultChanged: ((String?) -> Unit)? = null
+
+    // Active drawing state
+    private var activeStrokePoints = mutableListOf<StrokePoint>()
+    private var isDrawingStroke = false
+    private var activeShape: ShapeItem? = null
+    private var laserPoints = mutableListOf<PointF>()
+    private var isPanning = false
+    private var lastTouchX = 0f
+    private var lastTouchY = 0f
+    private var isScaling = false
+
+    private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0x30000000
+        style = Paint.Style.STROKE
+        strokeWidth = 3f
+    }
+    private val overlayPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val pageRect = RectF()
+    private val inverseMatrix = Matrix()
+    private val viewMatrix = Matrix()
+
+    private val scaleDetector = ScaleGestureDetector(
+        context,
+        object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+                isScaling = true
+                isDrawingStroke = false
+                activeStrokePoints.clear()
+                activeShape = null
+                return true
+            }
+
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                val factor = detector.scaleFactor
+                val newZoom = (zoom * factor).coerceIn(0.2f, 6.0f)
+                val actualFactor = newZoom / zoom
+                val fx = detector.focusX
+                val fy = detector.focusY
+                panX = fx - (fx - panX) * actualFactor
+                panY = fy - (fy - panY) * actualFactor
+                zoom = newZoom
+                onTransformChanged?.invoke(zoom, panX, panY)
+                invalidate()
+                return true
+            }
+
+            override fun onScaleEnd(detector: ScaleGestureDetector) {
+                isScaling = false
+            }
+        }
+    )
+
+    fun setTransform(newZoom: Float, newPanX: Float, newPanY: Float) {
+        zoom = newZoom.coerceIn(0.2f, 6.0f)
+        panX = newPanX
+        panY = newPanY
+        hasInitializedViewport = true
+        invalidate()
+    }
+
+    fun fitPageToView() {
+        if (width <= 0 || height <= 0) return
+        val margin = 32f
+        val sx = (width - margin * 2) / page.width
+        val sy = (height - margin * 2) / page.height
+        zoom = minOf(sx, sy).coerceIn(0.25f, 2.0f)
+        panX = (width - page.width * zoom) * 0.5f
+        panY = (height - page.height * zoom) * 0.5f
+        hasInitializedViewport = true
+        onTransformChanged?.invoke(zoom, panX, panY)
+        invalidate()
+    }
+
+    fun zoomBy(factor: Float) {
+        if (width <= 0 || height <= 0) return
+        val newZoom = (zoom * factor).coerceIn(0.2f, 6.0f)
+        val actual = newZoom / zoom
+        val cx = width * 0.5f
+        val cy = height * 0.5f
+        panX = cx - (cx - panX) * actual
+        panY = cy - (cy - panY) * actual
+        zoom = newZoom
+        onTransformChanged?.invoke(zoom, panX, panY)
+        invalidate()
+    }
+
+    fun captureVisibleBitmap(): Bitmap {
+        val bmp = Bitmap.createBitmap(width.coerceAtLeast(1), height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        draw(c)
+        return bmp
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (!hasInitializedViewport && w > 0 && h > 0) {
+            fitPageToView()
+        }
+    }
+
+    private fun screenToPage(sx: Float, sy: Float): PointF {
+        return PointF((sx - panX) / zoom, (sy - panY) / zoom)
+    }
+
+    private fun pageToScreen(px: Float, py: Float): PointF {
+        return PointF(px * zoom + panX, py * zoom + panY)
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        scaleDetector.onTouchEvent(event)
+        pointerScreenX = event.x
+        pointerScreenY = event.y
+
+        if (spotlightActive) {
+            invalidate()
+        }
+
+        if (event.pointerCount >= 2 || isScaling) {
+            isDrawingStroke = false
+            activeStrokePoints.clear()
+            activeShape = null
+            if (event.actionMasked == MotionEvent.ACTION_MOVE && event.pointerCount >= 2) {
+                // Two-finger pan alongside pinch zoom
+                val cx = (event.getX(0) + event.getX(1)) * 0.5f
+                val cy = (event.getY(0) + event.getY(1)) * 0.5f
+                if (isPanning) {
+                    panX += cx - lastTouchX
+                    panY += cy - lastTouchY
+                    onTransformChanged?.invoke(zoom, panX, panY)
+                    invalidate()
+                }
+                lastTouchX = cx
+                lastTouchY = cy
+                isPanning = true
+            } else if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_POINTER_UP) {
+                isPanning = false
+            }
+            return true
+        }
+
+        val toolType = event.getToolType(0)
+        val isStylus = toolType == MotionEvent.TOOL_TYPE_STYLUS || toolType == MotionEvent.TOOL_TYPE_ERASER
+        val isEraserTip = toolType == MotionEvent.TOOL_TYPE_ERASER
+
+        // Measure mode has priority over normal drawing
+        if (activeTool == ToolKind.MEASURE && measureMode != MeasureMode.NONE) {
+            return handleMeasureTouch(event)
+        }
+
+        // In Pen-only mode, single finger always pans the board while S-Pen draws!
+        val shouldPan = activeTool == ToolKind.HAND ||
+            (penOnly && !isStylus && activeTool != ToolKind.LASER && activeTool != ToolKind.SPOTLIGHT)
+
+        if (shouldPan) {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    lastTouchX = event.x
+                    lastTouchY = event.y
+                    isPanning = true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (isPanning) {
+                        panX += event.x - lastTouchX
+                        panY += event.y - lastTouchY
+                        lastTouchX = event.x
+                        lastTouchY = event.y
+                        onTransformChanged?.invoke(zoom, panX, panY)
+                        invalidate()
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    isPanning = false
+                }
+            }
+            return true
+        }
+
+        // Laser pointer works even when canvas is locked
+        if (activeTool == ToolKind.LASER) {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    laserPoints.clear()
+                    laserPoints.add(screenToPage(event.x, event.y))
+                    invalidate()
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    laserPoints.add(screenToPage(event.x, event.y))
+                    if (laserPoints.size > 24) laserPoints.removeAt(0)
+                    invalidate()
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    laserPoints.clear()
+                    invalidate()
+                }
+            }
+            return true
+        }
+
+        if (activeTool == ToolKind.SPOTLIGHT) {
+            invalidate()
+            return true
+        }
+
+        if (canvasLocked) {
+            return true
+        }
+
+        val effectiveTool = if (isEraserTip) ToolKind.ERASER else activeTool
+        val pt = screenToPage(event.x, event.y)
+
+        when (effectiveTool) {
+            ToolKind.PEN, ToolKind.MARKER, ToolKind.HIGHLIGHT -> {
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        activeStrokePoints.clear()
+                        activeStrokePoints.add(StrokePoint(pt.x, pt.y, event.pressure))
+                        isDrawingStroke = true
+                        invalidate()
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        if (isDrawingStroke) {
+                            // Read 240Hz S-Pen historical points for silky smooth curves!
+                            for (h in 0 until event.historySize) {
+                                val hp = screenToPage(event.getHistoricalX(0, h), event.getHistoricalY(0, h))
+                                activeStrokePoints.add(StrokePoint(hp.x, hp.y, event.getHistoricalPressure(0, h)))
+                            }
+                            activeStrokePoints.add(StrokePoint(pt.x, pt.y, event.pressure))
+                            invalidate()
+                        }
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        if (isDrawingStroke && activeStrokePoints.isNotEmpty()) {
+                            val isHl = effectiveTool == ToolKind.MARKER || effectiveTool == ToolKind.HIGHLIGHT
+                            val stroke = StrokeItem(
+                                points = activeStrokePoints.toList(),
+                                color = penColor,
+                                width = if (isHl) maxOf(penWidth * 2.5f, 18f) else penWidth,
+                                alpha = if (isHl) 0.35f else penAlpha,
+                                style = if (isHl) PenStyle.MARKER else penStyle,
+                                isHighlighter = isHl
+                            )
+                            onStrokeCommitted?.invoke(stroke)
+                        }
+                        isDrawingStroke = false
+                        activeStrokePoints.clear()
+                        invalidate()
+                    }
+                }
+                return true
+            }
+
+            ToolKind.ERASER -> {
+                if (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_MOVE) {
+                    val radius = (penWidth * 3f).coerceAtLeast(22f) / zoom
+                    val hitIds = page.strokes.filter { s ->
+                        s.points.any { hypot((it.x - pt.x).toDouble(), (it.y - pt.y).toDouble()) <= radius }
+                    }.map { it.id }.toSet()
+                    if (hitIds.isNotEmpty()) {
+                        onEraseStrokeIds?.invoke(hitIds)
+                    }
+                }
+                return true
+            }
+
+            ToolKind.SHAPE -> {
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        activeShape = ShapeItem(
+                            kind = shapeKind,
+                            startX = pt.x,
+                            startY = pt.y,
+                            endX = pt.x,
+                            endY = pt.y,
+                            strokeColor = penColor,
+                            strokeWidth = penWidth,
+                            alpha = penAlpha
+                        )
+                        invalidate()
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        activeShape = activeShape?.copy(endX = pt.x, endY = pt.y)
+                        invalidate()
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        activeShape?.let { shape ->
+                            if (hypot((shape.endX - shape.startX).toDouble(), (shape.endY - shape.startY).toDouble()) > 6.0) {
+                                onShapeCommitted?.invoke(shape)
+                            }
+                        }
+                        activeShape = null
+                        invalidate()
+                    }
+                }
+                return true
+            }
+
+            ToolKind.TEXT -> {
+                if (event.actionMasked == MotionEvent.ACTION_UP) {
+                    onTapForText?.invoke(pt.x, pt.y)
+                }
+                return true
+            }
+
+            ToolKind.NOTE -> {
+                if (event.actionMasked == MotionEvent.ACTION_UP) {
+                    onTapForNote?.invoke(pt.x, pt.y)
+                }
+                return true
+            }
+
+            ToolKind.SELECTOR -> {
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        selectionRect = RectF(pt.x, pt.y, pt.x, pt.y)
+                        invalidate()
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        selectionRect?.let {
+                            it.right = pt.x
+                            it.bottom = pt.y
+                        }
+                        invalidate()
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        selectionRect?.let { raw ->
+                            val norm = RectF(
+                                minOf(raw.left, raw.right),
+                                minOf(raw.top, raw.bottom),
+                                maxOf(raw.left, raw.right),
+                                maxOf(raw.top, raw.bottom)
+                            )
+                            val selected = page.strokes.filter { s ->
+                                s.points.any { norm.contains(it.x, it.y) }
+                            }.map { it.id }.toSet()
+                            onSelectionChanged?.invoke(selected)
+                        }
+                        selectionRect = null
+                        invalidate()
+                    }
+                }
+                return true
+            }
+
+            else -> return true
+        }
+    }
+
+    private fun handleMeasureTouch(event: MotionEvent): Boolean {
+        val pt = screenToPage(event.x, event.y)
+        val isLineMode = measureMode == MeasureMode.CALIBRATE || measureMode == MeasureMode.DISTANCE
+
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                if (isLineMode) {
+                    measurePoints.clear()
+                    measurePoints.add(pt)
+                    measurePoints.add(PointF(pt.x, pt.y))
+                } else {
+                    // Perimeter / Area: check if pressing an existing vertex to drag it!
+                    val hitRadiusPx = 30f
+                    grabbedMeasureVertex = -1
+                    for (i in measurePoints.indices) {
+                        val sp = pageToScreen(measurePoints[i].x, measurePoints[i].y)
+                        if (hypot((sp.x - event.x).toDouble(), (sp.y - event.y).toDouble()) <= hitRadiusPx) {
+                            grabbedMeasureVertex = i
+                            break
+                        }
+                    }
+                    if (grabbedMeasureVertex < 0) {
+                        measurePoints.add(pt)
+                    }
+                }
+                updateMeasureReadout()
+                invalidate()
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                if (isLineMode && measurePoints.size >= 2) {
+                    measurePoints[1] = pt
+                } else if (grabbedMeasureVertex in measurePoints.indices) {
+                    measurePoints[grabbedMeasureVertex] = pt
+                }
+                updateMeasureReadout()
+                invalidate()
+            }
+
+            MotionEvent.ACTION_UP -> {
+                if (measureMode == MeasureMode.CALIBRATE && measurePoints.size >= 2) {
+                    val dist = hypot(
+                        (measurePoints[1].x - measurePoints[0].x).toDouble(),
+                        (measurePoints[1].y - measurePoints[0].y).toDouble()
+                    ).toFloat()
+                    if (dist > 8f) {
+                        measurePixelsPerUnit = dist
+                        onMeasureCalibrated?.invoke(dist)
+                    }
+                }
+                grabbedMeasureVertex = -1
+                updateMeasureReadout()
+                invalidate()
+            }
+        }
+        return true
+    }
+
+    private fun updateMeasureReadout() {
+        if (measurePoints.size < 2) {
+            onMeasureResultChanged?.invoke(null)
+            return
+        }
+        val ppu = measurePixelsPerUnit
+        if (measureMode == MeasureMode.CALIBRATE) {
+            val px = hypot(
+                (measurePoints[1].x - measurePoints[0].x).toDouble(),
+                (measurePoints[1].y - measurePoints[0].y).toDouble()
+            )
+            onMeasureResultChanged?.invoke("Referencia 1 $measureUnit (${px.roundToInt()} px)")
+            return
+        }
+        if (ppu <= 0f) {
+            onMeasureResultChanged?.invoke("Traza primero 1 $measureUnit de referencia")
+            return
+        }
+        when (measureMode) {
+            MeasureMode.DISTANCE -> {
+                val px = hypot(
+                    (measurePoints[1].x - measurePoints[0].x).toDouble(),
+                    (measurePoints[1].y - measurePoints[0].y).toDouble()
+                )
+                onMeasureResultChanged?.invoke(String.format("%.2f %s", px / ppu, measureUnit))
+            }
+            MeasureMode.PERIMETER -> {
+                var totalPx = 0.0
+                for (i in 0 until measurePoints.size - 1) {
+                    totalPx += hypot(
+                        (measurePoints[i + 1].x - measurePoints[i].x).toDouble(),
+                        (measurePoints[i + 1].y - measurePoints[i].y).toDouble()
+                    )
+                }
+                if (measurePoints.size >= 3) {
+                    totalPx += hypot(
+                        (measurePoints.first().x - measurePoints.last().x).toDouble(),
+                        (measurePoints.first().y - measurePoints.last().y).toDouble()
+                    )
+                }
+                onMeasureResultChanged?.invoke(String.format("Perímetro: %.2f %s", totalPx / ppu, measureUnit))
+            }
+            MeasureMode.AREA -> {
+                if (measurePoints.size < 3) {
+                    onMeasureResultChanged?.invoke("Toca al menos 3 vértices")
+                } else {
+                    var sum = 0.0
+                    for (i in measurePoints.indices) {
+                        val a = measurePoints[i]
+                        val b = measurePoints[(i + 1) % measurePoints.size]
+                        sum += (a.x * b.y - b.x * a.y)
+                    }
+                    val areaPx = abs(sum) * 0.5
+                    val areaUnits = areaPx / (ppu * ppu)
+                    onMeasureResultChanged?.invoke(String.format("Área: %.2f %s²", areaUnits, measureUnit))
+                }
+            }
+            else -> onMeasureResultChanged?.invoke(null)
+        }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+
+        // Outer backdrop
+        val outerBg = when (readingTone) {
+            ReadingTone.SEPIA -> 0xFFEDE2CC.toInt()
+            ReadingTone.DARK -> 0xFF101318.toInt()
+            ReadingTone.NORMAL -> 0xFF282E38.toInt()
+        }
+        canvas.drawColor(outerBg)
+
+        canvas.save()
+        canvas.translate(panX, panY)
+        canvas.scale(zoom, zoom)
+
+        // Page sheet
+        pageRect.set(0f, 0f, page.width, page.height)
+        overlayPaint.style = Paint.Style.FILL
+        overlayPaint.color = when (readingTone) {
+            ReadingTone.SEPIA -> 0xFFF7EEDB.toInt()
+            ReadingTone.DARK -> 0xFF1E222A.toInt()
+            ReadingTone.NORMAL -> page.backgroundColor
+        }
+        canvas.drawRect(pageRect, overlayPaint)
+        canvas.drawRect(pageRect, shadowPaint)
+
+        // PDF page bitmap (if PDF document)
+        pdfBitmap?.let { bmp ->
+            canvas.drawBitmap(bmp, null, pageRect, null)
+            if (readingTone == ReadingTone.SEPIA) {
+                overlayPaint.color = 0x26D4A359
+                canvas.drawRect(pageRect, overlayPaint)
+            }
+        } ?: run {
+            UbzRepository.drawPageBackground(canvas, page, zoom)
+        }
+
+        // Committed strokes, shapes, texts, notes
+        UbzRepository.drawPageContent(canvas, page)
+
+        // Highlight selected strokes
+        if (selectedStrokeIds.isNotEmpty()) {
+            val selPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFF3B82F6.toInt()
+                style = Paint.Style.STROKE
+                strokeWidth = 3f / zoom
+                pathEffect = DashPathEffect(floatArrayOf(10f / zoom, 6f / zoom), 0f)
+            }
+            for (s in page.strokes) {
+                if (s.id in selectedStrokeIds && s.points.isNotEmpty()) {
+                    val minX = s.points.minOf { it.x } - 8f
+                    val minY = s.points.minOf { it.y } - 8f
+                    val maxX = s.points.maxOf { it.x } + 8f
+                    val maxY = s.points.maxOf { it.y } + 8f
+                    canvas.drawRect(minX, minY, maxX, maxY, selPaint)
+                }
+            }
+        }
+
+        // Live stroke in progress
+        if (isDrawingStroke && activeStrokePoints.isNotEmpty()) {
+            val isHl = activeTool == ToolKind.MARKER || activeTool == ToolKind.HIGHLIGHT
+            val live = StrokeItem(
+                points = activeStrokePoints,
+                color = penColor,
+                width = if (isHl) maxOf(penWidth * 2.5f, 18f) else penWidth,
+                alpha = if (isHl) 0.35f else penAlpha,
+                style = if (isHl) PenStyle.MARKER else penStyle,
+                isHighlighter = isHl
+            )
+            UbzRepository.drawStroke(canvas, live, strokePaint)
+        }
+
+        // Live shape preview
+        activeShape?.let { UbzRepository.drawShape(canvas, it) }
+
+        // Selection marquee
+        selectionRect?.let { r ->
+            val box = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x283B82F6
+                style = Paint.Style.FILL
+            }
+            val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFF3B82F6.toInt()
+                style = Paint.Style.STROKE
+                strokeWidth = 2f / zoom
+                pathEffect = DashPathEffect(floatArrayOf(8f / zoom, 6f / zoom), 0f)
+            }
+            val norm = RectF(minOf(r.left, r.right), minOf(r.top, r.bottom), maxOf(r.left, r.right), maxOf(r.top, r.bottom))
+            canvas.drawRect(norm, box)
+            canvas.drawRect(norm, border)
+        }
+
+        // Laser pointer trail
+        if (laserPoints.isNotEmpty()) {
+            val lp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFFF2828.toInt()
+                style = Paint.Style.STROKE
+                strokeWidth = 6f / zoom
+                strokeCap = Paint.Cap.ROUND
+            }
+            for (i in 1 until laserPoints.size) {
+                lp.alpha = (255 * i / laserPoints.size).coerceIn(30, 255)
+                canvas.drawLine(laserPoints[i - 1].x, laserPoints[i - 1].y, laserPoints[i].x, laserPoints[i].y, lp)
+            }
+            val tip = laserPoints.last()
+            lp.style = Paint.Style.FILL
+            lp.alpha = 255
+            canvas.drawCircle(tip.x, tip.y, 10f / zoom, lp)
+        }
+
+        // Measure overlay (lines + draggable vertices)
+        if (measurePoints.isNotEmpty()) {
+            val mLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFF59E0B.toInt()
+                style = Paint.Style.STROKE
+                strokeWidth = 3.5f / zoom
+            }
+            val mVertex = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFEF4444.toInt()
+                style = Paint.Style.FILL
+            }
+            for (i in 0 until measurePoints.size - 1) {
+                canvas.drawLine(measurePoints[i].x, measurePoints[i].y, measurePoints[i + 1].x, measurePoints[i + 1].y, mLine)
+            }
+            if ((measureMode == MeasureMode.PERIMETER || measureMode == MeasureMode.AREA) && measurePoints.size >= 3) {
+                canvas.drawLine(measurePoints.last().x, measurePoints.last().y, measurePoints.first().x, measurePoints.first().y, mLine)
+            }
+            for (p in measurePoints) {
+                canvas.drawCircle(p.x, p.y, 9f / zoom, mVertex)
+            }
+        }
+
+        canvas.restore()
+
+        // Spotlight / Magnifier drawn purely inside this View (never blocks top/side toolbars!)
+        if (spotlightActive && pointerScreenX >= 0f && pointerScreenY >= 0f) {
+            if (spotlightMode == SpotlightMode.SPOTLIGHT) {
+                val shade = Path().apply {
+                    addRect(0f, 0f, width.toFloat(), height.toFloat(), Path.Direction.CW)
+                    addCircle(pointerScreenX, pointerScreenY, spotlightRadiusPx, Path.Direction.CCW)
+                }
+                overlayPaint.style = Paint.Style.FILL
+                overlayPaint.color = 0xB8000000.toInt()
+                canvas.drawPath(shade, overlayPaint)
+            } else {
+                // Magnifier lens ring
+                val lens = Path().apply {
+                    addCircle(pointerScreenX, pointerScreenY, spotlightRadiusPx, Path.Direction.CW)
+                }
+                canvas.save()
+                canvas.clipPath(lens)
+                canvas.drawColor(outerBg)
+                val magZoom = zoom * 2f
+                val pageCenter = screenToPage(pointerScreenX, pointerScreenY)
+                canvas.translate(pointerScreenX - pageCenter.x * magZoom, pointerScreenY - pageCenter.y * magZoom)
+                canvas.scale(magZoom, magZoom)
+                overlayPaint.color = page.backgroundColor
+                canvas.drawRect(pageRect, overlayPaint)
+                pdfBitmap?.let { canvas.drawBitmap(it, null, pageRect, null) }
+                    ?: UbzRepository.drawPageBackground(canvas, page, magZoom)
+                UbzRepository.drawPageContent(canvas, page)
+                canvas.restore()
+
+                val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.WHITE
+                    style = Paint.Style.STROKE
+                    strokeWidth = 4f
+                }
+                canvas.drawCircle(pointerScreenX, pointerScreenY, spotlightRadiusPx, ring)
+            }
+        }
+    }
+}

@@ -1,0 +1,59 @@
+name: Android Native build
+
+on:
+  push:
+    branches:
+      - android/native
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-native-apk:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout Master Board
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.8
+
+      - name: Build Master Board Native APK
+        working-directory: android-native
+        run: gradle assembleRelease --no-daemon
+
+      - name: Upload Native APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MasterBoard-native-arm64
+          path: android-native/app/build/outputs/apk/release/app-release.apk
+          retention-days: 30
+
+      - name: Publish direct Native APK to pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK_SRC="android-native/app/build/outputs/apk/release/app-release.apk"
+          APK_OUT="MasterBoard-native.apk"
+          cp "$APK_SRC" "$APK_OUT"
+          TAG="android-native-preview"
+          NOTES="Compilación nativa Android (Kotlin + Jetpack Compose + GPU Canvas) desde \`${GITHUB_SHA::7}\`. Descarga directa: \`MasterBoard-native.apk\`."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_OUT" --clobber
+            gh release edit "$TAG" --notes "$NOTES"
+          else
+            gh release create "$TAG" "$APK_OUT" \
+              --title "Master Board Android Nativo (Preview)" \
+              --notes "$NOTES" \
+              --prerelease
+          fi
