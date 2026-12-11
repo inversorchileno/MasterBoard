@@ -60,6 +60,9 @@ public:
     /** @brief Asks for a file with the dialog of the system and saves to it. */
     bool saveCurrentAs();
 
+    /** @brief Saves the current board to filePath and remembers it as the tab's project file. */
+    void bindNewProjectFile(const QString& filePath);
+
     /** @brief The open documents, in the order of their tabs. */
     QList<std::shared_ptr<UBDocumentProxy>> documents() const;
 

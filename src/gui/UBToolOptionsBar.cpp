@@ -30,6 +30,10 @@
 #include <QPropertyAnimation>
 #include <QScrollArea>
 #include <QScrollBar>
+#ifdef Q_OS_ANDROID
+#include <QScroller>
+#include <QScrollerProperties>
+#endif
 #include <QTimer>
 #include <QToolButton>
 #include <QWheelEvent>
@@ -129,6 +133,14 @@ UBToolOptionsBar::UBToolOptionsBar(QWidget* parent)
     mContentLayout->addStretch();
 
     mScrollArea->setWidget(content);
+#ifdef Q_OS_ANDROID
+    QScroller::grabGesture(mScrollArea->viewport(), QScroller::LeftMouseButtonGesture);
+    QScrollerProperties sp = QScroller::scroller(mScrollArea->viewport())->scrollerProperties();
+    sp.setScrollMetric(QScrollerProperties::VerticalOvershootPolicy, QScrollerProperties::OvershootAlwaysOff);
+    sp.setScrollMetric(QScrollerProperties::HorizontalOvershootPolicy, QScrollerProperties::OvershootAlwaysOff);
+    sp.setScrollMetric(QScrollerProperties::DragStartDistance, 0.004);
+    QScroller::scroller(mScrollArea->viewport())->setScrollerProperties(sp);
+#endif
 
     auto layout = new QHBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);

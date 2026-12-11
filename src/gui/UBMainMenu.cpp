@@ -41,6 +41,16 @@
 #include <QStandardPaths>
 #include <QTimer>
 #include <QToolButton>
+#ifdef Q_OS_ANDROID
+#include <QDateTime>
+#include <QFrame>
+#include <QGridLayout>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QScreen>
+#include <QScrollArea>
+#include <QScroller>
+#endif
 
 #include "board/UBDocumentPrinter.h"
 #include "board/UBPageExtractor.h"
@@ -78,6 +88,185 @@
 #include "gui/UBToolOptionsBar.h"
 #include "gui/UBTheme.h"
 
+#ifdef Q_OS_ANDROID
+namespace
+{
+    /**
+     * @brief Floating 2-column touch menu for Android tablets (Alternative 2):
+     * categories on the left sidebar, large touch-friendly action cards on the right.
+     */
+    class AndroidMenuPopup : public QFrame
+    {
+    public:
+        AndroidMenuPopup(const QList<QMenu*>& menus, QWidget* parent = nullptr)
+            : QFrame(parent, Qt::Popup | Qt::FramelessWindowHint)
+            , mMenus(menus)
+        {
+            setObjectName("androidMenuPopup");
+            setAttribute(Qt::WA_StyledBackground, true);
+            setStyleSheet(
+                "QFrame#androidMenuPopup { background: #f8f9fb; border: 1px solid #cfd6e0; border-radius: 12px; }"
+                "QWidget#catSidebar { background: #262e3a; border-top-left-radius: 11px; border-bottom-left-radius: 11px; }"
+                "QPushButton[catButton='true'] { color: #dce2ec; background: transparent; border: none; border-radius: 8px;"
+                " text-align: left; padding: 11px 14px; font-size: 14px; font-weight: 500; }"
+                "QPushButton[catButton='true']:checked { background: #3b485c; color: #ffffff; font-weight: 600; }"
+                "QPushButton[actionCard='true'] { color: #1f2937; background: #ffffff; border: 1px solid #dde3ec; border-radius: 10px;"
+                " padding: 10px 12px; text-align: left; font-size: 13px; min-height: 40px; }"
+                "QPushButton[actionCard='true']:pressed { background: #e8effa; border-color: #2f5fa8; }"
+                "QPushButton[actionCard='true']:checked { background: #e3edfc; border: 1px solid #2f5fa8; color: #1d4282; font-weight: 600; }"
+                "QPushButton[actionCard='true']:disabled { color: #9aa3b2; background: #f1f3f6; }");
+
+            auto root = new QHBoxLayout(this);
+            root->setContentsMargins(0, 0, 0, 0);
+            root->setSpacing(0);
+
+            auto sidebar = new QWidget(this);
+            sidebar->setObjectName("catSidebar");
+            sidebar->setFixedWidth(155);
+            auto sideLayout = new QVBoxLayout(sidebar);
+            sideLayout->setContentsMargins(8, 10, 8, 10);
+            sideLayout->setSpacing(4);
+
+            for (int i = 0; i < mMenus.size(); ++i)
+            {
+                QString title = mMenus.at(i)->title();
+                title.remove('&');
+                auto btn = new QPushButton(title, sidebar);
+                btn->setProperty("catButton", true);
+                btn->setCheckable(true);
+                btn->setAutoExclusive(true);
+                connect(btn, &QPushButton::clicked, this, [this, i]() { showMenu(mMenus.at(i), false); });
+                sideLayout->addWidget(btn);
+                mCategoryButtons.append(btn);
+            }
+            sideLayout->addStretch(1);
+            root->addWidget(sidebar);
+
+            auto scroll = new QScrollArea(this);
+            scroll->setWidgetResizable(true);
+            scroll->setFrameShape(QFrame::NoFrame);
+            scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            scroll->setStyleSheet("QScrollArea { background: transparent; border: none; }");
+            QScroller::grabGesture(scroll->viewport(), QScroller::LeftMouseButtonGesture);
+
+            mRightContainer = new QWidget(scroll);
+            mRightContainer->setStyleSheet("background: transparent;");
+            mGrid = new QGridLayout(mRightContainer);
+            mGrid->setContentsMargins(14, 14, 14, 14);
+            mGrid->setSpacing(10);
+            mGrid->setAlignment(Qt::AlignTop);
+            scroll->setWidget(mRightContainer);
+            root->addWidget(scroll, 1);
+
+            setFixedSize(590, 420);
+        }
+
+        void openBelow(QWidget* anchor)
+        {
+            if (!mCategoryButtons.isEmpty())
+            {
+                mCategoryButtons.first()->setChecked(true);
+                showMenu(mMenus.first(), false);
+            }
+
+            const QPoint pos = anchor->mapToGlobal(QPoint(0, anchor->height() + 4));
+            QRect bounds;
+            if (QScreen* screen = anchor->screen())
+            {
+                bounds = screen->availableGeometry();
+            }
+            const int w = bounds.isValid() ? qMin(590, bounds.width() - 16) : 590;
+            const int h = bounds.isValid() ? qMin(430, bounds.height() - anchor->height() - 24) : 430;
+            setFixedSize(w, h);
+            move(pos);
+            show();
+            raise();
+        }
+
+    private:
+        void showMenu(QMenu* menu, bool isSubmenu)
+        {
+            if (!menu)
+            {
+                return;
+            }
+            if (!isSubmenu)
+            {
+                mCurrentRootMenu = menu;
+            }
+
+            emit menu->aboutToShow();
+
+            while (QLayoutItem* item = mGrid->takeAt(0))
+            {
+                delete item->widget();
+                delete item;
+            }
+
+            int row = 0;
+            int col = 0;
+            if (isSubmenu && mCurrentRootMenu)
+            {
+                auto backBtn = new QPushButton(QStringLiteral("← ") + UBMainMenu::tr("Back"), mRightContainer);
+                backBtn->setProperty("actionCard", true);
+                connect(backBtn, &QPushButton::clicked, this, [this]() { showMenu(mCurrentRootMenu, false); });
+                mGrid->addWidget(backBtn, row++, 0, 1, 2);
+            }
+
+            for (QAction* action : menu->actions())
+            {
+                if (!action || action->isSeparator() || !action->isVisible())
+                {
+                    continue;
+                }
+
+                QString label = action->text();
+                label.remove('&');
+                if (action->menu())
+                {
+                    label += QStringLiteral("  ›");
+                }
+
+                auto card = new QPushButton(action->icon(), label, mRightContainer);
+                card->setProperty("actionCard", true);
+                card->setIconSize(QSize(20, 20));
+                card->setEnabled(action->isEnabled());
+                card->setCheckable(action->isCheckable());
+                if (action->isCheckable())
+                {
+                    card->setChecked(action->isChecked());
+                }
+
+                if (QMenu* sub = action->menu())
+                {
+                    connect(card, &QPushButton::clicked, this, [this, sub]() { showMenu(sub, true); });
+                }
+                else
+                {
+                    connect(card, &QPushButton::clicked, this, [this, action]() {
+                        hide();
+                        action->trigger();
+                    });
+                }
+
+                mGrid->addWidget(card, row, col);
+                col = (col + 1) % 2;
+                if (col == 0)
+                {
+                    ++row;
+                }
+            }
+        }
+
+        QList<QMenu*> mMenus;
+        QList<QPushButton*> mCategoryButtons;
+        QMenu* mCurrentRootMenu{nullptr};
+        QWidget* mRightContainer{nullptr};
+        QGridLayout* mGrid{nullptr};
+    };
+}
+#endif
+
 UBMainMenu::UBMainMenu(UBMainWindow* mainWindow)
     : QObject(mainWindow)
     , mMainWindow(mainWindow)
@@ -85,8 +274,76 @@ UBMainMenu::UBMainMenu(UBMainWindow* mainWindow)
     createDocumentTabs();
     createMenus();
 
+#ifdef Q_OS_ANDROID
+    // Start fresh on Android: ask for the project name (saved as .ubz) or open a PDF.
+    QTimer::singleShot(600, this, [this]() {
+        QDialog dialog(mMainWindow);
+        dialog.setWindowTitle(tr("Start project"));
+        dialog.setStyleSheet(
+            "QDialog { background: #ffffff; }"
+            "QLabel { color: #1f2937; font-size: 14px; }"
+            "QLineEdit { padding: 8px 10px; font-size: 15px; border: 1px solid #b8c2d0; border-radius: 8px; min-width: 280px; }"
+            "QPushButton { padding: 10px 16px; font-size: 14px; border-radius: 8px; }");
+
+        auto layout = new QVBoxLayout(&dialog);
+        layout->setSpacing(12);
+        layout->setContentsMargins(20, 18, 20, 18);
+
+        auto prompt = new QLabel(tr("Name your new project (saved automatically as .ubz) or open an existing PDF / project:"), &dialog);
+        prompt->setWordWrap(true);
+        layout->addWidget(prompt);
+
+        auto nameEdit = new QLineEdit(&dialog);
+        nameEdit->setText(tr("Project") + " " + QDateTime::currentDateTime().toString("yyyy-MM-dd HH-mm"));
+        nameEdit->selectAll();
+        layout->addWidget(nameEdit);
+
+        auto buttons = new QHBoxLayout();
+        auto openPdfBtn = new QPushButton(tr("Open PDF / file..."), &dialog);
+        openPdfBtn->setStyleSheet("QPushButton { background: #eef2f7; color: #1f2937; border: 1px solid #cbd5e1; }");
+        auto createBtn = new QPushButton(tr("Create project"), &dialog);
+        createBtn->setDefault(true);
+        createBtn->setStyleSheet("QPushButton { background: #2f5fa8; color: #ffffff; border: none; font-weight: 600; }");
+        buttons->addWidget(openPdfBtn);
+        buttons->addStretch(1);
+        buttons->addWidget(createBtn);
+        layout->addLayout(buttons);
+
+        bool wantsOpen = false;
+        connect(openPdfBtn, &QPushButton::clicked, &dialog, [&dialog, &wantsOpen]() {
+            wantsOpen = true;
+            dialog.accept();
+        });
+        connect(createBtn, &QPushButton::clicked, &dialog, &QDialog::accept);
+
+        if (dialog.exec() == QDialog::Accepted)
+        {
+            if (wantsOpen)
+            {
+                openFiles();
+            }
+            else
+            {
+                QString name = nameEdit->text().trimmed();
+                if (name.isEmpty())
+                {
+                    name = tr("Project") + " " + QDateTime::currentDateTime().toString("yyyy-MM-dd HH-mm");
+                }
+                name.replace('/', '-').replace('\\', '-');
+                if (!name.endsWith(QLatin1String(".ubz"), Qt::CaseInsensitive))
+                {
+                    name += QStringLiteral(".ubz");
+                }
+                const QString projectsDir = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)
+                                            + QStringLiteral("/MasterBoard");
+                mDocumentTabs->bindNewProjectFile(projectsDir + QStringLiteral("/") + name);
+            }
+        }
+    });
+#else
     // Once the window is shown, the documents left open by a stop can come back.
     QTimer::singleShot(1500, mDocumentTabs, &UBDocumentTabs::offerRecovery);
+#endif
 
     // A scanned PDF just opened: offer to read its text.
     connect(UBApplication::applicationController, &UBApplicationController::fileImported, this, [this](auto, const QString& file) {
@@ -413,6 +670,33 @@ void UBMainMenu::createMenus()
         "QMenuBar { background: #323232; color: #f0f0f0; }"
         "QMenuBar::item { padding: 4px 10px 2px 10px; background: transparent; }"
         "QMenuBar::item:selected { background: #4a4a4a; }"));
+
+#ifdef Q_OS_ANDROID
+    const QList<QMenu*> androidMenus = { homeMenu, modeMenu, editMenu, toolsMenu, customizeMenu, aboutMenu };
+    for (QMenu* m : androidMenus)
+    {
+        m->menuAction()->setVisible(false);
+    }
+
+    auto menuPopup = new AndroidMenuPopup(androidMenus, mMainWindow);
+    auto menuBtn = new QToolButton(menuBar);
+    menuBtn->setText(QStringLiteral("☰  ") + tr("Menu"));
+    menuBtn->setStyleSheet(UBTheme::style(
+        "QToolButton { background: #3e4652; color: #ffffff; border: none; border-radius: 6px;"
+        " padding: 5px 14px; margin: 2px 6px; font-size: 14px; font-weight: 600; }"
+        "QToolButton:pressed { background: #2f5fa8; }"));
+    connect(menuBtn, &QToolButton::clicked, this, [menuBtn, menuPopup]() {
+        if (menuPopup->isVisible())
+        {
+            menuPopup->hide();
+        }
+        else
+        {
+            menuPopup->openBelow(menuBtn);
+        }
+    });
+    menuBar->setCornerWidget(menuBtn, Qt::TopLeftCorner);
+#endif
 }
 
 void UBMainMenu::showCreator()
@@ -739,15 +1023,6 @@ void UBMainMenu::createCornerButtons()
 
     setToolBarsHidden(false);
     mMainWindow->menuBar()->setCornerWidget(corner, Qt::TopRightCorner);
-
-#ifdef Q_OS_ANDROID
-    // Touch-friendly menu row height and safe-area margins for Android status/gesture bars.
-    mMainWindow->menuBar()->setStyleSheet(mMainWindow->menuBar()->styleSheet()
-        + UBTheme::style("QMenu::item { padding: 8px 24px 8px 16px; min-height: 28px; }"));
-    QTimer::singleShot(300, mMainWindow, [window = mMainWindow]() {
-        window->setContentsMargins(UBPlatformUtils::androidSafeAreaMargins());
-    });
-#endif
 }
 
 void UBMainMenu::showColorsOnTools()

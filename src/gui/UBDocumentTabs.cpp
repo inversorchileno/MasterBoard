@@ -228,6 +228,20 @@ bool UBDocumentTabs::saveCurrent()
     return true;
 }
 
+void UBDocumentTabs::bindNewProjectFile(const QString& filePath)
+{
+    if (filePath.isEmpty())
+    {
+        return;
+    }
+
+    QDir().mkpath(QFileInfo(filePath).absolutePath());
+    if (mSaver->saveTo(filePath))
+    {
+        rememberSavedFile(filePath);
+    }
+}
+
 bool UBDocumentTabs::saveCurrentAs()
 {
     const QString filename = mSaver->saveAs(window(), fileOfCurrentDocument());
