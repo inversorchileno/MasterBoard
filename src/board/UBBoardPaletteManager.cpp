@@ -57,9 +57,15 @@
 #include "gui/UBStartupHintsPalette.h"
 #include "gui/UBPageNavigationWidget.h"
 
+#ifdef UB_NO_WEBENGINE
+#include <QDesktopServices>
+#else
 #include "web/UBWebController.h"
+#endif
 
+#ifndef UB_NO_DESKTOP_MODE
 #include "desktop/UBDesktopAnnotationController.h"
+#endif
 
 
 #include "network/UBNetworkAccessManager.h"
@@ -69,7 +75,9 @@
 #include "domain/UBGraphicsPixmapItem.h"
 
 #include "document/UBDocumentProxy.h"
+#ifndef UB_NO_PODCAST
 #include "podcast/UBPodcastController.h"
+#endif
 #include "board/UBDrawingController.h"
 
 #include "tools/UBToolsManager.h"
@@ -407,15 +415,23 @@ void UBBoardPaletteManager::erasePaletteButtonReleased()
 
 void UBBoardPaletteManager::linkClicked(const QUrl& url)
 {
-      UBApplication::applicationController->showInternet();
-      UBApplication::webController->loadUrl(url);
+#ifdef UB_NO_WEBENGINE
+    QDesktopServices::openUrl(url);
+#else
+    UBApplication::applicationController->showInternet();
+    UBApplication::webController->loadUrl(url);
+#endif
 }
 
 
 void UBBoardPaletteManager::purchaseLinkActivated(const QString& link)
 {
+#ifdef UB_NO_WEBENGINE
+    QDesktopServices::openUrl(QUrl(link));
+#else
     UBApplication::applicationController->showInternet();
     UBApplication::webController->loadUrl(QUrl(link));
+#endif
 }
 
 void UBBoardPaletteManager::connectPalettes()
@@ -662,7 +678,11 @@ void UBBoardPaletteManager::pagePaletteClosed()
 
 void UBBoardPaletteManager::tooglePodcastPalette(bool checked)
 {
+#ifdef UB_NO_PODCAST
+    Q_UNUSED(checked);
+#else
     UBPodcastController::instance()->toggleRecordingPalette(checked);
+#endif
 }
 
 

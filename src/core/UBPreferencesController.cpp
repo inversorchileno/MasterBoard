@@ -75,7 +75,9 @@
 #include "board/UBBoardPaletteManager.h"
 #include "gui/UBStylusPalette.h"
 #include "gui/UBAiPanel.h"
+#ifndef UB_NO_DESKTOP_MODE
 #include "desktop/UBDesktopFrame.h"
+#endif
 #include "document/UBDocumentController.h"
 #include "domain/UBGraphicsScene.h"
 #include "board/UBDrawingController.h"
@@ -679,7 +681,11 @@ QWidget* UBPreferencesController::desktopBorderChoice()
 
     auto widthLabel = new QLabel(tr("Width"), group);
     auto width = new QSpinBox(group);
+#ifdef UB_NO_DESKTOP_MODE
+    width->setRange(1, 20);
+#else
     width->setRange(1, UBDesktopFrame::sMaximumWidth);
+#endif
     width->setSuffix(tr(" px"));
     width->setValue(settings->desktopBorderWidth->get().toInt());
 
