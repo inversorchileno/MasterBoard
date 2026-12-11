@@ -26,11 +26,19 @@
 
 class QHBoxLayout;
 class QLabel;
+class QPropertyAnimation;
+class QScrollArea;
+class QToolButton;
 class UBToolOptionsPanel;
 
 /**
  * @brief Shows the options of the selected tool in one row of the board
  * toolbar, so that they are always at hand without taking room on the board.
+ *
+ * Adapts the density of the current panel to the width available on any
+ * screen resolution so all options stay visible at once without vertical
+ * clipping. In extreme narrow windows where controls still overflow, edge
+ * scroll buttons fade in smoothly when hovering near the bar edges.
  */
 class UBToolOptionsBar : public QWidget
 {
@@ -42,18 +50,41 @@ public:
     void showTool(int tool);
 
     QSize sizeHint() const override;
+    QSize minimumSizeHint() const override;
 
 protected:
+    bool event(QEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
     void showEvent(QShowEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
 
 private:
     void onStylusToolChanged(int tool);
     void watchActiveScene();
     void onTextBoxChanged();
+    int contentHeight() const;
+    void fitCurrentPanel();
+    void positionScrollButtons();
+    void updateHoverFromCursor();
+    void updateScrollButtons();
+    void setScrollButtonVisible(QToolButton* button, QPropertyAnimation* animation, bool visible);
+    void scrollBy(int delta);
 
+    QScrollArea* mScrollArea{nullptr};
     QWidget* mContent{nullptr};
     QHBoxLayout* mContentLayout{nullptr};
     QLabel* mNoOptions{nullptr};
     QMap<int, UBToolOptionsPanel*> mPanels;
+    QMap<UBToolOptionsPanel*, int> mNaturalWidths;
     UBToolOptionsPanel* mCurrentPanel{nullptr};
+
+    QToolButton* mScrollLeft{nullptr};
+    QToolButton* mScrollRight{nullptr};
+    QPropertyAnimation* mLeftFade{nullptr};
+    QPropertyAnimation* mRightFade{nullptr};
+    QPropertyAnimation* mScrollAnim{nullptr};
+    bool mHovered{false};
+    qreal mHoverX{0};
+    bool mFitting{false};
+    bool mWatchingApp{false};
 };

@@ -61,6 +61,9 @@ public:
     /** @brief Lays the swatches out as small circles in three rows, to save width in the toolbar. */
     void setThreeRows();
 
+    /** @brief Scales the toolbar swatches smoothly to fit narrower screens (1.0 is default). */
+    void setToolbarScale(qreal scale);
+
 signals:
     void colorChosen(const QColor& color);
 
@@ -74,6 +77,7 @@ private:
     QToolButton* mOtherColorButton{nullptr};
     QToolButton* mEyedropperButton{nullptr};
     QColor mCurrentColor;
+    bool mThreeRows{false};
 };
 
 /**
@@ -105,6 +109,9 @@ public:
      */
     void setStacked(const QString& caption);
 
+    /** @brief Scales the stacked slider smoothly to fit narrower screens (1.0 is default). */
+    void setToolbarScale(qreal scale);
+
 signals:
     void valueChanged(qreal value);
 
@@ -114,6 +121,7 @@ private:
     void onSliderMoved(int position);
     void onTextEdited();
     void showValue(qreal value);
+    void updateStackedHeight();
 
     QList<qreal> mMarks;
     QString mUnit;
@@ -121,6 +129,10 @@ private:
     qreal mValue{0};
     QSlider* mSlider{nullptr};
     QComboBox* mValueBox{nullptr};
+    bool mStacked{false};
+    int mBaseSliderWidth{0};
+    qreal mBaseCaptionFontPt{0};
+    qreal mBaseBoxFontPt{0};
 };
 
 /**
@@ -152,6 +164,9 @@ public:
     /** @brief One small button under the other, to take little width in the toolbar. */
     void setVertical();
 
+    /** @brief Scales tiles smoothly to fit narrower screens (1.0 is default). */
+    void setToolbarScale(qreal scale);
+
 signals:
     void choiceChanged(int index);
 
@@ -161,6 +176,8 @@ private:
     QButtonGroup* mGroup{nullptr};
     bool mCompact{false};
     bool mSmall{false};
+    bool mVertical{false};
+    qreal mToolbarScale{1.0};
 };
 
 /** @brief The drawings shown on the choices of the tool options. */
@@ -236,6 +253,9 @@ public:
     /** @brief Shows only the chosen picture; a click on it drops down the others. */
     void setDropDown();
 
+    /** @brief Scales pictures smoothly to fit narrower screens (1.0 is default). */
+    void setToolbarScale(qreal scale);
+
 signals:
     void choiceChanged(int index);
 
@@ -264,11 +284,15 @@ public:
     /** @brief Larger drawings in this many columns, taking all the width, for the options window. */
     void setWide(int columns);
 
+    /** @brief Scales the toolbar shape grid smoothly to fit narrower screens (1.0 is default). */
+    void setToolbarScale(qreal scale);
+
 signals:
     void choiceChanged(int kind);
 
 private:
     QButtonGroup* mGroup{nullptr};
+    int mColumns{0};
 };
 
 /**

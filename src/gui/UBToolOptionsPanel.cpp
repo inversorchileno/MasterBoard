@@ -259,6 +259,196 @@ void UBToolOptionsPanel::setHorizontal()
     mLayout->addStretch();
 }
 
+static bool insideManagedWidget(const QWidget* widget, const QWidget* stopAt)
+{
+    for (const QWidget* p = widget->parentWidget(); p && p != stopAt; p = p->parentWidget())
+    {
+        if (qobject_cast<const UBColorSwatches*>(p)
+            || qobject_cast<const UBSegmentedChoice*>(p)
+            || qobject_cast<const UBPictureChoice*>(p)
+            || qobject_cast<const UBShapeChoice*>(p)
+            || qobject_cast<const UBValueSlider*>(p))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void UBToolOptionsPanel::setToolbarScale(qreal scale)
+{
+    scale = qBound(0.42, scale, 1.0);
+
+    if (qAbs(mToolbarScale - scale) < 0.01)
+    {
+        return;
+    }
+
+    mToolbarScale = scale;
+
+    const int marginH = scale < 0.72 ? 2 : qBound(2, qRound(8.0 * scale), 8);
+    const int marginV = scale < 0.88 ? 1 : 2;
+    const int spacing = scale < 0.72 ? 2 : qBound(2, qRound(10.0 * scale), 10);
+    mLayout->setContentsMargins(marginH, marginV, marginH, marginV);
+    mLayout->setSpacing(spacing);
+
+    for (UBColorSwatches* swatches : findChildren<UBColorSwatches*>())
+    {
+        swatches->setToolbarScale(scale);
+    }
+
+    for (UBValueSlider* slider : findChildren<UBValueSlider*>())
+    {
+        slider->setToolbarScale(scale);
+    }
+
+    for (UBSegmentedChoice* choice : findChildren<UBSegmentedChoice*>())
+    {
+        choice->setToolbarScale(scale);
+    }
+
+    for (UBPictureChoice* picture : findChildren<UBPictureChoice*>())
+    {
+        picture->setToolbarScale(scale);
+    }
+
+    for (UBShapeChoice* shapes : findChildren<UBShapeChoice*>())
+    {
+        shapes->setToolbarScale(scale);
+    }
+
+    const qreal fontFactor = qBound(0.68, 0.56 + 0.44 * scale, 1.0);
+
+    for (QToolButton* button : findChildren<QToolButton*>())
+    {
+        if (insideManagedWidget(button, this))
+        {
+            continue;
+        }
+
+        // Skip emoji grid buttons, which UBEmojiOptionsPanel scales on its own.
+        if (button->parentWidget() && qobject_cast<UBEmojiOptionsPanel*>(this) && button->icon().isNull())
+        {
+            continue;
+        }
+
+        if (!button->property("baseFontPt").isValid())
+        {
+            button->setProperty("baseFontPt", button->font().pointSizeF());
+            button->setProperty("baseIconSize", button->iconSize());
+            button->setProperty("baseMinWidth", button->minimumWidth());
+            button->setProperty("baseStyleSheet", button->styleSheet());
+        }
+
+        const qreal basePt = button->property("baseFontPt").toDouble();
+
+        if (basePt > 0)
+        {
+            QFont f = button->font();
+            f.setPointSizeF(basePt * fontFactor);
+            button->setFont(f);
+        }
+
+        const QSize baseIcon = button->property("baseIconSize").toSize();
+
+        if (!button->icon().isNull() && baseIcon.isValid())
+        {
+            const QSize scaledIcon = scale >= 0.99
+                                         ? baseIcon
+                                         : QSize(qMax(16, qRound(baseIcon.width() * scale)),
+                                                 qMax(12, qRound(baseIcon.height() * scale)));
+            button->setIconSize(scaledIcon);
+        }
+
+        const int baseMinW = button->property("baseMinWidth").toInt();
+
+        if (scale < 0.99)
+        {
+            if (baseMinW > 0)
+            {
+                button->setMinimumWidth(qBound(0, qRound(baseMinW * scale), baseMinW));
+            }
+
+            if (button->property("baseStyleSheet").toString().isEmpty())
+            {
+                const int padV = scale < 0.85 ? 1 : 2;
+                const int padH = scale < 0.80 ? 2 : 3;
+                button->setStyleSheet(QStringLiteral("QToolButton { padding: %1px %2px; }").arg(padV).arg(padH));
+            }
+        }
+        else
+        {
+            button->setMinimumWidth(baseMinW);
+            button->setStyleSheet(button->property("baseStyleSheet").toString());
+        }
+    }
+
+    for (QCheckBox* check : findChildren<QCheckBox*>())
+    {
+        if (!check->property("baseFontPt").isValid())
+        {
+            check->setProperty("baseFontPt", check->font().pointSizeF());
+        }
+
+        const qreal basePt = check->property("baseFontPt").toDouble();
+
+        if (basePt > 0)
+        {
+            QFont f = check->font();
+            f.setPointSizeF(basePt * fontFactor);
+            check->setFont(f);
+        }
+    }
+
+    for (QFontComboBox* fontBox : findChildren<QFontComboBox*>())
+    {
+        if (!fontBox->property("baseFontPt").isValid())
+        {
+            fontBox->setProperty("baseFontPt", fontBox->font().pointSizeF());
+        }
+
+        const qreal basePt = fontBox->property("baseFontPt").toDouble();
+
+        if (basePt > 0)
+        {
+            QFont f = fontBox->font();
+            f.setPointSizeF(basePt * fontFactor);
+            fontBox->setFont(f);
+        }
+
+        const int minW = qBound(92, qRound(140.0 * scale), 140);
+        fontBox->setStyleSheet(scale < 0.99
+                                   ? QStringLiteral("QFontComboBox { min-width: %1px; max-width: %2px; }").arg(minW).arg(minW + 24)
+                                   : QString());
+    }
+
+    for (QLabel* label : findChildren<QLabel*>())
+    {
+        if (label->objectName() != "section" || insideManagedWidget(label, this))
+        {
+            continue;
+        }
+
+        if (!label->property("baseFontPt").isValid())
+        {
+            label->setProperty("baseFontPt", label->font().pointSizeF());
+        }
+
+        const qreal basePt = label->property("baseFontPt").toDouble();
+
+        if (basePt > 0)
+        {
+            QFont f = label->font();
+            f.setPointSizeF(basePt * qBound(0.60, 0.48 + 0.52 * scale, 1.0));
+            label->setFont(f);
+        }
+    }
+
+    applyToolbarScale(scale);
+    updateGeometry();
+}
+
 void UBToolOptionsPanel::addRow(QWidget* widget)
 {
     mLayout->addWidget(widget);
@@ -728,6 +918,28 @@ void UBEmojiOptionsPanel::layOutForToolbar()
     mEmojis->setFixedHeight(3 * 22 + 2);
 }
 
+void UBEmojiOptionsPanel::applyToolbarScale(qreal scale)
+{
+    if (!mEmojis || !mEmojiButtons)
+    {
+        return;
+    }
+
+    const int w = qBound(18, qRound(24.0 * scale), 24);
+    const int h = qBound(17, qRound(22.0 * scale), 22);
+    const int px = qBound(12, qRound(16.0 * scale), 16);
+
+    for (QAbstractButton* button : mEmojiButtons->buttons())
+    {
+        button->setFixedSize(w, h);
+        QFont f = button->font();
+        f.setPixelSize(px);
+        button->setFont(f);
+    }
+
+    mEmojis->setFixedHeight(3 * h + 2);
+}
+
 void UBEmojiOptionsPanel::refresh()
 {
     mSize->setValue(UBEmojis::size());
@@ -830,9 +1042,11 @@ UBAiOptionsPanel::UBAiOptionsPanel(QWidget* parent)
         widest = qMax(widest, button->fontMetrics().horizontalAdvance(button->text()) + 18);
     }
 
+    mButtonWidth = widest;
+
     for (QToolButton* button : std::as_const(mButtons))
     {
-        button->setFixedWidth(widest);
+        button->setFixedWidth(mButtonWidth);
     }
 
     addRow(tiles);
@@ -861,6 +1075,27 @@ void UBAiOptionsPanel::placeTiles(int columns)
 void UBAiOptionsPanel::layOutForToolbar()
 {
     placeTiles(mButtons.size());
+}
+
+void UBAiOptionsPanel::applyToolbarScale(qreal scale)
+{
+    if (mTiles)
+    {
+        mTiles->setSpacing(qBound(1, qRound(4.0 * scale), 4));
+    }
+
+    for (QToolButton* button : std::as_const(mButtons))
+    {
+        if (scale < 0.99)
+        {
+            button->setMinimumWidth(0);
+            button->setMaximumWidth(QWIDGETSIZE_MAX);
+        }
+        else
+        {
+            button->setFixedWidth(mButtonWidth);
+        }
+    }
 }
 
 void UBAiOptionsPanel::refresh()

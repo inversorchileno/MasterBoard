@@ -21,49 +21,172 @@
 
 #include "UBToolOptionsBar.h"
 
+#include <QCursor>
+#include <QEasingCurve>
+#include <QGraphicsOpacityEffect>
 #include <QHBoxLayout>
+#include <QHoverEvent>
 #include <QLabel>
+#include <QPropertyAnimation>
 #include <QScrollArea>
+#include <QScrollBar>
+#include <QTimer>
+#include <QToolButton>
+#include <QWheelEvent>
 
+#include "board/UBBoardController.h"
 #include "board/UBDrawingController.h"
 #include "core/UB.h"
-#include "board/UBBoardController.h"
 #include "core/UBApplication.h"
 #include "domain/UBGraphicsScene.h"
 #include "gui/UBTextBoxes.h"
+#include "gui/UBTheme.h"
 #include "gui/UBToolOptionsPanel.h"
 #include "gui/UBToolOptionsPopup.h"
+
+namespace
+{
+    constexpr qreal sMinScale = 0.42;
+    constexpr int sScrollButtonWidth = 26;
+    constexpr int sEdgeHoverZone = 80;
+
+    /**
+     * @brief Scroll area that never scrolls vertically; when horizontal
+     * overflow remains on an extremely narrow window, the mouse wheel scrolls
+     * horizontally instead.
+     */
+    class ToolOptionsScrollArea : public QScrollArea
+    {
+    public:
+        explicit ToolOptionsScrollArea(QWidget* parent = nullptr)
+            : QScrollArea(parent)
+        {
+            setWidgetResizable(true);
+            setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            setFrameShape(QFrame::NoFrame);
+        }
+
+    protected:
+        void wheelEvent(QWheelEvent* event) override
+        {
+            verticalScrollBar()->setValue(0);
+            QScrollBar* hbar = horizontalScrollBar();
+
+            if (!hbar || hbar->maximum() <= hbar->minimum())
+            {
+                event->ignore();
+                return;
+            }
+
+            const QPoint pixels = event->pixelDelta();
+            const QPoint angle = event->angleDelta();
+            int delta = 0;
+
+            if (!pixels.isNull())
+            {
+                delta = pixels.x() != 0 ? pixels.x() : pixels.y();
+            }
+            else if (!angle.isNull())
+            {
+                delta = (angle.x() != 0 ? angle.x() : angle.y()) / 2;
+            }
+
+            if (delta != 0)
+            {
+                hbar->setValue(hbar->value() - delta);
+                event->accept();
+                return;
+            }
+
+            event->ignore();
+        }
+    };
+}
 
 UBToolOptionsBar::UBToolOptionsBar(QWidget* parent)
     : QWidget(parent)
 {
     setObjectName("toolOptionsBar");
+    setAttribute(Qt::WA_Hover, true);
     setStyleSheet("QWidget#toolOptionsBar, QScrollArea, QWidget#toolOptionsContent { background: transparent; border: none; }"
                   "QLabel#noOptions { color: #9aa3b2; padding: 0 12px; }");
-    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 
-    auto scrollArea = new QScrollArea(this);
-    scrollArea->setWidgetResizable(true);
-    scrollArea->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    scrollArea->setFrameShape(QFrame::NoFrame);
+    mScrollArea = new ToolOptionsScrollArea(this);
 
-    auto content = new QWidget(scrollArea);
+    auto content = new QWidget(mScrollArea);
     mContent = content;
     content->setObjectName("toolOptionsContent");
     mContentLayout = new QHBoxLayout(content);
     mContentLayout->setContentsMargins(0, 0, 0, 0);
+    mContentLayout->setAlignment(Qt::AlignVCenter);
 
     mNoOptions = new QLabel(tr("This tool has no options."), content);
     mNoOptions->setObjectName("noOptions");
-    mContentLayout->addWidget(mNoOptions);
+    mContentLayout->addWidget(mNoOptions, 0, Qt::AlignVCenter);
     mContentLayout->addStretch();
 
-    scrollArea->setWidget(content);
+    mScrollArea->setWidget(content);
 
     auto layout = new QHBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
-    layout->addWidget(scrollArea);
+    layout->addWidget(mScrollArea);
+
+    auto makeScrollButton = [this](const QString& glyph, bool left, QPropertyAnimation*& fadeAnim) {
+        auto button = new QToolButton(this);
+        button->setText(glyph);
+        button->setFocusPolicy(Qt::NoFocus);
+        button->setCursor(Qt::PointingHandCursor);
+        button->setAutoRepeat(true);
+        button->setAutoRepeatDelay(260);
+        button->setAutoRepeatInterval(160);
+        button->setProperty("targetVisible", false);
+
+        const QString gradient = left
+            ? QStringLiteral("qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(32, 36, 43, 240), stop:0.75 rgba(32, 36, 43, 210), stop:1 rgba(32, 36, 43, 0))")
+            : QStringLiteral("qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(32, 36, 43, 0), stop:0.25 rgba(32, 36, 43, 210), stop:1 rgba(32, 36, 43, 240))");
+        const QString hoverGradient = left
+            ? QStringLiteral("qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(58, 64, 75, 245), stop:0.8 rgba(58, 64, 75, 210), stop:1 rgba(58, 64, 75, 0))")
+            : QStringLiteral("qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(58, 64, 75, 0), stop:0.2 rgba(58, 64, 75, 210), stop:1 rgba(58, 64, 75, 245))");
+        button->setStyleSheet(UBTheme::style(
+            QStringLiteral("QToolButton { background: %1; color: #f0f0f0; border: none; font-size: 20px; font-weight: bold; padding: 0px; }"
+                           "QToolButton:hover { background: %2; color: #ffffff; }")
+                .arg(gradient, hoverGradient)));
+
+        auto effect = new QGraphicsOpacityEffect(button);
+        effect->setOpacity(0.0);
+        button->setGraphicsEffect(effect);
+        button->hide();
+
+        fadeAnim = new QPropertyAnimation(effect, "opacity", this);
+        fadeAnim->setDuration(180);
+        fadeAnim->setEasingCurve(QEasingCurve::InOutQuad);
+        connect(fadeAnim, &QPropertyAnimation::finished, this, [button]() {
+            if (!button->property("targetVisible").toBool())
+            {
+                button->hide();
+            }
+        });
+
+        return button;
+    };
+
+    mScrollLeft = makeScrollButton(QStringLiteral("\u2039"), true, mLeftFade);
+    mScrollRight = makeScrollButton(QStringLiteral("\u203A"), false, mRightFade);
+
+    mScrollAnim = new QPropertyAnimation(mScrollArea->horizontalScrollBar(), "value", this);
+    mScrollAnim->setDuration(180);
+    mScrollAnim->setEasingCurve(QEasingCurve::OutCubic);
+
+    connect(mScrollLeft, &QToolButton::clicked, this, [this]() {
+        scrollBy(-qMax(140, width() / 3));
+    });
+    connect(mScrollRight, &QToolButton::clicked, this, [this]() {
+        scrollBy(qMax(140, width() / 3));
+    });
+    connect(mScrollArea->horizontalScrollBar(), &QScrollBar::valueChanged, this, &UBToolOptionsBar::updateScrollButtons);
+    connect(mScrollArea->horizontalScrollBar(), &QScrollBar::rangeChanged, this, &UBToolOptionsBar::updateScrollButtons);
 
     connect(UBDrawingController::drawingController(), &UBDrawingController::stylusToolChanged,
             this, &UBToolOptionsBar::onStylusToolChanged);
@@ -83,6 +206,7 @@ void UBToolOptionsBar::showTool(int tool)
 
     if (mCurrentPanel && mCurrentPanel == mPanels.value(panelTool))
     {
+        fitCurrentPanel();
         return;
     }
 
@@ -99,6 +223,10 @@ void UBToolOptionsBar::showTool(int tool)
     if (!UBToolOptionsPopup::hasOptions(panelTool))
     {
         mNoOptions->show();
+        mScrollArea->horizontalScrollBar()->setValue(0);
+        mScrollArea->verticalScrollBar()->setValue(0);
+        updateGeometry();
+        updateScrollButtons();
         return;
     }
 
@@ -109,11 +237,13 @@ void UBToolOptionsBar::showTool(int tool)
         if (!panel)
         {
             mNoOptions->show();
+            updateGeometry();
+            updateScrollButtons();
             return;
         }
 
         panel->setHorizontal();
-        mContentLayout->insertWidget(0, panel);
+        mContentLayout->insertWidget(0, panel, 0, Qt::AlignVCenter);
         mPanels.insert(panelTool, panel);
     }
 
@@ -121,13 +251,90 @@ void UBToolOptionsBar::showTool(int tool)
     mCurrentPanel = mPanels.value(panelTool);
     mCurrentPanel->refresh();
     mCurrentPanel->show();
+    mScrollArea->horizontalScrollBar()->setValue(0);
+    mScrollArea->verticalScrollBar()->setValue(0);
+    fitCurrentPanel();
     updateGeometry();
+}
+
+int UBToolOptionsBar::contentHeight() const
+{
+    if (mCurrentPanel && mCurrentPanel->isVisible())
+    {
+        return qMax(44, mCurrentPanel->sizeHint().height());
+    }
+
+    return qMax(44, mNoOptions ? mNoOptions->sizeHint().height() : 44);
 }
 
 QSize UBToolOptionsBar::sizeHint() const
 {
-    // As wide as the options, so that the toolbar gives them their room.
-    return QSize(mContent->sizeHint().width(), QWidget::sizeHint().height());
+    // Ask the toolbar for the natural width so all options fit when there is room,
+    // while keeping the exact height needed so nothing is clipped vertically.
+    const int widthHint = mCurrentPanel
+                              ? mNaturalWidths.value(mCurrentPanel, mCurrentPanel->sizeHint().width())
+                              : mContent->sizeHint().width();
+    return QSize(qMax(120, widthHint), contentHeight());
+}
+
+QSize UBToolOptionsBar::minimumSizeHint() const
+{
+    // Small minimum width so the toolbar can shrink this bar instead of pushing
+    // right-side page buttons off-screen, paired with the full content height.
+    return QSize(120, contentHeight());
+}
+
+bool UBToolOptionsBar::event(QEvent* event)
+{
+    switch (event->type())
+    {
+        case QEvent::HoverEnter:
+        case QEvent::HoverMove:
+        {
+            mHovered = true;
+            mHoverX = static_cast<QHoverEvent*>(event)->position().x();
+            updateScrollButtons();
+            break;
+        }
+        case QEvent::HoverLeave:
+        {
+            mHovered = false;
+            updateScrollButtons();
+            break;
+        }
+        default:
+            break;
+    }
+
+    return QWidget::event(event);
+}
+
+bool UBToolOptionsBar::eventFilter(QObject* watched, QEvent* event)
+{
+    if (watched == qApp && isVisible())
+    {
+        const QEvent::Type type = event->type();
+
+        if (type == QEvent::MouseMove || type == QEvent::HoverMove || type == QEvent::Leave)
+        {
+            updateHoverFromCursor();
+        }
+    }
+
+    return QWidget::eventFilter(watched, event);
+}
+
+void UBToolOptionsBar::updateHoverFromCursor()
+{
+    const QPoint local = mapFromGlobal(QCursor::pos());
+    const bool inside = rect().contains(local);
+
+    if (inside != mHovered || (inside && qAbs(local.x() - mHoverX) >= 1))
+    {
+        mHovered = inside;
+        mHoverX = local.x();
+        updateScrollButtons();
+    }
 }
 
 void UBToolOptionsBar::showEvent(QShowEvent* event)
@@ -142,6 +349,178 @@ void UBToolOptionsBar::showEvent(QShowEvent* event)
     }
 
     showTool(UBDrawingController::drawingController()->stylusTool());
+    QTimer::singleShot(0, this, &UBToolOptionsBar::fitCurrentPanel);
+}
+
+void UBToolOptionsBar::resizeEvent(QResizeEvent* event)
+{
+    QWidget::resizeEvent(event);
+    positionScrollButtons();
+    fitCurrentPanel();
+}
+
+void UBToolOptionsBar::fitCurrentPanel()
+{
+    if (mFitting)
+    {
+        return;
+    }
+
+    mFitting = true;
+
+    const int available = mScrollArea->viewport()->width();
+
+    if (mCurrentPanel && available > 0)
+    {
+        if (!mNaturalWidths.contains(mCurrentPanel))
+        {
+            mCurrentPanel->setToolbarScale(1.0);
+            if (mCurrentPanel->layout())
+            {
+                mCurrentPanel->layout()->activate();
+            }
+            mNaturalWidths.insert(mCurrentPanel, mCurrentPanel->sizeHint().width());
+        }
+
+        const int natural = mNaturalWidths.value(mCurrentPanel);
+
+        if (natural <= available)
+        {
+            mCurrentPanel->setToolbarScale(1.0);
+        }
+        else
+        {
+            qreal scale = qBound(sMinScale, qreal(available) / qreal(natural), 0.98);
+            mCurrentPanel->setToolbarScale(scale);
+            if (mCurrentPanel->layout())
+            {
+                mCurrentPanel->layout()->activate();
+            }
+
+            int actual = mCurrentPanel->sizeHint().width();
+
+            // Refine once downward if fixed minimums made the first pass slightly too wide.
+            if (actual > available && scale > sMinScale)
+            {
+                scale = qBound(sMinScale, scale * qreal(available - 4) / qreal(actual), 0.98);
+                mCurrentPanel->setToolbarScale(scale);
+                if (mCurrentPanel->layout())
+                {
+                    mCurrentPanel->layout()->activate();
+                }
+                actual = mCurrentPanel->sizeHint().width();
+            }
+            else if (actual < available - 36 && scale < 0.98)
+            {
+                // Disabling equalized widths can free a large chunk at once: reclaim unused room.
+                const qreal bigger = qMin(0.98, scale * qreal(available - 4) / qreal(actual));
+                mCurrentPanel->setToolbarScale(bigger);
+                if (mCurrentPanel->layout())
+                {
+                    mCurrentPanel->layout()->activate();
+                }
+
+                if (mCurrentPanel->sizeHint().width() > available)
+                {
+                    mCurrentPanel->setToolbarScale(scale);
+                    if (mCurrentPanel->layout())
+                    {
+                        mCurrentPanel->layout()->activate();
+                    }
+                }
+            }
+        }
+
+        if (mContentLayout)
+        {
+            mContentLayout->activate();
+        }
+    }
+
+    mScrollArea->verticalScrollBar()->setValue(0);
+    updateGeometry();
+    positionScrollButtons();
+    updateScrollButtons();
+
+    mFitting = false;
+}
+
+void UBToolOptionsBar::positionScrollButtons()
+{
+    const int h = height();
+    mScrollLeft->setGeometry(0, 0, sScrollButtonWidth, h);
+    mScrollRight->setGeometry(qMax(0, width() - sScrollButtonWidth), 0, sScrollButtonWidth, h);
+}
+
+void UBToolOptionsBar::updateScrollButtons()
+{
+    QScrollBar* hbar = mScrollArea->horizontalScrollBar();
+    const bool overflow = hbar && hbar->maximum() > hbar->minimum();
+
+    if (overflow && !mWatchingApp)
+    {
+        qApp->installEventFilter(this);
+        mWatchingApp = true;
+    }
+    else if (!overflow && mWatchingApp)
+    {
+        qApp->removeEventFilter(this);
+        mWatchingApp = false;
+    }
+
+    const bool canLeft = overflow && hbar->value() > hbar->minimum();
+    const bool canRight = overflow && hbar->value() < hbar->maximum();
+    const int edgeZone = qMin(sEdgeHoverZone, qMax(sScrollButtonWidth + 16, width() / 3));
+
+    const bool showLeft = mHovered && canLeft && mHoverX <= edgeZone;
+    const bool showRight = mHovered && canRight && mHoverX >= width() - edgeZone;
+
+    setScrollButtonVisible(mScrollLeft, mLeftFade, showLeft);
+    setScrollButtonVisible(mScrollRight, mRightFade, showRight);
+}
+
+void UBToolOptionsBar::setScrollButtonVisible(QToolButton* button, QPropertyAnimation* animation, bool visible)
+{
+    if (button->property("targetVisible").toBool() == visible)
+    {
+        return;
+    }
+
+    button->setProperty("targetVisible", visible);
+    auto effect = qobject_cast<QGraphicsOpacityEffect*>(button->graphicsEffect());
+
+    if (!effect)
+    {
+        button->setVisible(visible);
+        return;
+    }
+
+    if (visible)
+    {
+        button->show();
+        button->raise();
+    }
+
+    animation->stop();
+    animation->setStartValue(effect->opacity());
+    animation->setEndValue(visible ? 1.0 : 0.0);
+    animation->start();
+}
+
+void UBToolOptionsBar::scrollBy(int delta)
+{
+    QScrollBar* hbar = mScrollArea->horizontalScrollBar();
+
+    if (!hbar || hbar->maximum() <= hbar->minimum())
+    {
+        return;
+    }
+
+    const int target = qBound(hbar->minimum(), hbar->value() + delta, hbar->maximum());
+    mScrollAnim->stop();
+    mScrollAnim->setStartValue(hbar->value());
+    mScrollAnim->setEndValue(target);
+    mScrollAnim->start();
 }
 
 void UBToolOptionsBar::watchActiveScene()

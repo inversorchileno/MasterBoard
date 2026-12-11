@@ -37,6 +37,7 @@ class UBPageIndicator : public QWidget
 
 public:
     explicit UBPageIndicator(QWidget* parent = nullptr);
+    void setCompact(bool compact);
 
 private:
     void updatePage();

@@ -249,6 +249,8 @@ static QIcon roundSwatchIcon(const QColor& color, int size)
 
 void UBColorSwatches::setThreeRows()
 {
+    mThreeRows = true;
+
     // Round swatches in three rows, within the height of the toolbar. The
     // style of the toolbar gives its buttons margins, which would shrink
     // the circles.
@@ -307,6 +309,47 @@ void UBColorSwatches::setThreeRows()
     // the rows until the last one is cut.
     setFixedHeight(3 * size + 2 * grid->verticalSpacing());
     setSizePolicy(sizePolicy().horizontalPolicy(), QSizePolicy::Fixed);
+}
+
+void UBColorSwatches::setToolbarScale(qreal scale)
+{
+    if (!mThreeRows)
+    {
+        return;
+    }
+
+    const int size = qBound(13, qRound(20.0 * scale), 20);
+    const int spacing = scale < 0.78 ? 0 : 1;
+
+    for (int i = 0; i < mSwatches.size(); ++i)
+    {
+        QToolButton* swatch = mSwatches.at(i);
+        swatch->setIcon(roundSwatchIcon(mColors.at(i), size));
+        swatch->setIconSize(QSize(size, size));
+        swatch->setFixedSize(size, size);
+    }
+
+    if (mOtherColorButton && !mOtherColorButton->isHidden())
+    {
+        mOtherColorButton->setIcon(otherColorIcon(size));
+        mOtherColorButton->setIconSize(QSize(size, size));
+        mOtherColorButton->setFixedSize(size, size);
+    }
+
+    if (mEyedropperButton && !mEyedropperButton->isHidden())
+    {
+        mEyedropperButton->setIconSize(QSize(qMax(11, size - 3), qMax(11, size - 3)));
+        mEyedropperButton->setFixedSize(size, size);
+    }
+
+    if (auto grid = qobject_cast<QGridLayout*>(layout()))
+    {
+        grid->setHorizontalSpacing(spacing);
+        grid->setVerticalSpacing(spacing);
+    }
+
+    setFixedHeight(3 * size + 2 * spacing);
+    updateGeometry();
 }
 
 QList<QColor> UBColorSwatches::standardColors()
@@ -439,11 +482,13 @@ void UBValueSlider::setCompact()
 
 void UBValueSlider::setSliderWidth(int width)
 {
+    mBaseSliderWidth = width;
     mSlider->setFixedWidth(width);
 }
 
 void UBValueSlider::setStacked(const QString& caption)
 {
+    mStacked = true;
     delete layout();
 
     // In a column, to take little width in the toolbar: the caption, the
@@ -456,19 +501,95 @@ void UBValueSlider::setStacked(const QString& caption)
     {
         auto label = new QLabel(caption, this);
         label->setObjectName("caption");
+        mBaseCaptionFontPt = label->font().pointSizeF();
         column->addWidget(label, 0, Qt::AlignHCenter);
     }
 
+    mBaseBoxFontPt = mValueBox->font().pointSizeF();
     column->addWidget(mValueBox, 0, Qt::AlignHCenter);
     column->addWidget(mSlider);
 
     mValueBox->setFixedHeight(20);
     mSlider->setFixedHeight(16);
-    mSlider->setMinimumWidth(96);
-    mSlider->setMaximumWidth(120);
+
+    if (mBaseSliderWidth <= 0)
+    {
+        mSlider->setMinimumWidth(96);
+        mSlider->setMaximumWidth(120);
+    }
 
     setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-    setFixedHeight(caption.isEmpty() ? 40 : 58);
+    updateStackedHeight();
+}
+
+void UBValueSlider::updateStackedHeight()
+{
+    if (!mStacked)
+    {
+        return;
+    }
+
+    int height = mValueBox->height() + mSlider->height() + 2;
+
+    if (auto caption = findChild<QLabel*>("caption"))
+    {
+        height += caption->sizeHint().height() + 2;
+    }
+
+    setFixedHeight(qMax(height, findChild<QLabel*>("caption") ? 56 : 40));
+}
+
+void UBValueSlider::setToolbarScale(qreal scale)
+{
+    if (!mStacked)
+    {
+        return;
+    }
+
+    const qreal fontFactor = qBound(0.72, 0.60 + 0.40 * scale, 1.0);
+
+    if (auto caption = findChild<QLabel*>("caption"))
+    {
+        if (mBaseCaptionFontPt > 0)
+        {
+            QFont f = caption->font();
+            f.setPointSizeF(mBaseCaptionFontPt * fontFactor);
+            caption->setFont(f);
+        }
+    }
+
+    if (mBaseBoxFontPt > 0)
+    {
+        QFont f = mValueBox->font();
+        f.setPointSizeF(mBaseBoxFontPt * fontFactor);
+        mValueBox->setFont(f);
+    }
+
+    const int targetMin = mBaseSliderWidth > 0 ? mBaseSliderWidth : 96;
+    const int targetMax = mBaseSliderWidth > 0 ? mBaseSliderWidth : 120;
+    const int scaledMin = qBound(36, qRound(targetMin * scale), targetMin);
+    const int scaledMax = qBound(scaledMin, qRound(targetMax * scale), targetMax);
+
+    if (mBaseSliderWidth > 0)
+    {
+        mSlider->setFixedWidth(scaledMin);
+    }
+    else
+    {
+        mSlider->setMinimumWidth(scaledMin);
+        mSlider->setMaximumWidth(scaledMax);
+    }
+
+    const int boxMin = qBound(50, qRound(64.0 * scale), 64);
+    mValueBox->setStyleSheet(scale < 0.99
+                                 ? QStringLiteral("QComboBox { min-width: %1px; padding: 0px 2px; }"
+                                                  "QComboBox::drop-down { width: 10px; }").arg(boxMin)
+                                 : QString());
+    mValueBox->setMaximumWidth(qMax(scaledMax, boxMin + 4));
+    mValueBox->setFixedHeight(scale < 0.80 ? 18 : 20);
+    mSlider->setFixedHeight(scale < 0.80 ? 14 : 16);
+    updateStackedHeight();
+    updateGeometry();
 }
 
 int UBValueSlider::positionOf(qreal value) const
@@ -592,21 +713,35 @@ void UBSegmentedChoice::setIcons(const QList<QIcon>& icons, Qt::ToolButtonStyle 
         button->setIcon(icons.at(i));
         button->setToolButtonStyle(style);
 
+        QSize baseSize;
+
         if (mSmall)
         {
-            button->setIconSize(QSize(32, 18));
+            baseSize = QSize(32, 18);
         }
         else if (mCompact)
         {
-            button->setIconSize(style == Qt::ToolButtonTextUnderIcon ? QSize(34, 19) : QSize(28, 16));
+            baseSize = (style == Qt::ToolButtonTextUnderIcon) ? QSize(34, 19) : QSize(28, 16);
         }
         else
         {
-            button->setIconSize(style == Qt::ToolButtonTextUnderIcon ? QSize(48, 28) : QSize(34, 20));
+            baseSize = (style == Qt::ToolButtonTextUnderIcon) ? QSize(48, 28) : QSize(34, 20);
+        }
+
+        button->setProperty("baseIconSize", baseSize);
+
+        if (mToolbarScale < 0.99 && !mVertical)
+        {
+            button->setIconSize(QSize(qMax(16, qRound(baseSize.width() * mToolbarScale)),
+                                      qMax(11, qRound(baseSize.height() * mToolbarScale))));
+        }
+        else
+        {
+            button->setIconSize(baseSize);
         }
     }
 
-    if (!mSmall)
+    if (!mSmall && !mVertical && mToolbarScale >= 0.99)
     {
         equalizeWidths();
     }
@@ -638,11 +773,13 @@ void UBSegmentedChoice::setSmall()
         QFont font = button->font();
         font.setPointSizeF(font.pointSizeF() * 0.85);
         button->setFont(font);
+        button->setProperty("baseFontPt", font.pointSizeF());
         button->setStyleSheet("QToolButton { padding: 1px 2px; }");
 
         if (!button->icon().isNull())
         {
             static_cast<QToolButton*>(button)->setIconSize(QSize(32, 18));
+            button->setProperty("baseIconSize", QSize(32, 18));
         }
 
         // Each as wide as its own name.
@@ -652,6 +789,7 @@ void UBSegmentedChoice::setSmall()
 
 void UBSegmentedChoice::setVertical()
 {
+    mVertical = true;
     delete layout();
 
     auto column = new QVBoxLayout(this);
@@ -681,17 +819,116 @@ void UBSegmentedChoice::setCompact()
         button->setToolTip(QString(label).replace(QChar('\n'), QStringLiteral(" - ")));
         button->setText(label.section('\n', 0, 0));
         button->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+        button->setProperty("baseFontPt", button->font().pointSizeF());
 
         if (!button->icon().isNull())
         {
             // Small enough for the height of the toolbar.
             auto toolButton = static_cast<QToolButton*>(button);
             const bool under = (toolButton->toolButtonStyle() == Qt::ToolButtonTextUnderIcon);
-            toolButton->setIconSize(under ? QSize(34, 19) : QSize(28, 16));
+            const QSize baseSize = under ? QSize(34, 19) : QSize(28, 16);
+            toolButton->setIconSize(baseSize);
+            toolButton->setProperty("baseIconSize", baseSize);
         }
     }
 
     equalizeWidths();
+}
+
+void UBSegmentedChoice::setToolbarScale(qreal scale)
+{
+    mToolbarScale = scale;
+
+    if (mVertical)
+    {
+        const qreal fontFactor = qBound(0.82, 0.75 + 0.25 * scale, 1.0);
+
+        for (QAbstractButton* button : mGroup->buttons())
+        {
+            if (!button->property("baseFontPt").isValid())
+            {
+                button->setProperty("baseFontPt", button->font().pointSizeF());
+            }
+
+            const qreal basePt = button->property("baseFontPt").toDouble();
+
+            if (basePt > 0)
+            {
+                QFont f = button->font();
+                f.setPointSizeF(basePt * fontFactor);
+                button->setFont(f);
+            }
+
+            button->setFixedHeight(scale < 0.85 ? 22 : 24);
+            button->setStyleSheet(scale < 0.99
+                                      ? QStringLiteral("QToolButton { padding: 0px 3px; }")
+                                      : QStringLiteral("QToolButton { padding: 1px 4px; }"));
+        }
+
+        updateGeometry();
+        return;
+    }
+
+    if (auto box = qobject_cast<QBoxLayout*>(layout()))
+    {
+        box->setSpacing(qBound(1, qRound(4.0 * scale), 4));
+    }
+
+    const qreal fontFactor = qBound(0.60, 0.44 + 0.56 * scale, 1.0);
+    const int padV = scale < 0.78 ? 0 : (scale < 0.85 ? 1 : (mSmall ? 1 : 3));
+    const int padH = scale < 0.78 ? 1 : (scale < 0.99 ? 2 : (mSmall ? 2 : 4));
+
+    for (QAbstractButton* button : mGroup->buttons())
+    {
+        auto toolButton = static_cast<QToolButton*>(button);
+
+        if (!toolButton->property("baseFontPt").isValid())
+        {
+            toolButton->setProperty("baseFontPt", toolButton->font().pointSizeF());
+        }
+
+        const qreal basePt = toolButton->property("baseFontPt").toDouble();
+
+        if (basePt > 0)
+        {
+            QFont f = toolButton->font();
+            f.setPointSizeF(basePt * fontFactor);
+            toolButton->setFont(f);
+        }
+
+        if (!toolButton->icon().isNull())
+        {
+            if (!toolButton->property("baseIconSize").isValid())
+            {
+                toolButton->setProperty("baseIconSize", toolButton->iconSize());
+            }
+
+            const QSize baseSize = toolButton->property("baseIconSize").toSize();
+            const QSize scaledSize = scale >= 0.99
+                                         ? baseSize
+                                         : QSize(qMax(12, qRound(baseSize.width() * scale)),
+                                                 qMax(9, qRound(baseSize.height() * scale)));
+            toolButton->setIconSize(scaledSize);
+        }
+
+        if (scale < 0.99)
+        {
+            toolButton->setStyleSheet(QStringLiteral("QToolButton { padding: %1px %2px; }").arg(padV).arg(padH));
+            toolButton->setMinimumWidth(0);
+        }
+        else
+        {
+            toolButton->setStyleSheet(mSmall ? QStringLiteral("QToolButton { padding: 1px 2px; }") : QString());
+            toolButton->setMinimumWidth(0);
+        }
+    }
+
+    if (!mSmall && scale >= 0.99)
+    {
+        equalizeWidths();
+    }
+
+    updateGeometry();
 }
 
 /**
@@ -938,6 +1175,7 @@ void UBShapeChoice::setChoice(int kind)
 
 void UBShapeChoice::setColumns(int columns)
 {
+    mColumns = columns;
     delete layout();
 
     auto grid = new QGridLayout(this);
@@ -956,6 +1194,34 @@ void UBShapeChoice::setColumns(int columns)
 
     const int rows = (kinds.size() + columns - 1) / columns;
     setFixedSize(columns * 22 + (columns - 1), rows * 22 + (rows - 1));
+}
+
+void UBShapeChoice::setToolbarScale(qreal scale)
+{
+    if (mColumns <= 0)
+    {
+        return;
+    }
+
+    const int btnSize = qBound(14, qRound(22.0 * scale), 22);
+    const int iconSize = qMax(12, btnSize - 2);
+    const int spacing = scale < 0.78 ? 0 : 1;
+
+    for (QAbstractButton* button : mGroup->buttons())
+    {
+        button->setFixedSize(btnSize, btnSize);
+        button->setIconSize(QSize(iconSize, iconSize));
+    }
+
+    if (auto grid = qobject_cast<QGridLayout*>(layout()))
+    {
+        grid->setSpacing(spacing);
+    }
+
+    const int count = UBShapeGeometry::shapeKinds().size();
+    const int rows = (count + mColumns - 1) / mColumns;
+    setFixedSize(mColumns * btnSize + (mColumns - 1) * spacing, rows * btnSize + (rows - 1) * spacing);
+    updateGeometry();
 }
 
 void UBShapeChoice::setWide(int columns)
@@ -1724,6 +1990,38 @@ void UBPictureChoice::setDropDown()
     {
         mDropDown->setIcon(checked->icon());
     }
+}
+
+void UBPictureChoice::setToolbarScale(qreal scale)
+{
+    const QSize iconSize = scale >= 0.99
+                               ? QSize(40, 24)
+                               : QSize(qBound(15, qRound(40.0 * scale), 40),
+                                       qBound(12, qRound(24.0 * scale), 24));
+    const int pad = scale < 0.75 ? 1 : (scale < 0.88 ? 2 : (scale < 0.99 ? 3 : 4));
+    const QString style = scale < 0.99
+                              ? QStringLiteral("QToolButton { padding: %1px; }").arg(pad)
+                              : QString();
+
+    if (auto box = qobject_cast<QBoxLayout*>(layout()))
+    {
+        box->setSpacing(qBound(1, qRound(4.0 * scale), 4));
+    }
+
+    for (QAbstractButton* button : mGroup->buttons())
+    {
+        auto toolButton = static_cast<QToolButton*>(button);
+        toolButton->setIconSize(iconSize);
+        toolButton->setStyleSheet(style);
+    }
+
+    if (mDropDown)
+    {
+        mDropDown->setIconSize(iconSize);
+        mDropDown->setStyleSheet(style);
+    }
+
+    updateGeometry();
 }
 
 int UBPictureChoice::choice() const

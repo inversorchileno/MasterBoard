@@ -35,6 +35,7 @@ class UBPageButtons : public QWidget
 
 public:
     explicit UBPageButtons(QWidget* parent = nullptr);
+    void setCompact(bool compact);
 
 private:
     void deletePage();

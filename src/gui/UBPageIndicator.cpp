@@ -134,3 +134,22 @@ void UBPageIndicator::goToTypedPage()
     mPage->clearFocus();
     updatePage();
 }
+
+void UBPageIndicator::setCompact(bool compact)
+{
+    mPage->setFixedWidth(compact ? 30 : 52);
+    mPage->setFixedHeight(compact ? 18 : 20);
+
+    if (layout())
+    {
+        layout()->setContentsMargins(compact ? 2 : 6, compact ? 2 : 6, compact ? 2 : 6, compact ? 4 : 10);
+    }
+
+    if (auto rotateLabel = findChild<QLabel*>("rotateLabel"))
+    {
+        rotateLabel->setStyleSheet(compact ? QStringLiteral("QLabel { font-size: 11px; }") : QString());
+    }
+
+    mTotal->setStyleSheet(compact ? QStringLiteral("QLabel { font-size: 11px; }") : QString());
+    updateGeometry();
+}

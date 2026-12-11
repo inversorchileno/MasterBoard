@@ -83,6 +83,9 @@
 #include "gui/UBAiPanel.h"
 #include "gui/UBMainWindow.h"
 #include "gui/UBMessageWindow.h"
+#include "gui/UBPageButtons.h"
+#include "gui/UBPageIndicator.h"
+#include "gui/UBTheme.h"
 #include "gui/UBThumbnailScene.h"
 #include "gui/UBToolWidget.h"
 #include "gui/UBToolbarButtonGroup.h"
@@ -608,16 +611,32 @@ void UBBoardController::initToolbarTexts()
 
 void UBBoardController::setToolbarTexts()
 {
-    QSize iconSize;
-
-    if (mMainWindow->width() <= 1280)
-        iconSize = QSize(24, 24);
-    else
-        iconSize = QSize(48, 32);
+    const bool compact = mMainWindow->width() <= 1366;
+    const QSize iconSize = compact ? QSize(24, 24) : QSize(48, 32);
 
     mMainWindow->boardToolBar->setIconSize(iconSize);
     mMainWindow->webToolBar->setIconSize(iconSize);
     mMainWindow->documentToolBar->setIconSize(iconSize);
+
+    const QString boardStyle = compact
+        ? "QToolBar { background: #20242b; border: none; spacing: 1px; }"
+          "QToolBar::separator { margin-left: 2px; margin-right: 2px; }"
+          "QToolBar > QToolButton { color: #e8e8e8; padding: 1px 1px; margin: 0px; font-size: 10px; }"
+          "QToolBar > QToolButton:disabled { color: #6b7383; }"
+        : "QToolBar { background: #20242b; border: none; spacing: 2px; }"
+          "QToolBar QToolButton { color: #e8e8e8; }"
+          "QToolBar QToolButton:disabled { color: #6b7383; }";
+    mMainWindow->boardToolBar->setStyleSheet(UBTheme::style(boardStyle));
+
+    if (auto pageButtons = mMainWindow->boardToolBar->findChild<UBPageButtons*>())
+    {
+        pageButtons->setCompact(compact);
+    }
+
+    if (auto pageIndicator = mMainWindow->boardToolBar->findChild<UBPageIndicator*>())
+    {
+        pageIndicator->setCompact(compact);
+    }
 
     foreach(QAction* action, mActionTexts.keys())
     {

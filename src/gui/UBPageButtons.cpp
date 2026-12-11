@@ -88,3 +88,30 @@ void UBPageButtons::deletePage()
     board->deleteScene(board->activeSceneIndex());
 
 }
+
+void UBPageButtons::setCompact(bool compact)
+{
+    if (layout())
+    {
+        layout()->setContentsMargins(compact ? 1 : 4, 0, compact ? 1 : 4, 0);
+        layout()->setSpacing(compact ? 1 : 2);
+    }
+
+    const QSize iconSize = compact ? QSize(14, 14) : QSize(18, 18);
+    const QString style = UBTheme::style(compact
+        ? "QToolButton { color: #e8e8e8; background: transparent; border: none; padding: 0px 2px; font-size: 10px; text-align: left; }"
+          "QToolButton:hover { background: #3a404b; border-radius: 3px; }"
+          "QToolButton:disabled { color: #6b7383; }"
+        : "QToolButton { color: #e8e8e8; background: transparent; border: none; padding: 1px 4px; text-align: left; }"
+          "QToolButton:hover { background: #3a404b; border-radius: 3px; }"
+          "QToolButton:disabled { color: #6b7383; }");
+
+    for (QToolButton* button : findChildren<QToolButton*>())
+    {
+        button->setIconSize(iconSize);
+        button->setFixedHeight(compact ? 22 : 24);
+        button->setStyleSheet(style);
+    }
+
+    updateGeometry();
+}

@@ -61,17 +61,25 @@ public:
     /** @brief Lays the options out in one row, for the toolbar. */
     void setHorizontal();
 
+    /** @brief Scales the toolbar panel smoothly to fit narrower screens (1.0 is default). */
+    void setToolbarScale(qreal scale);
+    qreal toolbarScale() const { return mToolbarScale; }
+
 protected:
     UBToolOptionsPanel(const QString& title, QWidget* parent);
 
     /** @brief Called by setHorizontal() for the changes a panel needs to fit in the toolbar. */
     virtual void layOutForToolbar() {}
 
+    /** @brief Called by setToolbarScale() for panel-specific scaling in the toolbar. */
+    virtual void applyToolbarScale(qreal scale) { Q_UNUSED(scale) }
+
     void addRow(QWidget* widget);
     void addSection(const QString& title);
 
     QVBoxLayout* mLayout{nullptr};
     QLabel* mTitle{nullptr};
+    qreal mToolbarScale{1.0};
 };
 
 class UBPenOptionsPanel : public UBToolOptionsPanel
@@ -211,6 +219,7 @@ public:
 
 protected:
     void layOutForToolbar() override;
+    void applyToolbarScale(qreal scale) override;
 
 private:
     void layOutEmojis(int columns);
@@ -239,6 +248,7 @@ public:
 
 protected:
     void layOutForToolbar() override;
+    void applyToolbarScale(qreal scale) override;
 
 private:
     void placeTiles(int columns);
@@ -247,6 +257,7 @@ private:
     QList<QToolButton*> mButtons;
     QToolButton* mTranscribe{nullptr};
     int mColumns{3};
+    int mButtonWidth{72};
 };
 
 /** @brief Options of the measurements: distance, perimeter and area; the one in use chosen again ends them. */
