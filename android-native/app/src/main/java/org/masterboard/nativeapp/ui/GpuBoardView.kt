@@ -52,9 +52,16 @@ class GpuBoardView(context: Context) : View(context) {
     var penColor: Int = 0xFF111827.toInt()
     var penWidth: Float = 5f
     var penAlpha: Float = 1f
+    var laserColor: Int = 0xFFFF2828.toInt()
     var shapeKind: ShapeKind = ShapeKind.RECTANGLE
+    var shapeFillColor: Int = Color.TRANSPARENT
+    var shapeDashed: Boolean = false
     var penOnly: Boolean = false
     var canvasLocked: Boolean = false
+    var showRulers: Boolean = false
+        set(value) { field = value; invalidate() }
+    var showComments: Boolean = true
+        set(value) { field = value; invalidate() }
     var readingTone: ReadingTone = ReadingTone.NORMAL
 
     // Spotlight & Magnifier (rendered inside canvas, never blocks toolbar taps!)
@@ -65,6 +72,8 @@ class GpuBoardView(context: Context) : View(context) {
         }
     var spotlightMode: SpotlightMode = SpotlightMode.SPOTLIGHT
     var spotlightRadiusPx: Float = 180f
+    var spotlightDarkness: Float = 0.72f
+    var magnifierZoom: Float = 2.0f
     private var pointerScreenX: Float = -1f
     private var pointerScreenY: Float = -1f
 
@@ -107,6 +116,12 @@ class GpuBoardView(context: Context) : View(context) {
     var onEraseStrokeIds: ((Set<String>) -> Unit)? = null
     var onTapForText: ((Float, Float) -> Unit)? = null
     var onTapForNote: ((Float, Float) -> Unit)? = null
+    var onTapForStamp: ((Float, Float) -> Unit)? = null
+    var onTapForEmoji: ((Float, Float) -> Unit)? = null
+    var onTapForComment: ((Float, Float) -> Unit)? = null
+    var onTapForAudio: ((Float, Float) -> Unit)? = null
+    var onTapForAttachment: ((Float, Float) -> Unit)? = null
+    var onPlayAudioFile: ((String) -> Unit)? = null
     var onSelectionChanged: ((Set<String>) -> Unit)? = null
     var onTransformChanged: ((Float, Float, Float) -> Unit)? = null
     var onMeasureCalibrated: ((Float) -> Unit)? = null
@@ -326,6 +341,17 @@ class GpuBoardView(context: Context) : View(context) {
         val effectiveTool = if (isEraserTip) ToolKind.ERASER else activeTool
         val pt = screenToPage(event.x, event.y)
 
+        if (event.actionMasked == MotionEvent.ACTION_UP) {
+            // Tapping an existing audio pill plays it directly in any non-drawing or hand/selector mode
+            val hitAudio = page.audios.firstOrNull { au ->
+                pt.x in au.x..(au.x + 170f) && pt.y in au.y..(au.y + 44f)
+            }
+            if (hitAudio != null && (activeTool == ToolKind.HAND || activeTool == ToolKind.SELECTOR || activeTool == ToolKind.SOUND)) {
+                onPlayAudioFile?.invoke(hitAudio.filePath)
+                return true
+            }
+        }
+
         when (effectiveTool) {
             ToolKind.PEN, ToolKind.MARKER, ToolKind.HIGHLIGHT -> {
                 when (event.actionMasked) {
@@ -337,7 +363,6 @@ class GpuBoardView(context: Context) : View(context) {
                     }
                     MotionEvent.ACTION_MOVE -> {
                         if (isDrawingStroke) {
-                            // Read 240Hz S-Pen historical points for silky smooth curves!
                             for (h in 0 until event.historySize) {
                                 val hp = screenToPage(event.getHistoricalX(0, h), event.getHistoricalY(0, h))
                                 activeStrokePoints.add(StrokePoint(hp.x, hp.y, event.getHistoricalPressure(0, h)))
@@ -380,23 +405,31 @@ class GpuBoardView(context: Context) : View(context) {
                 return true
             }
 
-            ToolKind.SHAPE -> {
+            ToolKind.SHAPE, ToolKind.ARROW, ToolKind.UNDERLINE -> {
+                val kind = when (effectiveTool) {
+                    ToolKind.ARROW -> ShapeKind.ARROW
+                    ToolKind.UNDERLINE -> ShapeKind.LINE
+                    else -> shapeKind
+                }
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
                         activeShape = ShapeItem(
-                            kind = shapeKind,
+                            kind = kind,
                             startX = pt.x,
                             startY = pt.y,
                             endX = pt.x,
                             endY = pt.y,
                             strokeColor = penColor,
-                            strokeWidth = penWidth,
-                            alpha = penAlpha
+                            strokeWidth = if (effectiveTool == ToolKind.UNDERLINE) maxOf(penWidth, 4f) else penWidth,
+                            fillColor = if (effectiveTool == ToolKind.SHAPE) shapeFillColor else Color.TRANSPARENT,
+                            alpha = penAlpha,
+                            dashed = effectiveTool == ToolKind.SHAPE && shapeDashed
                         )
                         invalidate()
                     }
                     MotionEvent.ACTION_MOVE -> {
-                        activeShape = activeShape?.copy(endX = pt.x, endY = pt.y)
+                        val endY = if (effectiveTool == ToolKind.UNDERLINE) (activeShape?.startY ?: pt.y) else pt.y
+                        activeShape = activeShape?.copy(endX = pt.x, endY = endY)
                         invalidate()
                     }
                     MotionEvent.ACTION_UP -> {
@@ -413,16 +446,37 @@ class GpuBoardView(context: Context) : View(context) {
             }
 
             ToolKind.TEXT -> {
-                if (event.actionMasked == MotionEvent.ACTION_UP) {
-                    onTapForText?.invoke(pt.x, pt.y)
-                }
+                if (event.actionMasked == MotionEvent.ACTION_UP) onTapForText?.invoke(pt.x, pt.y)
                 return true
             }
 
             ToolKind.NOTE -> {
-                if (event.actionMasked == MotionEvent.ACTION_UP) {
-                    onTapForNote?.invoke(pt.x, pt.y)
-                }
+                if (event.actionMasked == MotionEvent.ACTION_UP) onTapForNote?.invoke(pt.x, pt.y)
+                return true
+            }
+
+            ToolKind.STAMP -> {
+                if (event.actionMasked == MotionEvent.ACTION_UP) onTapForStamp?.invoke(pt.x, pt.y)
+                return true
+            }
+
+            ToolKind.EMOJI -> {
+                if (event.actionMasked == MotionEvent.ACTION_UP) onTapForEmoji?.invoke(pt.x, pt.y)
+                return true
+            }
+
+            ToolKind.COMMENT -> {
+                if (event.actionMasked == MotionEvent.ACTION_UP) onTapForComment?.invoke(pt.x, pt.y)
+                return true
+            }
+
+            ToolKind.SOUND -> {
+                if (event.actionMasked == MotionEvent.ACTION_UP) onTapForAudio?.invoke(pt.x, pt.y)
+                return true
+            }
+
+            ToolKind.ATTACHMENT -> {
+                if (event.actionMasked == MotionEvent.ACTION_UP) onTapForAttachment?.invoke(pt.x, pt.y)
                 return true
             }
 
@@ -619,8 +673,8 @@ class GpuBoardView(context: Context) : View(context) {
             UbzRepository.drawPageBackground(canvas, page, zoom)
         }
 
-        // Committed strokes, shapes, texts, notes
-        UbzRepository.drawPageContent(canvas, page)
+        // Committed strokes, shapes, texts, notes, stamps, emojis, comments, audios, attachments
+        UbzRepository.drawPageContent(canvas, page, showComments)
 
         // Highlight selected strokes
         if (selectedStrokeIds.isNotEmpty()) {
@@ -678,7 +732,7 @@ class GpuBoardView(context: Context) : View(context) {
         // Laser pointer trail
         if (laserPoints.isNotEmpty()) {
             val lp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFFFF2828.toInt()
+                color = laserColor
                 style = Paint.Style.STROKE
                 strokeWidth = 6f / zoom
                 strokeCap = Paint.Cap.ROUND
@@ -717,6 +771,36 @@ class GpuBoardView(context: Context) : View(context) {
 
         canvas.restore()
 
+        // Canvas Rulers (pixels along top and left edges when enabled)
+        if (showRulers) {
+            val rulerBg = Paint().apply { color = 0xD820242B.toInt() }
+            val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFFCBD5E1.toInt()
+                strokeWidth = 1.5f
+                textSize = 18f
+            }
+            canvas.drawRect(0f, 0f, width.toFloat(), 26f, rulerBg)
+            canvas.drawRect(0f, 26f, 34f, height.toFloat(), rulerBg)
+            var px = 0
+            while (px <= page.width.toInt()) {
+                val sx = px * zoom + panX
+                if (sx in 34f..width.toFloat()) {
+                    canvas.drawLine(sx, 14f, sx, 26f, tickPaint)
+                    canvas.drawText(px.toString(), sx + 3f, 16f, tickPaint)
+                }
+                px += 200
+            }
+            var py = 0
+            while (py <= page.height.toInt()) {
+                val sy = py * zoom + panY
+                if (sy in 26f..height.toFloat()) {
+                    canvas.drawLine(22f, sy, 34f, sy, tickPaint)
+                    canvas.drawText(py.toString(), 2f, sy + 6f, tickPaint)
+                }
+                py += 200
+            }
+        }
+
         // Spotlight / Magnifier drawn purely inside this View (never blocks top/side toolbars!)
         if (spotlightActive && pointerScreenX >= 0f && pointerScreenY >= 0f) {
             if (spotlightMode == SpotlightMode.SPOTLIGHT) {
@@ -725,17 +809,17 @@ class GpuBoardView(context: Context) : View(context) {
                     addCircle(pointerScreenX, pointerScreenY, spotlightRadiusPx, Path.Direction.CCW)
                 }
                 overlayPaint.style = Paint.Style.FILL
-                overlayPaint.color = 0xB8000000.toInt()
+                val alphaByte = (spotlightDarkness.coerceIn(0.1f, 0.95f) * 255).roundToInt()
+                overlayPaint.color = Color.argb(alphaByte, 0, 0, 0)
                 canvas.drawPath(shade, overlayPaint)
             } else {
-                // Magnifier lens ring
                 val lens = Path().apply {
                     addCircle(pointerScreenX, pointerScreenY, spotlightRadiusPx, Path.Direction.CW)
                 }
                 canvas.save()
                 canvas.clipPath(lens)
                 canvas.drawColor(outerBg)
-                val magZoom = zoom * 2f
+                val magZoom = zoom * magnifierZoom.coerceIn(1.5f, 6.0f)
                 val pageCenter = screenToPage(pointerScreenX, pointerScreenY)
                 canvas.translate(pointerScreenX - pageCenter.x * magZoom, pointerScreenY - pageCenter.y * magZoom)
                 canvas.scale(magZoom, magZoom)
@@ -743,7 +827,7 @@ class GpuBoardView(context: Context) : View(context) {
                 canvas.drawRect(pageRect, overlayPaint)
                 pdfBitmap?.let { canvas.drawBitmap(it, null, pageRect, null) }
                     ?: UbzRepository.drawPageBackground(canvas, page, magZoom)
-                UbzRepository.drawPageContent(canvas, page)
+                UbzRepository.drawPageContent(canvas, page, showComments)
                 canvas.restore()
 
                 val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -754,5 +838,18 @@ class GpuBoardView(context: Context) : View(context) {
                 canvas.drawCircle(pointerScreenX, pointerScreenY, spotlightRadiusPx, ring)
             }
         }
+    }
+
+    fun renderPageBitmap(): Bitmap {
+        val w = page.width.roundToInt().coerceIn(400, 3840)
+        val h = page.height.roundToInt().coerceIn(400, 3840)
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(page.backgroundColor)
+        val rect = RectF(0f, 0f, w.toFloat(), h.toFloat())
+        pdfBitmap?.let { c.drawBitmap(it, null, rect, null) }
+            ?: UbzRepository.drawPageBackground(c, page, 1f)
+        UbzRepository.drawPageContent(c, page, showComments)
+        return bmp
     }
 }

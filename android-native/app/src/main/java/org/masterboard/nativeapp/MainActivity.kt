@@ -20,7 +20,9 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import kotlinx.coroutines.launch
+import org.masterboard.nativeapp.data.AudioRecorderEngine
 import org.masterboard.nativeapp.data.PdfPageRenderer
+import org.masterboard.nativeapp.data.PreferencesStore
 import org.masterboard.nativeapp.data.UbzRepository
 import org.masterboard.nativeapp.model.BoardDocument
 import org.masterboard.nativeapp.model.BoardPage
@@ -32,6 +34,8 @@ class MainActivity : ComponentActivity() {
 
     private lateinit var repository: UbzRepository
     private lateinit var pdfRenderer: PdfPageRenderer
+    private lateinit var prefsStore: PreferencesStore
+    private lateinit var audioEngine: AudioRecorderEngine
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,6 +43,8 @@ class MainActivity : ComponentActivity() {
 
         repository = UbzRepository(applicationContext)
         pdfRenderer = PdfPageRenderer(applicationContext)
+        prefsStore = PreferencesStore(applicationContext)
+        audioEngine = AudioRecorderEngine(applicationContext)
 
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
@@ -126,6 +132,8 @@ class MainActivity : ComponentActivity() {
                         initialDocs = openDocs!!,
                         repository = repository,
                         pdfRenderer = pdfRenderer,
+                        prefsStore = prefsStore,
+                        audioEngine = audioEngine,
                         onReturnToHub = {
                             openDocs = null
                             refreshRecents()
@@ -141,6 +149,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        audioEngine.release()
         pdfRenderer.close()
     }
 

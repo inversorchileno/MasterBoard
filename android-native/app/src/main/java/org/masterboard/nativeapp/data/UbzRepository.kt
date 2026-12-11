@@ -438,6 +438,10 @@ class UbzRepository(private val context: Context) {
 
     companion object {
         fun drawPageBackground(canvas: Canvas, page: BoardPage, zoom: Float) {
+            if (page.template != org.masterboard.nativeapp.model.TemplateKind.NONE) {
+                drawTemplate(canvas, page)
+                return
+            }
             if (page.background == PageBackground.PLAIN) return
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = page.gridColor
@@ -486,7 +490,88 @@ class UbzRepository(private val context: Context) {
             }
         }
 
-        fun drawPageContent(canvas: Canvas, page: BoardPage) {
+        private fun drawTemplate(canvas: Canvas, page: BoardPage) {
+            val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFF94A3B8.toInt()
+                strokeWidth = 2f
+                style = Paint.Style.STROKE
+            }
+            val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFF1E293B.toInt()
+                textSize = 34f
+                isFakeBoldText = true
+            }
+            val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFF475569.toInt()
+                textSize = 22f
+                isFakeBoldText = true
+            }
+            val margin = 70f
+            val w = page.width - margin * 2
+            val h = page.height - margin * 2
+            when (page.template) {
+                org.masterboard.nativeapp.model.TemplateKind.MONTHLY_CALENDAR -> {
+                    canvas.drawText("Calendario mensual", margin, margin - 14f, titlePaint)
+                    val days = listOf("Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom")
+                    val colW = w / 7f
+                    val rowH = (h - 44f) / 5f
+                    days.forEachIndexed { c, d ->
+                        canvas.drawText(d, margin + c * colW + 12f, margin + 30f, labelPaint)
+                    }
+                    for (r in 0..5) {
+                        val y = margin + 44f + r * rowH
+                        canvas.drawLine(margin, y, margin + w, y, linePaint)
+                    }
+                    for (c in 0..7) {
+                        val x = margin + c * colW
+                        canvas.drawLine(x, margin + 44f, x, margin + h, linePaint)
+                    }
+                }
+                org.masterboard.nativeapp.model.TemplateKind.WEEKLY_PLANNER -> {
+                    canvas.drawText("Planificador semanal", margin, margin - 14f, titlePaint)
+                    val days = listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
+                    val colW = w / 7f
+                    days.forEachIndexed { c, d ->
+                        val x = margin + c * colW
+                        canvas.drawRect(x, margin + 10f, x + colW, margin + h, linePaint)
+                        canvas.drawText(d, x + 10f, margin + 44f, labelPaint)
+                        canvas.drawLine(x, margin + 58f, x + colW, margin + 58f, linePaint)
+                    }
+                }
+                org.masterboard.nativeapp.model.TemplateKind.DAILY_PLANNER -> {
+                    canvas.drawText("Planificador diario", margin, margin - 14f, titlePaint)
+                    val rowH = h / 14f
+                    for (i in 0 until 14) {
+                        val y = margin + i * rowH
+                        canvas.drawLine(margin, y, margin + w, y, linePaint)
+                        canvas.drawText(String.format(Locale.US, "%02d:00", 8 + i), margin + 6f, y + rowH * 0.65f, labelPaint)
+                    }
+                }
+                org.masterboard.nativeapp.model.TemplateKind.CORNELL_NOTES -> {
+                    canvas.drawText("Notas Cornell", margin, margin - 14f, titlePaint)
+                    val cueX = margin + w * 0.28f
+                    val sumY = margin + h * 0.78f
+                    canvas.drawRect(margin, margin, margin + w, margin + h, linePaint)
+                    canvas.drawLine(cueX, margin, cueX, sumY, linePaint)
+                    canvas.drawLine(margin, sumY, margin + w, sumY, linePaint)
+                    canvas.drawText("Ideas clave", margin + 14f, margin + 36f, labelPaint)
+                    canvas.drawText("Apuntes", cueX + 14f, margin + 36f, labelPaint)
+                    canvas.drawText("Resumen", margin + 14f, sumY + 34f, labelPaint)
+                }
+                org.masterboard.nativeapp.model.TemplateKind.TODO_LIST -> {
+                    canvas.drawText("Lista de tareas", margin, margin - 14f, titlePaint)
+                    val rowH = h / 14f
+                    for (i in 0 until 14) {
+                        val y = margin + i * rowH
+                        canvas.drawRect(margin + 8f, y + 14f, margin + 34f, y + 40f, linePaint)
+                        canvas.drawLine(margin + 50f, y + rowH - 8f, margin + w, y + rowH - 8f, linePaint)
+                    }
+                }
+                else -> Unit
+            }
+        }
+
+        fun drawPageContent(canvas: Canvas, page: BoardPage, showComments: Boolean = true) {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 strokeCap = Paint.Cap.ROUND
@@ -502,12 +587,14 @@ class UbzRepository(private val context: Context) {
             for (t in page.texts) {
                 textPaint.color = t.color
                 textPaint.textSize = t.fontSizeSp * 1.4f
+                textPaint.isFakeBoldText = t.bold
                 var curY = t.y
                 for (line in t.text.split("\n")) {
                     canvas.drawText(line, t.x, curY, textPaint)
                     curY += textPaint.textSize * 1.25f
                 }
             }
+            textPaint.isFakeBoldText = false
             for (n in page.notes) {
                 val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = n.backgroundColor }
                 val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -526,6 +613,54 @@ class UbzRepository(private val context: Context) {
                     canvas.drawText(line.take(26), n.x + 14f, cy, textPaint)
                     cy += 28f
                 }
+            }
+            for (st in page.stamps) {
+                canvas.save()
+                canvas.translate(st.x, st.y)
+                canvas.rotate(-12f)
+                val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = st.color
+                    style = Paint.Style.STROKE
+                    strokeWidth = 5f * st.size
+                }
+                val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = st.color
+                    textSize = 32f * st.size
+                    isFakeBoldText = true
+                }
+                val tw = tp.measureText(st.label)
+                val padX = 18f * st.size
+                val padY = 14f * st.size
+                canvas.drawRoundRect(-tw * 0.5f - padX, -28f * st.size - padY, tw * 0.5f + padX, padY, 10f, 10f, border)
+                canvas.drawText(st.label, -tw * 0.5f, 0f, tp)
+                canvas.restore()
+            }
+            for (em in page.emojis) {
+                textPaint.textSize = em.sizePx
+                canvas.drawText(em.emoji, em.x - em.sizePx * 0.4f, em.y + em.sizePx * 0.35f, textPaint)
+            }
+            if (showComments) {
+                for (cm in page.comments) {
+                    val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF59E0B.toInt() }
+                    canvas.drawCircle(cm.x, cm.y, 18f, bg)
+                    textPaint.color = Color.WHITE
+                    textPaint.textSize = 20f
+                    canvas.drawText("!", cm.x - 4f, cm.y + 7f, textPaint)
+                }
+            }
+            for (au in page.audios) {
+                val pill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2563EB.toInt() }
+                canvas.drawRoundRect(au.x, au.y, au.x + 170f, au.y + 44f, 22f, 22f, pill)
+                textPaint.color = Color.WHITE
+                textPaint.textSize = 20f
+                canvas.drawText("▶ ${au.label.take(12)}", au.x + 16f, au.y + 29f, textPaint)
+            }
+            for (at in page.attachments) {
+                val pill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF334155.toInt() }
+                canvas.drawRoundRect(at.x, at.y, at.x + 210f, at.y + 42f, 10f, 10f, pill)
+                textPaint.color = 0xFF93C5FD.toInt()
+                textPaint.textSize = 19f
+                canvas.drawText("📎 ${at.title.take(16)}", at.x + 12f, at.y + 28f, textPaint)
             }
         }
 
@@ -577,6 +712,15 @@ class UbzRepository(private val context: Context) {
                 when (shape.kind) {
                     ShapeKind.RECTANGLE -> canvas.drawRect(left, top, right, bottom, fill)
                     ShapeKind.ELLIPSE -> canvas.drawOval(left, top, right, bottom, fill)
+                    ShapeKind.TRIANGLE -> {
+                        val tri = Path().apply {
+                            moveTo((left + right) * 0.5f, top)
+                            lineTo(right, bottom)
+                            lineTo(left, bottom)
+                            close()
+                        }
+                        canvas.drawPath(tri, fill)
+                    }
                     else -> Unit
                 }
             }
@@ -587,10 +731,22 @@ class UbzRepository(private val context: Context) {
                 style = Paint.Style.STROKE
                 strokeCap = Paint.Cap.ROUND
                 strokeJoin = Paint.Join.ROUND
+                if (shape.dashed) {
+                    pathEffect = android.graphics.DashPathEffect(floatArrayOf(14f, 10f), 0f)
+                }
             }
             when (shape.kind) {
                 ShapeKind.RECTANGLE -> canvas.drawRect(left, top, right, bottom, stroke)
                 ShapeKind.ELLIPSE -> canvas.drawOval(left, top, right, bottom, stroke)
+                ShapeKind.TRIANGLE -> {
+                    val tri = Path().apply {
+                        moveTo((left + right) * 0.5f, top)
+                        lineTo(right, bottom)
+                        lineTo(left, bottom)
+                        close()
+                    }
+                    canvas.drawPath(tri, stroke)
+                }
                 ShapeKind.LINE -> canvas.drawLine(shape.startX, shape.startY, shape.endX, shape.endY, stroke)
                 ShapeKind.ARROW -> {
                     canvas.drawLine(shape.startX, shape.startY, shape.endX, shape.endY, stroke)
