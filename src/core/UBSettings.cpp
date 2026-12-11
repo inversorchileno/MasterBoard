@@ -473,7 +473,11 @@ void UBSettings::init()
 
     boardShowToolsPalette = new UBSetting(this, "Board", "ShowToolsPalette", "false");
     magnifierDrawingMode = new UBSetting(this, "Board", "MagnifierDrawingMode", "0");
+#ifdef Q_OS_ANDROID
+    autoSaveInterval = new UBSetting(this, "Board", "AutoSaveIntervalInMinutes", "2");
+#else
     autoSaveInterval = new UBSetting(this, "Board", "AutoSaveIntervalInMinutes", "3");
+#endif
 
     svgViewBoxMargin = new UBSetting(this, "SVG", "ViewBoxMargin", "50");
 

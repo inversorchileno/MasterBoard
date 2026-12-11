@@ -1113,10 +1113,17 @@ void UBReadingMode::setEnabled(bool enabled)
         }
     }
 
+#ifdef Q_OS_ANDROID
+    if (mWasMenuBarVisible)
+    {
+        mMainWindow->menuBar()->show();
+    }
+#else
     if (mWasMenuBarVisible && !mMainWindow->isFullScreen())
     {
         mMainWindow->menuBar()->show();
     }
+#endif
 
     if (UBApplication::applicationController->displayMode() == UBApplicationController::Board)
     {

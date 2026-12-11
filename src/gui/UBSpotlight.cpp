@@ -31,6 +31,11 @@
 #include "core/UBSetting.h"
 #include "core/UBSettings.h"
 #include "frameworks/UBPlatformUtils.h"
+#ifdef Q_OS_ANDROID
+#include "board/UBBoardController.h"
+#include "board/UBBoardView.h"
+#include "core/UBApplication.h"
+#endif
 
 UBSpotlight::UBSpotlight(QWidget* parent)
     : QWidget(parent, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint
@@ -102,6 +107,21 @@ void UBSpotlight::followPointer()
 
 QPixmap UBSpotlight::pictureUnder(const QRect& area) const
 {
+#ifdef Q_OS_ANDROID
+    if (UBApplication::boardController && UBApplication::boardController->controlView())
+    {
+        UBBoardView* view = UBApplication::boardController->controlView();
+        const QPoint globalTopLeft = area.topLeft() + geometry().topLeft();
+        const QPoint viewTopLeft = view->viewport()->mapFromGlobal(globalTopLeft);
+        const QRect viewRect(viewTopLeft, area.size());
+        QPixmap pixmap(area.size());
+        pixmap.fill(Qt::white);
+        QPainter p(&pixmap);
+        view->render(&p, QRectF(QPointF(0, 0), area.size()), viewRect);
+        return pixmap;
+    }
+    return QPixmap();
+#else
     if (mHiddenFromCapture)
     {
         QScreen* screen = QGuiApplication::screenAt(geometry().center());
@@ -122,6 +142,7 @@ QPixmap UBSpotlight::pictureUnder(const QRect& area) const
     }
 
     return QPixmap();
+#endif
 }
 
 void UBSpotlight::paintEvent(QPaintEvent* event)

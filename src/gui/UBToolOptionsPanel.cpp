@@ -46,7 +46,9 @@
 #include "board/UBComments.h"
 #include "domain/UBGraphicsCommentItem.h"
 #include "domain/UBEmojis.h"
+#include "domain/UBGraphicsItemDelegate.h"
 #include "domain/UBGraphicsNoteItem.h"
+#include "domain/UBGraphicsScene.h"
 #include "domain/UBGraphicsTextItem.h"
 #include "domain/UBStamps.h"
 #include "gui/UBHandwriting.h"
@@ -2080,6 +2082,32 @@ UBSelectorOptionsPanel::UBSelectorOptionsPanel(QWidget* parent)
     mMode->setIcons({ optionIcon(UBOptionIcon::SelectArrow), optionIcon(UBOptionIcon::SelectLasso) });
     mMode->setToolTip(tr("Arrow: select with a rectangle. Lasso: select by drawing a free line around the objects."));
     addRow(mMode);
+
+    auto deleteButton = new QToolButton(this);
+    deleteButton->setIcon(QIcon(":/images/stylusPalette/eraser.png"));
+    deleteButton->setText(tr("Delete"));
+    deleteButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    deleteButton->setToolTip(tr("Delete the selected items"));
+    connect(deleteButton, &QToolButton::clicked, this, []() {
+        if (UBApplication::boardController && UBApplication::boardController->activeScene())
+        {
+            auto scene = UBApplication::boardController->activeScene();
+            const QList<QGraphicsItem*> selected = scene->selectedItems();
+            for (QGraphicsItem* item : selected)
+            {
+                UBGraphicsItemDelegate* delegate = UBGraphicsItem::Delegate(item);
+                if (delegate)
+                {
+                    delegate->remove(true);
+                }
+                else
+                {
+                    scene->removeItem(item);
+                }
+            }
+        }
+    });
+    addRow(deleteButton);
 
     mHint = new QLabel(this);
     mHint->setStyleSheet("QLabel { color: #9aa3b2; }");

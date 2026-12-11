@@ -588,9 +588,23 @@ namespace
             }
         }
 
-        void mouseReleaseEvent(QMouseEvent*) override
+        void mouseReleaseEvent(QMouseEvent* event) override
         {
             mGrabbed = -1;
+#ifdef Q_OS_ANDROID
+            if (isLine() && !mFinished && mPoints.size() >= 2)
+            {
+                mPoints.last() = toPoint(event->position());
+                if (QLineF(toScreen(mPoints.first()), toScreen(mPoints.last())).length() >= 8)
+                {
+                    finishLine();
+                    showMeasure();
+                    update();
+                }
+            }
+#else
+            Q_UNUSED(event);
+#endif
         }
 
         void mouseDoubleClickEvent(QMouseEvent* event) override

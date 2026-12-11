@@ -518,7 +518,7 @@ qreal UBGraphicsTextItem::pixelsPerPoint() const
 
 void UBGraphicsTextItem::contentsChanged()
 {
-    if (scene())
+    if (scene() && !scene()->isModified())
     {
         scene()->setModified(true);
     }
@@ -534,7 +534,19 @@ std::shared_ptr<UBGraphicsScene> UBGraphicsTextItem::scene()
 
 void UBGraphicsTextItem::resize(qreal w, qreal h)
 {
-    setTextWidth(w);
+    Q_UNUSED(h);
+    const qreal newHeight = document()->size().height();
+    const bool widthChanged = !qFuzzyCompare(textWidth() + 1.0, w + 1.0);
+    const bool heightChanged = !qFuzzyCompare(textHeight() + 1.0, newHeight + 1.0);
+    if (!widthChanged && !heightChanged)
+    {
+        return;
+    }
+
+    if (widthChanged)
+    {
+        setTextWidth(w);
+    }
     setTextHeight(document()->size().height());
     if (Delegate())
         Delegate()->positionHandles();
