@@ -35,6 +35,7 @@
 #include "board/UBBoardController.h"
 #include "board/UBBoardView.h"
 #include "core/UBApplication.h"
+#include "domain/UBGraphicsScene.h"
 #endif
 
 UBSpotlight::UBSpotlight(QWidget* parent)
