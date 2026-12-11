@@ -128,7 +128,7 @@ namespace
         return QIcon(pixmap);
     }
 
-    QIcon readAloudBarIcon()
+    QIcon readAloudBarIcon(bool lightSurface)
     {
         QPixmap pixmap(20, 20);
         pixmap.fill(Qt::transparent);
@@ -145,10 +145,10 @@ namespace
         speaker.closeSubpath();
 
         painter.setPen(Qt::NoPen);
-        painter.setBrush(QColor("#6ea8fe"));
+        painter.setBrush(lightSurface ? QColor("#2a62bd") : QColor("#6ea8fe"));
         painter.drawPath(speaker);
 
-        QPen wavePen(QColor("#f0ebe0"), 1.6, Qt::SolidLine, Qt::RoundCap);
+        QPen wavePen(lightSurface ? QColor("#2b303a") : QColor("#f0f0f0"), 1.6, Qt::SolidLine, Qt::RoundCap);
         painter.setPen(wavePen);
         painter.setBrush(Qt::NoBrush);
         painter.drawArc(QRectF(10.0, 6.2, 5.2, 7.6), -50 * 16, 100 * 16);
@@ -156,17 +156,23 @@ namespace
         return QIcon(pixmap);
     }
 
-    QIcon exitBarIcon()
+    QIcon exitBarIcon(bool lightSurface)
     {
         QPixmap pixmap(16, 16);
         pixmap.fill(Qt::transparent);
         QPainter painter(&pixmap);
         painter.setRenderHint(QPainter::Antialiasing);
-        QPen pen(QColor("#f0ebe0"), 1.8, Qt::SolidLine, Qt::RoundCap);
+        QPen pen(lightSurface ? QColor("#2b303a") : QColor("#f0f0f0"), 1.8, Qt::SolidLine, Qt::RoundCap);
         painter.setPen(pen);
         painter.drawLine(4, 4, 12, 12);
         painter.drawLine(12, 4, 4, 12);
         return QIcon(pixmap);
+    }
+
+    bool isLightBarStyle()
+    {
+        const QColor inner(UBSettings::settings()->barInnerColor->get().toString());
+        return inner.isValid() && inner.lightness() > 145;
     }
 
     QString colorSettingName(const QColor& color)
@@ -244,13 +250,19 @@ public:
         update();
     }
 
+    void setLightSurface(bool light)
+    {
+        mLightSurface = light;
+        update();
+    }
+
 protected:
     void paintEvent(QPaintEvent*) override
     {
         QPainter painter(this);
         painter.setRenderHint(QPainter::Antialiasing);
         painter.setPen(Qt::NoPen);
-        painter.setBrush(QColor(235, 226, 208, 130));
+        painter.setBrush(mLightSurface ? QColor(45, 50, 60, 145) : QColor(235, 235, 235, 140));
 
         if (mOrientation == Qt::Horizontal)
         {
@@ -276,6 +288,7 @@ protected:
 
 private:
     Qt::Orientation mOrientation{Qt::Horizontal};
+    bool mLightSurface{false};
 };
 
 /**
@@ -474,7 +487,7 @@ public:
 
         // Exit Reading mode.
         mExitButton = new QToolButton(this);
-        mExitButton->setIcon(exitBarIcon());
+        mExitButton->setIcon(exitBarIcon(isLightBarStyle()));
         mExitButton->setIconSize(QSize(14, 14));
         mExitButton->setText(UBReadingMode::tr("Exit"));
         mExitButton->setToolTip(UBReadingMode::tr("Exit reading mode (Esc)"));
@@ -537,7 +550,16 @@ public:
             updateHighlightIcon();
         });
 
+        // Follow Customize > Bar style changes live, like the board and desktop bars.
+        UBSettings* settings = UBSettings::settings();
+
+        for (UBSetting* setting : { settings->barInnerColor, settings->barOuterColor, settings->barOpacity, settings->barRoundness })
+        {
+            QObject::connect(setting, &UBSetting::changed, this, [this]() { applyBarStyle(); });
+        }
+
         updateHighlightIcon();
+        applyBarStyle();
         updateReadAloud();
         updatePage();
         setEdge(UBReadingMode::barEdge());
@@ -565,7 +587,7 @@ public:
         const bool vertical = (mEdge == Qt::LeftEdge || mEdge == Qt::RightEdge);
 
         mLayout->setDirection(vertical ? QBoxLayout::TopToBottom : QBoxLayout::LeftToRight);
-        mLayout->setContentsMargins(vertical ? 6 : 10, vertical ? 10 : 6, vertical ? 6 : 12, vertical ? 10 : 6);
+        mLayout->setContentsMargins(vertical ? 9 : 13, vertical ? 12 : 8, vertical ? 9 : 14, vertical ? 12 : 8);
         mLayout->setSpacing(vertical ? 5 : 6);
         mGrip->setOrientation(vertical ? Qt::Vertical : Qt::Horizontal);
 
@@ -681,7 +703,7 @@ public:
         }
         else
         {
-            mReadPlayPause->setIcon(readAloudBarIcon());
+            mReadPlayPause->setIcon(readAloudBarIcon(isLightBarStyle()));
             mReadPlayPause->setText(UBReadingMode::tr("Read aloud"));
             mReadPlayPause->setToolTip(UBReadingMode::tr("Read the document aloud from this page"));
         }
@@ -696,61 +718,55 @@ public:
         }
     }
 
+    void applyBarStyle()
+    {
+        const bool light = isLightBarStyle();
+        const QString text = light ? QStringLiteral("#1f232b") : QStringLiteral("#f0f2f5");
+        const QString border = light ? QStringLiteral("rgba(30, 35, 45, 70)") : QStringLiteral("rgba(255, 255, 255, 55)");
+        const QString hover = light ? QStringLiteral("rgba(0, 0, 0, 26)") : QStringLiteral("rgba(255, 255, 255, 36)");
+        const QString checked = light ? QStringLiteral("rgba(61, 123, 217, 65)") : QStringLiteral("rgba(95, 148, 232, 105)");
+        const QString inputBg = light ? QStringLiteral("rgba(255, 255, 255, 220)") : QStringLiteral("rgba(18, 20, 26, 210)");
+        const QString divider = light ? QStringLiteral("rgba(30, 35, 45, 55)") : QStringLiteral("rgba(255, 255, 255, 50)");
+        const QString disabled = light ? QStringLiteral("rgba(90, 95, 105, 115)") : QStringLiteral("rgba(180, 180, 180, 110)");
+
+        setStyleSheet(QStringLiteral(
+            "#readingBar { background: transparent; border: none; }"
+            "#readingBar QLabel { color: %1; background: transparent; font-size: 12px; }"
+            "#readingBar QLineEdit { background: %5; color: %1; border: 1px solid %2; border-radius: 5px; padding: 0px 4px; font-size: 12px; }"
+            "#readingBar QToolButton { color: %1; background: transparent; border: none; border-radius: 8px; padding: 2px 7px; font-size: 12px; }"
+            "#readingBar QToolButton:hover { background: %3; }"
+            "#readingBar QToolButton:checked { background: %4; border: 1px solid %2; }"
+            "#readingBar QToolButton:disabled { color: %7; }"
+            "#readingBarDivider { background: %6; border: none; }")
+            .arg(text, border, hover, checked, inputBg, divider, disabled));
+
+        mGrip->setLightSurface(light);
+        mExitButton->setIcon(exitBarIcon(light));
+
+        if (!UBReadAloud::instance()->isReading() && !UBReadAloud::instance()->isPaused())
+        {
+            mReadPlayPause->setIcon(readAloudBarIcon(light));
+        }
+
+        update();
+    }
+
     void applyTone(UBReadingMode::Tone tone)
     {
-        QString background;
-        QString border;
-        QString text;
-        QString hover;
-        QString checked;
-        QString inputBg;
-        QString divider;
         QString toneLabel;
 
         switch (tone)
         {
             case UBReadingMode::Tone::Sepia:
-                background = QStringLiteral("rgba(48, 39, 28, 236)");
-                border = QStringLiteral("rgba(218, 196, 152, 110)");
-                text = QStringLiteral("#f7eedb");
-                hover = QStringLiteral("rgba(246, 232, 194, 42)");
-                checked = QStringLiteral("rgba(232, 188, 72, 95)");
-                inputBg = QStringLiteral("rgba(28, 22, 16, 210)");
-                divider = QStringLiteral("rgba(218, 196, 152, 75)");
                 toneLabel = UBReadingMode::tr("Sepia");
                 break;
             case UBReadingMode::Tone::Dark:
-                background = QStringLiteral("rgba(40, 44, 52, 240)");
-                border = QStringLiteral("rgba(255, 255, 255, 65)");
-                text = QStringLiteral("#f0f2f5");
-                hover = QStringLiteral("rgba(255, 255, 255, 36)");
-                checked = QStringLiteral("rgba(95, 148, 232, 105)");
-                inputBg = QStringLiteral("rgba(22, 24, 30, 220)");
-                divider = QStringLiteral("rgba(255, 255, 255, 55)");
                 toneLabel = UBReadingMode::tr("Dark");
                 break;
             case UBReadingMode::Tone::Normal:
-                background = QStringLiteral("rgba(34, 38, 46, 232)");
-                border = QStringLiteral("rgba(255, 255, 255, 50)");
-                text = QStringLiteral("#f0f2f5");
-                hover = QStringLiteral("rgba(255, 255, 255, 34)");
-                checked = QStringLiteral("rgba(95, 148, 232, 105)");
-                inputBg = QStringLiteral("rgba(18, 20, 26, 210)");
-                divider = QStringLiteral("rgba(255, 255, 255, 50)");
                 toneLabel = UBReadingMode::tr("Normal");
                 break;
         }
-
-        setStyleSheet(QStringLiteral(
-            "#readingBar { background: %1; border: 1px solid %2; border-radius: 20px; }"
-            "#readingBar QLabel { color: %3; background: transparent; font-size: 12px; }"
-            "#readingBar QLineEdit { background: %6; color: %3; border: 1px solid %2; border-radius: 5px; padding: 0px 4px; font-size: 12px; }"
-            "#readingBar QToolButton { color: %3; background: transparent; border: none; border-radius: 10px; padding: 2px 7px; font-size: 12px; }"
-            "#readingBar QToolButton:hover { background: %4; }"
-            "#readingBar QToolButton:checked { background: %5; border: 1px solid %2; }"
-            "#readingBar QToolButton:disabled { color: rgba(180, 180, 180, 110); }"
-            "#readingBarDivider { background: %7; border: none; }")
-            .arg(background, border, text, hover, checked, inputBg, divider));
 
         mToneButton->setIcon(toneSwatchIcon(tone));
         mToneButton->setText(toneLabel);
@@ -774,6 +790,13 @@ public:
     }
 
 protected:
+    // Painted with UBBarStyle::paint so colors, border, opacity and roundness match the other bars.
+    void paintEvent(QPaintEvent*) override
+    {
+        QPainter painter(this);
+        UBBarStyle::paint(painter, rect(), 5);
+    }
+
     // Dragging the grip or bar frame moves the bar and snaps it to any edge on release.
     void mousePressEvent(QMouseEvent* event) override
     {

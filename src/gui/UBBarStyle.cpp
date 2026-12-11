@@ -98,7 +98,7 @@ void UBBarStyle::repaintPalettes()
 {
     for (QWidget* widget : QApplication::allWidgets())
     {
-        if (qobject_cast<UBFloatingPalette*>(widget))
+        if (qobject_cast<UBFloatingPalette*>(widget) || widget->objectName() == QLatin1String("readingBar"))
         {
             widget->update();
         }
