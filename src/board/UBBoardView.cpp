@@ -200,7 +200,7 @@ void UBBoardView::init ()
             if (flowsInPairs() && !mShowingInPlace && this == mController->controlView())
             {
                 QTimer::singleShot(0, this, [this]() {
-                    if (scene())
+                    if (scene() && !scene()->viewState().hasSceneCenter)
                     {
                         fitPair();
                     }

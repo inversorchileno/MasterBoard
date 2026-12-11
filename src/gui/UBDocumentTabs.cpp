@@ -250,6 +250,7 @@ void UBDocumentTabs::newDocument()
         return;
     }
 
+    UBApplication::boardController->persistViewPositionOnCurrentScene();
     UBApplication::boardController->persistCurrentScene(false, true);
     UBApplication::boardController->setActiveDocumentScene(blank);
     UBApplication::applicationController->showBoard();
@@ -340,6 +341,7 @@ void UBDocumentTabs::showDocument(int index)
     }
 
     mSwitching = true;
+    board->persistViewPositionOnCurrentScene();
     board->persistCurrentScene(false, true);
     board->setActiveDocumentScene(open.document, qBound(0, open.page, open.document->pageCount() - 1));
     mSwitching = false;

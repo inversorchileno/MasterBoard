@@ -1148,34 +1148,69 @@ void UBBoardController::handScroll(qreal dx, qreal dy)
 
 void UBBoardController::persistViewPositionOnCurrentScene() const
 {
-    if (mActiveScene)
+    if (!mActiveScene || !mControlView)
     {
-        // calculate center from transformation
-        const QPointF viewRelativeCenter = mControlView->transform().inverted().map(QPointF{0, 0});
-        UBGraphicsScene::SceneViewState viewState
-        {
-            mControlView->transform().m11() / mSystemScaleFactor,
-            mControlView->horizontalScrollBar()->value(),
-            mControlView->verticalScrollBar()->value(),
-            viewRelativeCenter
-        };
-
-        mActiveScene->setViewState(viewState);
+        return;
     }
+
+    const QRectF viewportRect(mControlView->viewport()->rect());
+    bool invertible = false;
+    const QTransform inverse = mControlView->viewportTransform().inverted(&invertible);
+    const QPointF sceneCenter = invertible
+                                    ? inverse.map(viewportRect.center())
+                                    : mControlView->mapToScene(mControlView->viewport()->rect().center());
+    const qreal zoomFactor = mSystemScaleFactor > 0 ? mControlView->transform().m11() / mSystemScaleFactor : 1.0;
+
+    UBGraphicsScene::SceneViewState viewState
+    {
+        zoomFactor,
+        mControlView->horizontalScrollBar()->value(),
+        mControlView->verticalScrollBar()->value(),
+        sceneCenter,
+        true
+    };
+
+    mActiveScene->setViewState(viewState);
 }
 
 void UBBoardController::restoreViewPositionOnCurrentScene() const
 {
-    if (mActiveScene)
+    if (!mActiveScene || !mControlView)
     {
-        const auto viewState = mActiveScene->viewState();
-        mControlView->horizontalScrollBar()->setValue(viewState.horizontalPosition);
-        mControlView->verticalScrollBar()->setValue(viewState.verticalPostition);
-        QTransform transform;
-        double scale = viewState.zoomFactor * mSystemScaleFactor;
-        transform.scale(scale, scale);
-        mControlView->setTransform(transform);
-        centerOn(viewState.mLastSceneCenter);
+        return;
+    }
+
+    const auto viewState = mActiveScene->viewState();
+    const double scale = viewState.zoomFactor * mSystemScaleFactor;
+    QTransform transform;
+    transform.scale(scale, scale);
+    mControlView->setTransform(transform);
+
+    if (viewState.hasSceneCenter)
+    {
+        mControlView->centerOn(viewState.mLastSceneCenter);
+
+        const QRectF viewportRect(mControlView->viewport()->rect());
+        bool invertible = false;
+        const QTransform inverse = mControlView->viewportTransform().inverted(&invertible);
+        if (invertible)
+        {
+            const QPointF actualCenter = inverse.map(viewportRect.center());
+            const QPointF residual = actualCenter - viewState.mLastSceneCenter;
+            if (!residual.isNull())
+            {
+                mControlView->translate(residual.x(), residual.y());
+            }
+        }
+    }
+    else
+    {
+        mControlView->centerOn(0, 0);
+    }
+
+    if (UBApplication::applicationController)
+    {
+        UBApplication::applicationController->adjustDisplayView();
     }
 }
 
@@ -1734,8 +1769,6 @@ std::shared_ptr<UBGraphicsScene> UBBoardController::setActiveDocumentScene(std::
 
         setDocument(pDocumentProxy, forceReload);
 
-        updateSystemScaleFactor();
-
         if (mControlView->scene())
         {
             disconnect(UBApplication::undoStack.data(), SIGNAL(indexChanged(int)), mControlView->scene().get(), SLOT(updateSelectionFrameWrapper(int)));
@@ -1743,6 +1776,8 @@ std::shared_ptr<UBGraphicsScene> UBBoardController::setActiveDocumentScene(std::
 
         mControlView->setScene(mActiveScene.get());
         connect(UBApplication::undoStack.data(), SIGNAL(indexChanged(int)), mControlView->scene().get(), SLOT(updateSelectionFrameWrapper(int)));
+
+        updateSystemScaleFactor();
 
         mDisplayView->setScene(mActiveScene.get());
         mActiveScene->setBackgroundZoomFactor(mControlView->transform().m11());

@@ -97,10 +97,14 @@ void UBSceneCache::insert (std::shared_ptr<UBDocumentProxy> proxy, int pageIndex
     UBSceneCacheID key{proxy, pageIndex};
     insertEntry(key, std::make_shared<SceneCacheEntry>(scene));
 
-    // restore view state
-    if (mViewStates.contains(key))
+    // Preserve a live view state, or restore a cached one on a freshly created scene.
+    if (scene->viewState().hasSceneCenter)
     {
-        scene->setViewState(mViewStates.value(key));
+        mViewStates.remove(key);
+    }
+    else if (mViewStates.contains(key))
+    {
+        scene->setViewState(mViewStates.take(key));
     }
 }
 
@@ -122,7 +126,14 @@ std::shared_ptr<UBGraphicsScene> UBSceneCache::value(std::shared_ptr<UBDocumentP
         mCachedKeyFIFO.removeAll(key);
         mCachedKeyFIFO.enqueue(key);
 
-        return entry->scene();
+        std::shared_ptr<UBGraphicsScene> scene = entry->scene();
+
+        if (scene && !scene->viewState().hasSceneCenter && mViewStates.contains(key))
+        {
+            scene->setViewState(mViewStates.take(key));
+        }
+
+        return scene;
     }
     else
     {
