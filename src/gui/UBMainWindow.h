@@ -75,6 +75,9 @@ class UBMainWindow : public QMainWindow, public Ui::MainWindow
 
         virtual void keyPressEvent(QKeyEvent *event);
         virtual void closeEvent (QCloseEvent *event);
+#ifdef Q_OS_ANDROID
+        void resizeEvent(QResizeEvent *event) override;
+#endif
 
         virtual QMenu* createPopupMenu ()
         {

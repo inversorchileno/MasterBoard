@@ -42,6 +42,9 @@
 #if defined(Q_OS_OSX)
 #include "board/UBBoardView.h"
 #endif
+#ifdef Q_OS_ANDROID
+#include "frameworks/UBPlatformUtils.h"
+#endif
 
 #include "core/memcheck.h"
 
@@ -154,6 +157,19 @@ void UBMainWindow::closeEvent(QCloseEvent *event)
     event->ignore();
     emit closeEvent_Signal(event);
 }
+
+#ifdef Q_OS_ANDROID
+void UBMainWindow::resizeEvent(QResizeEvent *event)
+{
+    QMainWindow::resizeEvent(event);
+
+    const QMargins safe = UBPlatformUtils::androidSafeAreaMargins();
+    if (contentsMargins() != safe)
+    {
+        setContentsMargins(safe);
+    }
+}
+#endif
 
 // work around for handling tablet events on MAC OS with Qt 4.8.0 and above
 #if defined(Q_OS_OSX)
