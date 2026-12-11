@@ -17,6 +17,8 @@ target_sources(${PROJECT_NAME} PRIVATE
     UBDockDownloadWidget.h
     UBDockPalette.cpp
     UBDockPalette.h
+    UBAndroidStartScreen.cpp
+    UBAndroidStartScreen.h
     UBDockPaletteWidget.cpp
     UBDockPaletteWidget.h
     UBDocumentThumbnailWidget.cpp

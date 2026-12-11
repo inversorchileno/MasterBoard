@@ -83,8 +83,10 @@ HEADERS +=  \
     src/gui/UBMessagesDialog.h \
     src/gui/UBBackgroundPalette.h \
     src/gui/UBBoardThumbnailsView.h \
+    src/gui/UBAndroidStartScreen.h \
     src/gui/UBSnapIndicator.h
 SOURCES +=  \
+    src/gui/UBAndroidStartScreen.cpp \
     src/gui/UBThumbnail.cpp \
     src/gui/UBThumbnailArranger.cpp \
     src/gui/UBThumbnailScene.cpp \

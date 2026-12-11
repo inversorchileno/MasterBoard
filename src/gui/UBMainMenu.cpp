@@ -89,6 +89,7 @@
 #include "gui/UBTheme.h"
 
 #ifdef Q_OS_ANDROID
+#include "gui/UBAndroidStartScreen.h"
 namespace
 {
     /**
@@ -275,68 +276,25 @@ UBMainMenu::UBMainMenu(UBMainWindow* mainWindow)
     createMenus();
 
 #ifdef Q_OS_ANDROID
-    // Start fresh on Android: ask for the project name (saved as .ubz) or open a PDF.
-    QTimer::singleShot(600, this, [this]() {
-        QDialog dialog(mMainWindow);
-        dialog.setWindowTitle(tr("Start project"));
-        dialog.setStyleSheet(
-            "QDialog { background: #ffffff; }"
-            "QLabel { color: #1f2937; font-size: 14px; }"
-            "QLineEdit { padding: 8px 10px; font-size: 15px; border: 1px solid #b8c2d0; border-radius: 8px; min-width: 280px; }"
-            "QPushButton { padding: 10px 16px; font-size: 14px; border-radius: 8px; }");
-
-        auto layout = new QVBoxLayout(&dialog);
-        layout->setSpacing(12);
-        layout->setContentsMargins(20, 18, 20, 18);
-
-        auto prompt = new QLabel(tr("Name your new project (saved automatically as .ubz) or open an existing PDF / project:"), &dialog);
-        prompt->setWordWrap(true);
-        layout->addWidget(prompt);
-
-        auto nameEdit = new QLineEdit(&dialog);
-        nameEdit->setText(tr("Project") + " " + QDateTime::currentDateTime().toString("yyyy-MM-dd HH-mm"));
-        nameEdit->selectAll();
-        layout->addWidget(nameEdit);
-
-        auto buttons = new QHBoxLayout();
-        auto openPdfBtn = new QPushButton(tr("Open PDF / file..."), &dialog);
-        openPdfBtn->setStyleSheet("QPushButton { background: #eef2f7; color: #1f2937; border: 1px solid #cbd5e1; }");
-        auto createBtn = new QPushButton(tr("Create project"), &dialog);
-        createBtn->setDefault(true);
-        createBtn->setStyleSheet("QPushButton { background: #2f5fa8; color: #ffffff; border: none; font-weight: 600; }");
-        buttons->addWidget(openPdfBtn);
-        buttons->addStretch(1);
-        buttons->addWidget(createBtn);
-        layout->addLayout(buttons);
-
-        bool wantsOpen = false;
-        connect(openPdfBtn, &QPushButton::clicked, &dialog, [&dialog, &wantsOpen]() {
-            wantsOpen = true;
-            dialog.accept();
-        });
-        connect(createBtn, &QPushButton::clicked, &dialog, &QDialog::accept);
-
-        if (dialog.exec() == QDialog::Accepted)
+    // Show the full-screen Start Hub (new project, last 10 project thumbnails, or open PDF)
+    // before revealing the blank board canvas.
+    QTimer::singleShot(150, this, [this]() {
+        UBAndroidStartScreen hub(mMainWindow);
+        if (hub.exec() == QDialog::Accepted)
         {
-            if (wantsOpen)
+            switch (hub.choice())
             {
-                openFiles();
-            }
-            else
-            {
-                QString name = nameEdit->text().trimmed();
-                if (name.isEmpty())
-                {
-                    name = tr("Project") + " " + QDateTime::currentDateTime().toString("yyyy-MM-dd HH-mm");
-                }
-                name.replace('/', '-').replace('\\', '-');
-                if (!name.endsWith(QLatin1String(".ubz"), Qt::CaseInsensitive))
-                {
-                    name += QStringLiteral(".ubz");
-                }
-                const QString projectsDir = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation)
-                                            + QStringLiteral("/MasterBoard");
-                mDocumentTabs->bindNewProjectFile(projectsDir + QStringLiteral("/") + name);
+                case UBAndroidStartScreen::Choice::NewProject:
+                    mDocumentTabs->bindNewProjectFile(hub.selectedFilePath());
+                    break;
+                case UBAndroidStartScreen::Choice::OpenProject:
+                    mDocumentTabs->openFile(hub.selectedFilePath());
+                    break;
+                case UBAndroidStartScreen::Choice::OpenPdf:
+                    openFiles();
+                    break;
+                case UBAndroidStartScreen::Choice::None:
+                    break;
             }
         }
     });
