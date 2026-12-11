@@ -3412,6 +3412,10 @@ void UBBoardView::dragMoveEvent(QDragMoveEvent *event)
 // The page of a web view gives its drags from a widget inside the view.
 static bool isInWebView(QObject* source)
 {
+#ifdef UB_NO_WEBENGINE
+    Q_UNUSED(source);
+    return false;
+#else
     for (QObject* object = source; object; object = object->parent())
     {
         if (qobject_cast<QWebEngineView*>(object))
@@ -3421,6 +3425,7 @@ static bool isInWebView(QObject* source)
     }
 
     return false;
+#endif
 }
 
 void UBBoardView::dropEvent (QDropEvent *event)
