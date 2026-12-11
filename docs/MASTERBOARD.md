@@ -413,6 +413,14 @@ Probado en Linux con capturas: los 4 modos de desplazamiento, modo oscuro, favor
   - Botón de tono (**Sepia / Oscuro / Normal**) y botón **Salir**.
 - Traducido a los 33 idiomas. Probado en Linux con capturas en un PDF de 5 páginas: menú Modo con ícono de manga, tono Sepia/Oscuro/Normal, cambio de páginas, desplegable de colores y resaltado sobre el PDF, arrastre de la barra a los bordes (arriba, derecha vertical, abajo), autoocultamiento y reaparición al acercar el mouse, y restauración completa al salir con Esc. Pendiente probar lectura en voz alta con voces de Windows y lápiz digital en Windows.
 
+## Estilo de la barra de lectura y guardado editable .ubz (sin compilar aún)
+
+- **Barra de lectura con Estilo barra:** `UBReadingBar` ahora se pinta con `UBBarStyle::paint` (borde de 5 px, color interior, color del borde, opacidad y puntas redondeadas de **Personalización → Estilo barra**), actualizándose al instante y adaptando el contraste del texto y los íconos según si el fondo es claro u oscuro.
+- **Guardar diseños desde cero como `.ubz` editable** (`UBBoardSaver`, `UBDocumentTabs`):
+  - **Guardar (`Ctrl+S`)** en una pizarra desde cero guarda un archivo editable **`.ubz`** (todas las páginas y cada elemento por separado); la primera vez pide nombre y carpeta, y las siguientes sobrescribe ese mismo `.ubz` sin preguntar. Al abrir un `.ubz` (Abrir/Importar, Archivos recientes o doble clic), se reabre 100 % editable y la pestaña queda vinculada a ese `.ubz` (también en la sesión guardada).
+  - **Guardar como (`Ctrl+Mayús+S`)** en una pizarra sugiere exportar a un formato popular (**PNG**, **JPEG**, **PDF**) o guardar otra copia **`.ubz`**. Al exportar a PNG/JPEG/PDF, la pestaña mantiene su vínculo con el `.ubz` editable para que el próximo `Ctrl+S` siga actualizando el editable.
+  - En un PDF abierto todo sigue igual (`Ctrl+S` guarda en el PDF original con anotaciones; **Guardar como** ofrece PDF, PNG, JPEG y `.ubz`).
+
 ## Forma de trabajo
 
 - El dueño es **Luis** (Chile), analista financiero, sin experiencia en programación. Habla en español; se le responde en español, claro y sin jerga. Usa Windows 11, pantalla ancha (unos 2540 px) y lápiz digital.
