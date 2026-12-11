@@ -130,10 +130,8 @@ jobs:
           cmake --install "$SRC/build-freetype"
 
           # 6. Poppler (Core + Cpp + unstable headers for XPDFRenderer & UBPdfOcr)
-          curl -fsSL --retry 3 --retry-delay 5 \
-            http://archive.ubuntu.com/ubuntu/pool/main/p/poppler/poppler_24.02.0.orig.tar.xz \
-            | tar -xJ -C "$SRC"
-          cmake -S "$SRC/poppler-24.02.0" -B "$SRC/build-poppler" "${COMMON_CMAKE_ARGS[@]}" \
+          git clone --depth 1 --branch poppler-24.02.0 https://gitlab.freedesktop.org/poppler/poppler.git "$SRC/poppler"
+          cmake -S "$SRC/poppler" -B "$SRC/build-poppler" "${COMMON_CMAKE_ARGS[@]}" \
             -DBUILD_SHARED_LIBS=OFF \
             -DENABLE_UNSTABLE_API_ABI_HEADERS=ON \
             -DENABLE_CPP=ON \
