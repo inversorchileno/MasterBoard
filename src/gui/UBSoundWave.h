@@ -46,6 +46,9 @@ public:
     /** @brief Stops listening; the line becomes flat. */
     void stop();
 
+    /** @brief Feeds 16-bit PCM samples directly from an external audio recorder. */
+    void feedSamples(const QByteArray& data);
+
 protected:
     void paintEvent(QPaintEvent* event) override;
 
@@ -55,4 +58,5 @@ private:
     QAudioSource* mSource{nullptr};
     QIODevice* mInput{nullptr};
     QVector<qreal> mLevels;
+    bool mExternalActive{false};
 };

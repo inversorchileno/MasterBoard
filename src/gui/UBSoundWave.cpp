@@ -74,13 +74,23 @@ void UBSoundWave::stop()
 
     mSource = nullptr;
     mInput = nullptr;
+    mExternalActive = false;
     mLevels.fill(0.0);
     update();
 }
 
 void UBSoundWave::readSound()
 {
-    const QByteArray data = mInput->readAll();
+    feedSamples(mInput->readAll());
+}
+
+void UBSoundWave::feedSamples(const QByteArray& data)
+{
+    if (!mSource)
+    {
+        mExternalActive = true;
+    }
+
     const auto samples = reinterpret_cast<const qint16*>(data.constData());
     const int count = int(data.size() / sizeof(qint16));
 
@@ -134,6 +144,6 @@ void UBSoundWave::paintEvent(QPaintEvent* event)
     }
 
     painter.setBrush(Qt::NoBrush);
-    painter.setPen(QPen(QColor(mSource ? "#3fd47a" : "#5a6270"), 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    painter.setPen(QPen(QColor((mSource || mExternalActive) ? "#3fd47a" : "#5a6270"), 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
     painter.drawPath(wave);
 }

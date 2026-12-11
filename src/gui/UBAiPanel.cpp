@@ -26,6 +26,10 @@
 #include <QBuffer>
 #include <QDesktopServices>
 #include <QImage>
+#ifdef Q_OS_ANDROID
+#include <QCoreApplication>
+#include <QJniObject>
+#endif
 #include "core/UBSettings.h"
 
 QPointer<UBAiPanel> UBAiPanel::sPanel;
@@ -72,10 +76,32 @@ void UBAiPanel::startAction(Action, QWidget* parent)
 void UBAiPanel::toggle(QWidget*)
 {
     const QList<Service> list = services();
-    if (!list.isEmpty())
+    if (list.isEmpty())
     {
-        QDesktopServices::openUrl(list.first().url);
+        return;
     }
+
+#ifdef Q_OS_ANDROID
+    QStringList spec;
+    for (const Service& s : list)
+    {
+        spec.append(s.name + QStringLiteral("|") + s.url.toString());
+    }
+    const QJniObject activity = QNativeInterface::QAndroidApplication::context();
+    if (activity.isValid())
+    {
+        QJniObject::callStaticMethod<void>(
+            "org/masterboard/app/WebPanelHelper",
+            "toggle",
+            "(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+            activity.object<jobject>(),
+            QJniObject::fromString(QStringLiteral("ai")).object<jstring>(),
+            QJniObject::fromString(tr("AI")).object<jstring>(),
+            QJniObject::fromString(spec.join('\n')).object<jstring>());
+        return;
+    }
+#endif
+    QDesktopServices::openUrl(list.first().url);
 }
 
 void UBAiPanel::putPicture(const QByteArray&, const QPointF*) {}

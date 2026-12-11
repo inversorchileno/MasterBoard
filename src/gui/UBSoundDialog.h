@@ -27,6 +27,9 @@
 
 class QAudioInput;
 class QAudioOutput;
+class QAudioSource;
+class QFile;
+class QIODevice;
 class QLabel;
 class QMediaCaptureSession;
 class QMediaPlayer;
@@ -73,4 +76,13 @@ private:
     QToolButton* mStop{nullptr};
     QToolButton* mRecord{nullptr};
     QPushButton* mAccept{nullptr};
+#ifdef Q_OS_ANDROID
+    void startAndroidRecording();
+    void stopAndroidRecording();
+    QAudioSource* mAndroidAudio{nullptr};
+    QIODevice* mAndroidInput{nullptr};
+    QFile* mAndroidWavFile{nullptr};
+    qint64 mAndroidDataBytes{0};
+    int mAndroidSampleRate{16000};
+#endif
 };

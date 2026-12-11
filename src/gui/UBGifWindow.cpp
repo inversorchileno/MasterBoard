@@ -24,6 +24,10 @@
 
 #ifdef UB_NO_WEBENGINE
 #include <QDesktopServices>
+#ifdef Q_OS_ANDROID
+#include <QCoreApplication>
+#include <QJniObject>
+#endif
 
 QPointer<UBGifWindow> UBGifWindow::sWindow;
 
@@ -40,6 +44,21 @@ QWebEngineProfile* UBGifWindow::profile()
 
 void UBGifWindow::toggle(QWidget*)
 {
+#ifdef Q_OS_ANDROID
+    const QJniObject activity = QNativeInterface::QAndroidApplication::context();
+    if (activity.isValid())
+    {
+        QJniObject::callStaticMethod<void>(
+            "org/masterboard/app/WebPanelHelper",
+            "toggle",
+            "(Landroid/app/Activity;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+            activity.object<jobject>(),
+            QJniObject::fromString(QStringLiteral("gifs")).object<jstring>(),
+            QJniObject::fromString(QStringLiteral("GIFs")).object<jstring>(),
+            QJniObject::fromString(QStringLiteral("KLIPY|https://klipy.com/gifs")).object<jstring>());
+        return;
+    }
+#endif
     QDesktopServices::openUrl(QUrl(QStringLiteral("https://klipy.com/gifs")));
 }
 

@@ -46,6 +46,15 @@
 #include <QToolButton>
 #include <QUrl>
 #include <QVBoxLayout>
+#ifdef Q_OS_ANDROID
+#include <QApplication>
+#include <QAudioDevice>
+#include <QAudioFormat>
+#include <QAudioSource>
+#include <QDataStream>
+#include <QMediaDevices>
+#include <QPermissions>
+#endif
 
 UBSoundDialog::UBSoundDialog(QWidget* parent)
     : QDialog(parent)
@@ -157,16 +166,170 @@ void UBSoundDialog::stop()
 {
     mPlayer->stop();
 
+#ifdef Q_OS_ANDROID
+    stopAndroidRecording();
+#else
     if (mRecorder && mRecorder->recorderState() != QMediaRecorder::StoppedState)
     {
         mRecorder->stop();
     }
+#endif
 }
+
+#ifdef Q_OS_ANDROID
+static void writeWavHeader(QFile& file, int sampleRate, int channels, int bitsPerSample, quint32 dataSize)
+{
+    QByteArray hdr(44, '\0');
+    QDataStream out(&hdr, QIODevice::WriteOnly);
+    out.setByteOrder(QDataStream::LittleEndian);
+    out.writeRawData("RIFF", 4);
+    out << quint32(36 + dataSize);
+    out.writeRawData("WAVE", 4);
+    out.writeRawData("fmt ", 4);
+    out << quint32(16);
+    out << quint16(1); // PCM
+    out << quint16(channels);
+    out << quint32(sampleRate);
+    out << quint32(sampleRate * channels * (bitsPerSample / 8));
+    out << quint16(channels * (bitsPerSample / 8));
+    out << quint16(bitsPerSample);
+    out.writeRawData("data", 4);
+    out << quint32(dataSize);
+    file.seek(0);
+    file.write(hdr);
+}
+
+void UBSoundDialog::startAndroidRecording()
+{
+    stopAndroidRecording();
+
+    QAudioFormat format;
+    format.setSampleRate(16000);
+    format.setChannelCount(1);
+    format.setSampleFormat(QAudioFormat::Int16);
+
+    const QAudioDevice device = QMediaDevices::defaultAudioInput();
+    if (device.isNull())
+    {
+        mStatus->setText(tr("No microphone available."));
+        updateButtons();
+        return;
+    }
+    if (!device.isFormatSupported(format))
+    {
+        format = device.preferredFormat();
+        format.setChannelCount(1);
+        format.setSampleFormat(QAudioFormat::Int16);
+    }
+    mAndroidSampleRate = format.sampleRate() > 0 ? format.sampleRate() : 16000;
+
+    const QString folder = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
+    mRecordingFile = folder + "/MasterBoard_" + QDateTime::currentDateTime().toString("yyyyMMdd_HHmmss") + ".wav";
+    mAndroidWavFile = new QFile(mRecordingFile, this);
+    if (!mAndroidWavFile->open(QIODevice::WriteOnly | QIODevice::Truncate))
+    {
+        delete mAndroidWavFile;
+        mAndroidWavFile = nullptr;
+        mStatus->setText(tr("Could not create recording file."));
+        updateButtons();
+        return;
+    }
+
+    mAndroidDataBytes = 0;
+    writeWavHeader(*mAndroidWavFile, mAndroidSampleRate, 1, 16, 0);
+
+    mAndroidAudio = new QAudioSource(device, format, this);
+    mAndroidInput = mAndroidAudio->start();
+    if (!mAndroidInput)
+    {
+        stopAndroidRecording();
+        mStatus->setText(tr("The microphone could not be started."));
+        return;
+    }
+
+    connect(mAndroidInput, &QIODevice::readyRead, this, [this]() {
+        if (!mAndroidInput || !mAndroidWavFile)
+        {
+            return;
+        }
+        const QByteArray pcm = mAndroidInput->readAll();
+        if (pcm.isEmpty())
+        {
+            return;
+        }
+        mAndroidWavFile->write(pcm);
+        mAndroidDataBytes += pcm.size();
+        mWave->feedSamples(pcm);
+
+        const qint64 bytesPerSec = qint64(mAndroidSampleRate) * 2;
+        if (bytesPerSec > 0)
+        {
+            mStatus->setText(tr("Recording... %1 s").arg(mAndroidDataBytes / bytesPerSec));
+        }
+    });
+
+    mStatus->setText(tr("Recording... press Stop to end."));
+    updateButtons();
+}
+
+void UBSoundDialog::stopAndroidRecording()
+{
+    if (mAndroidAudio)
+    {
+        mAndroidAudio->stop();
+        mAndroidAudio->deleteLater();
+        mAndroidAudio = nullptr;
+    }
+    mAndroidInput = nullptr;
+    mWave->stop();
+
+    if (mAndroidWavFile)
+    {
+        if (mAndroidWavFile->isOpen())
+        {
+            writeWavHeader(*mAndroidWavFile, mAndroidSampleRate, 1, 16, quint32(mAndroidDataBytes));
+            mAndroidWavFile->flush();
+            mAndroidWavFile->close();
+        }
+        const QString saved = mAndroidWavFile->fileName();
+        const qint64 bytes = mAndroidDataBytes;
+        mAndroidWavFile->deleteLater();
+        mAndroidWavFile = nullptr;
+
+        if (bytes > 0 && QFileInfo::exists(saved))
+        {
+            setSoundFile(saved);
+        }
+    }
+    updateButtons();
+}
+#endif
 
 void UBSoundDialog::record()
 {
     stop();
 
+#ifdef Q_OS_ANDROID
+    QMicrophonePermission micPerm;
+    if (qApp->checkPermission(micPerm) != Qt::PermissionStatus::Granted)
+    {
+        mStatus->setText(tr("Requesting microphone permission..."));
+        qApp->requestPermission(micPerm, this, [this](const QPermission& perm) {
+            if (perm.status() == Qt::PermissionStatus::Granted)
+            {
+                startAndroidRecording();
+            }
+            else
+            {
+                mStatus->setText(tr("Microphone permission was denied."));
+                updateButtons();
+            }
+        });
+        return;
+    }
+    startAndroidRecording();
+    return;
+#else
     if (!mRecorder)
     {
         mSession = new QMediaCaptureSession(this);
@@ -214,6 +377,7 @@ void UBSoundDialog::record()
     mRecorder->record();
     mStatus->setText(tr("Recording... press Stop to end."));
     updateButtons();
+#endif
 }
 
 void UBSoundDialog::browse()
@@ -240,7 +404,11 @@ void UBSoundDialog::setSoundFile(const QString& file)
 
 void UBSoundDialog::updateButtons()
 {
+#ifdef Q_OS_ANDROID
+    const bool recording = (mAndroidAudio != nullptr);
+#else
     const bool recording = mRecorder && mRecorder->recorderState() == QMediaRecorder::RecordingState;
+#endif
     const bool playing = mPlayer->playbackState() == QMediaPlayer::PlayingState;
 
     mPlay->setEnabled(!mFile.isEmpty() && !recording && !playing);
