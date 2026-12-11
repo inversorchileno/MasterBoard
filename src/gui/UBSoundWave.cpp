@@ -119,6 +119,19 @@ void UBSoundWave::feedSamples(const QByteArray& data)
     update();
 }
 
+void UBSoundWave::feedLevel(qreal level)
+{
+    mExternalActive = true;
+    const qreal clamped = qBound(0.0, level, 1.0);
+    // Push 3 points per 50ms tick so the wave scrolls smoothly across the widget.
+    for (int i = 0; i < 3; ++i)
+    {
+        mLevels.removeFirst();
+        mLevels.append(clamped);
+    }
+    update();
+}
+
 void UBSoundWave::paintEvent(QPaintEvent* event)
 {
     Q_UNUSED(event)

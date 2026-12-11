@@ -819,14 +819,26 @@ void UBSegmentedChoice::setCompact()
         button->setToolTip(QString(label).replace(QChar('\n'), QStringLiteral(" - ")));
         button->setText(label.section('\n', 0, 0));
         button->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+#ifdef Q_OS_ANDROID
+        QFont f = button->font();
+        const qreal basePt = f.pointSizeF() > 0 ? f.pointSizeF() * 0.80 : 9.0;
+        f.setPointSizeF(basePt);
+        button->setFont(f);
+        button->setProperty("baseFontPt", basePt);
+#else
         button->setProperty("baseFontPt", button->font().pointSizeF());
+#endif
 
         if (!button->icon().isNull())
         {
             // Small enough for the height of the toolbar.
             auto toolButton = static_cast<QToolButton*>(button);
             const bool under = (toolButton->toolButtonStyle() == Qt::ToolButtonTextUnderIcon);
+#ifdef Q_OS_ANDROID
+            const QSize baseSize = under ? QSize(44, 28) : QSize(32, 22);
+#else
             const QSize baseSize = under ? QSize(34, 19) : QSize(28, 16);
+#endif
             toolButton->setIconSize(baseSize);
             toolButton->setProperty("baseIconSize", baseSize);
         }

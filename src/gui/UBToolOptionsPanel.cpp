@@ -1262,6 +1262,18 @@ void UBAttachmentOptionsPanel::updateToolIcon(bool desktop)
 // ---------------------------------------------------------------------------
 // Spotlight and magnifier
 
+static QIcon closeToolIcon()
+{
+    QPixmap pixmap(32, 32);
+    pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(QPen(QColor("#ff6b6b"), 3.2, Qt::SolidLine, Qt::RoundCap));
+    painter.drawLine(QPointF(8, 8), QPointF(24, 24));
+    painter.drawLine(QPointF(24, 8), QPointF(8, 24));
+    return QIcon(pixmap);
+}
+
 UBSpotlightOptionsPanel::UBSpotlightOptionsPanel(QWidget* parent)
     : UBToolOptionsPanel(tr("Spotlight"), parent)
 {
@@ -1271,6 +1283,21 @@ UBSpotlightOptionsPanel::UBSpotlightOptionsPanel(QWidget* parent)
     mMode->setIcons({ optionIcon(UBOptionIcon::Spotlight), optionIcon(UBOptionIcon::Magnifier) });
     mMode->setToolTip(tr("Spotlight: darkens all but a circle around the pointer. Magnifier: magnifies what is under the pointer."));
     addRow(mMode);
+
+    mClose = new QToolButton(this);
+    mClose->setIcon(closeToolIcon());
+    mClose->setIconSize(QSize(24, 24));
+    mClose->setText(tr("Close"));
+    mClose->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+    mClose->setFocusPolicy(Qt::NoFocus);
+    mClose->setToolTip(tr("Close spotlight or magnifier"));
+    mClose->setStyleSheet("QToolButton { color: #f0f0f0; background: #3b2d30; border: 1px solid #6b3a40; border-radius: 6px; padding: 2px 10px; }"
+                          "QToolButton:pressed { background: #5a343b; }"
+                          "QToolButton:disabled { color: #7a808a; background: #2a2e35; border-color: #3a3f48; }");
+    connect(mClose, &QToolButton::clicked, this, []() {
+        UBDrawingController::drawingController()->setSpotlightShown(false);
+    });
+    addRow(mClose);
 
     addSection(tr("Radius"));
     mRadius = new UBValueSlider({ 40, 80, 120, 150, 200, 300, 400 }, tr(" px"), 0, this);
@@ -1342,13 +1369,19 @@ void UBSpotlightOptionsPanel::onModeClicked(int mode)
 void UBSpotlightOptionsPanel::showWhetherShown()
 {
     // Only the spotlight or magnifier that is on looks chosen.
-    if (UBDrawingController::drawingController()->isSpotlightShown())
+    const bool shown = UBDrawingController::drawingController()->isSpotlightShown();
+    if (shown)
     {
         mMode->setChoice(UBSettings::settings()->spotlightMode->get().toInt());
     }
     else
     {
         mMode->clearChoice();
+    }
+
+    if (mClose)
+    {
+        mClose->setEnabled(shown);
     }
 
     showModeOptions();
@@ -2085,18 +2118,29 @@ UBSelectorOptionsPanel::UBSelectorOptionsPanel(QWidget* parent)
 
     auto deleteButton = new QToolButton(this);
     deleteButton->setIcon(QIcon(":/images/stylusPalette/eraser.png"));
+    deleteButton->setIconSize(QSize(26, 26));
     deleteButton->setText(tr("Delete"));
-    deleteButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    deleteButton->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+    deleteButton->setFocusPolicy(Qt::NoFocus);
     deleteButton->setToolTip(tr("Delete the selected items"));
+    deleteButton->setStyleSheet("QToolButton { color: #f0f0f0; background: #3b2d30; border: 1px solid #6b3a40; border-radius: 6px; padding: 2px 10px; }"
+                                "QToolButton:pressed { background: #5a343b; }");
     connect(deleteButton, &QToolButton::clicked, this, []() {
+        if (UBDrawingController::drawingController()->isCanvasLocked())
+        {
+            return;
+        }
         if (UBApplication::boardController && UBApplication::boardController->activeScene())
         {
             auto scene = UBApplication::boardController->activeScene();
             const QList<QGraphicsItem*> selected = scene->selectedItems();
             for (QGraphicsItem* item : selected)
             {
-                UBGraphicsItemDelegate* delegate = UBGraphicsItem::Delegate(item);
-                if (delegate)
+                if (auto ubItem = dynamic_cast<UBGraphicsItem*>(item))
+                {
+                    ubItem->remove();
+                }
+                else if (UBGraphicsItemDelegate* delegate = UBGraphicsItem::Delegate(item))
                 {
                     delegate->remove(true);
                 }
@@ -2105,6 +2149,7 @@ UBSelectorOptionsPanel::UBSelectorOptionsPanel(QWidget* parent)
                     scene->removeItem(item);
                 }
             }
+            scene->updateSelectionFrame();
         }
     });
     addRow(deleteButton);

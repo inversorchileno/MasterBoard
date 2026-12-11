@@ -43,14 +43,17 @@
 #include <QToolButton>
 #ifdef Q_OS_ANDROID
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QFrame>
 #include <QGridLayout>
 #include <QLineEdit>
+#include <QMouseEvent>
 #include <QPushButton>
 #include <QScreen>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QScroller>
+#include <memory>
 #endif
 
 #include "board/UBDocumentPrinter.h"
@@ -110,17 +113,25 @@ namespace
     /**
      * @brief Floating 2-column touch menu for Android tablets (Alternative 2):
      * categories on the left sidebar, large touch-friendly action cards on the right.
+     * Hosted as an in-window overlay inside UBMainWindow (avoiding Android Qt::Popup
+     * focus/dismiss races so every tap on the Menu button responds reliably).
      */
-    class AndroidMenuPopup : public QFrame
+    class AndroidMenuPopup : public QWidget
     {
     public:
-        AndroidMenuPopup(const QList<QMenu*>& menus, QWidget* parent = nullptr)
-            : QFrame(parent, Qt::Popup | Qt::FramelessWindowHint)
+        AndroidMenuPopup(const QList<QMenu*>& menus, QWidget* parent)
+            : QWidget(parent)
             , mMenus(menus)
         {
-            setObjectName("androidMenuPopup");
+            setObjectName("androidMenuOverlay");
             setAttribute(Qt::WA_StyledBackground, true);
-            setStyleSheet(
+            setStyleSheet("QWidget#androidMenuOverlay { background: rgba(0, 0, 0, 70); }");
+            hide();
+
+            mCard = new QFrame(this);
+            mCard->setObjectName("androidMenuPopup");
+            mCard->setAttribute(Qt::WA_StyledBackground, true);
+            mCard->setStyleSheet(
                 "QFrame#androidMenuPopup { background: #f8f9fb; border: 1px solid #cfd6e0; border-radius: 12px; }"
                 "QWidget#catSidebar { background: #262e3a; border-top-left-radius: 11px; border-bottom-left-radius: 11px; }"
                 "QPushButton[catButton='true'] { color: #dce2ec; background: transparent; border: none; border-radius: 8px;"
@@ -132,11 +143,11 @@ namespace
                 "QPushButton[actionCard='true']:checked { background: #e3edfc; border: 1px solid #2f5fa8; color: #1d4282; font-weight: 600; }"
                 "QPushButton[actionCard='true']:disabled { color: #9aa3b2; background: #f1f3f6; }");
 
-            auto root = new QHBoxLayout(this);
+            auto root = new QHBoxLayout(mCard);
             root->setContentsMargins(0, 0, 0, 0);
             root->setSpacing(0);
 
-            auto sidebar = new QWidget(this);
+            auto sidebar = new QWidget(mCard);
             sidebar->setObjectName("catSidebar");
             sidebar->setFixedWidth(155);
             auto sideLayout = new QVBoxLayout(sidebar);
@@ -158,7 +169,7 @@ namespace
             sideLayout->addStretch(1);
             root->addWidget(sidebar);
 
-            auto scroll = new QScrollArea(this);
+            auto scroll = new QScrollArea(mCard);
             scroll->setWidgetResizable(true);
             scroll->setFrameShape(QFrame::NoFrame);
             scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
@@ -177,30 +188,41 @@ namespace
             mGrid->setAlignment(Qt::AlignTop);
             scroll->setWidget(mRightContainer);
             root->addWidget(scroll, 1);
-
-            setFixedSize(590, 420);
         }
 
         void openBelow(QWidget* anchor)
         {
+            QWidget* host = parentWidget();
+            if (!host)
+            {
+                return;
+            }
             if (!mCategoryButtons.isEmpty())
             {
                 mCategoryButtons.first()->setChecked(true);
                 showMenu(mMenus.first(), false);
             }
 
-            const QPoint pos = anchor->mapToGlobal(QPoint(0, anchor->height() + 4));
-            QRect bounds;
-            if (QScreen* screen = anchor->screen())
-            {
-                bounds = screen->availableGeometry();
-            }
-            const int w = bounds.isValid() ? qMin(590, bounds.width() - 16) : 590;
-            const int h = bounds.isValid() ? qMin(430, bounds.height() - anchor->height() - 24) : 430;
-            setFixedSize(w, h);
-            move(pos);
+            setGeometry(host->rect());
+            const QPoint topLeft = anchor->mapTo(host, QPoint(0, anchor->height() + 4));
+            const int w = qMin(590, host->width() - 16);
+            const int h = qMin(430, host->height() - topLeft.y() - 16);
+            mCard->setGeometry(qMax(8, topLeft.x()), qMax(8, topLeft.y()), w, h);
             show();
             raise();
+            update();
+        }
+
+    protected:
+        void mousePressEvent(QMouseEvent* event) override
+        {
+            if (mCard && !mCard->geometry().contains(event->pos()))
+            {
+                hide();
+                event->accept();
+                return;
+            }
+            QWidget::mousePressEvent(event);
         }
 
     private:
@@ -283,9 +305,33 @@ namespace
         QList<QMenu*> mMenus;
         QList<QPushButton*> mCategoryButtons;
         QMenu* mCurrentRootMenu{nullptr};
+        QFrame* mCard{nullptr};
         QWidget* mRightContainer{nullptr};
         QGridLayout* mGrid{nullptr};
     };
+}
+
+void UBMainMenu::showAndroidStartScreen()
+{
+    UBAndroidStartScreen hub(nullptr);
+    hub.showFullScreen();
+    if (hub.exec() == QDialog::Accepted)
+    {
+        switch (hub.choice())
+        {
+            case UBAndroidStartScreen::Choice::NewProject:
+                mDocumentTabs->bindNewProjectFile(hub.selectedFilePath());
+                break;
+            case UBAndroidStartScreen::Choice::OpenProject:
+                mDocumentTabs->openFile(hub.selectedFilePath());
+                break;
+            case UBAndroidStartScreen::Choice::OpenPdf:
+                QTimer::singleShot(0, this, [this]() { openFiles(); });
+                break;
+            case UBAndroidStartScreen::Choice::None:
+                break;
+        }
+    }
 }
 #endif
 
@@ -296,30 +342,7 @@ UBMainMenu::UBMainMenu(UBMainWindow* mainWindow)
     createDocumentTabs();
     createMenus();
 
-#ifdef Q_OS_ANDROID
-    // Show the full-screen Start Hub (new project, last 10 project thumbnails, or open PDF)
-    // before revealing the blank board canvas.
-    QTimer::singleShot(150, this, [this]() {
-        UBAndroidStartScreen hub(mMainWindow);
-        if (hub.exec() == QDialog::Accepted)
-        {
-            switch (hub.choice())
-            {
-                case UBAndroidStartScreen::Choice::NewProject:
-                    mDocumentTabs->bindNewProjectFile(hub.selectedFilePath());
-                    break;
-                case UBAndroidStartScreen::Choice::OpenProject:
-                    mDocumentTabs->openFile(hub.selectedFilePath());
-                    break;
-                case UBAndroidStartScreen::Choice::OpenPdf:
-                    openFiles();
-                    break;
-                case UBAndroidStartScreen::Choice::None:
-                    break;
-            }
-        }
-    });
-#else
+#ifndef Q_OS_ANDROID
     // Once the window is shown, the documents left open by a stop can come back.
     QTimer::singleShot(1500, mDocumentTabs, &UBDocumentTabs::offerRecovery);
 #endif
@@ -659,6 +682,7 @@ void UBMainMenu::createMenus()
 
     auto menuPopup = new AndroidMenuPopup(androidMenus, mMainWindow);
     auto menuBtn = new QToolButton(menuBar);
+    menuBtn->setFocusPolicy(Qt::NoFocus);
     menuBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     menuBtn->setIcon(hamburgerIcon());
     menuBtn->setIconSize(QSize(18, 18));
@@ -667,7 +691,13 @@ void UBMainMenu::createMenus()
         "QToolButton { background: #3e4652; color: #ffffff; border: none; border-radius: 6px;"
         " padding: 5px 14px; margin: 2px 6px; font-size: 14px; font-weight: 600; }"
         "QToolButton:pressed { background: #2f5fa8; }"));
-    connect(menuBtn, &QToolButton::clicked, this, [menuBtn, menuPopup]() {
+    auto lastToggle = std::make_shared<QElapsedTimer>();
+    connect(menuBtn, &QToolButton::pressed, this, [menuBtn, menuPopup, lastToggle]() {
+        if (lastToggle->isValid() && lastToggle->elapsed() < 220)
+        {
+            return;
+        }
+        lastToggle->start();
         if (menuPopup->isVisible())
         {
             menuPopup->hide();

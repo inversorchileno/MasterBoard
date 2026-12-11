@@ -28,17 +28,58 @@
 #include <QPropertyAnimation>
 #include <QStandardPaths>
 #include <QWidget>
+#ifdef Q_OS_ANDROID
+#include <QBuffer>
+#include <QJniEnvironment>
+#include <QJniObject>
+#include <QCoreApplication>
+#endif
 
 QString UBScreenshot::save(const QPixmap& screenshot)
 {
+    const QString name = tr("Screenshot") + " "
+                         + QDateTime::currentDateTime().toString("yyyy-MM-dd HH-mm-ss") + ".png";
+#ifdef Q_OS_ANDROID
+    if (!screenshot.isNull())
+    {
+        QByteArray bytes;
+        QBuffer buffer(&bytes);
+        buffer.open(QIODevice::WriteOnly);
+        if (screenshot.save(&buffer, "PNG") && !bytes.isEmpty())
+        {
+            QJniEnvironment env;
+            jbyteArray jData = env->NewByteArray(bytes.size());
+            if (jData)
+            {
+                env->SetByteArrayRegion(jData, 0, bytes.size(),
+                                        reinterpret_cast<const jbyte*>(bytes.constData()));
+                QJniObject activity = QNativeInterface::QAndroidApplication::context();
+                QJniObject jName = QJniObject::fromString(name);
+                const jboolean ok = QJniObject::callStaticMethod<jboolean>(
+                    "org/masterboard/app/ScreenshotHelper",
+                    "saveToScreenshots",
+                    "(Landroid/app/Activity;[BLjava/lang/String;)Z",
+                    activity.object<jobject>(),
+                    jData,
+                    jName.object<jstring>());
+                env->DeleteLocalRef(jData);
+                if (ok)
+                {
+                    return tr("Screenshot saved in %1").arg(QStringLiteral("Pictures/Screenshots"));
+                }
+            }
+        }
+    }
+    return tr("The screenshot could not be saved.");
+#else
     const QString folder = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation) + "/Master Board";
     QDir().mkpath(folder);
-    const QString filename = folder + "/" + tr("Screenshot") + " "
-                             + QDateTime::currentDateTime().toString("yyyy-MM-dd HH-mm-ss") + ".png";
+    const QString filename = folder + "/" + name;
 
     const bool saved = !screenshot.isNull() && screenshot.save(filename, "PNG");
     return saved ? tr("Screenshot saved in %1").arg(QDir::toNativeSeparators(folder))
                  : tr("The screenshot could not be saved.");
+#endif
 }
 
 void UBScreenshot::flash(const QRect& area)

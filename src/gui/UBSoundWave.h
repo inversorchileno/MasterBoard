@@ -49,6 +49,9 @@ public:
     /** @brief Feeds 16-bit PCM samples directly from an external audio recorder. */
     void feedSamples(const QByteArray& data);
 
+    /** @brief Feeds a single normalized amplitude level [0, 1] from a native recorder. */
+    void feedLevel(qreal level);
+
 protected:
     void paintEvent(QPaintEvent* event) override;
 

@@ -36,6 +36,7 @@ class QMediaPlayer;
 class QMediaRecorder;
 class QProgressBar;
 class QPushButton;
+class QTimer;
 class QToolButton;
 class UBSoundWave;
 
@@ -79,10 +80,9 @@ private:
 #ifdef Q_OS_ANDROID
     void startAndroidRecording();
     void stopAndroidRecording();
-    QAudioSource* mAndroidAudio{nullptr};
-    QIODevice* mAndroidInput{nullptr};
-    QFile* mAndroidWavFile{nullptr};
-    qint64 mAndroidDataBytes{0};
-    int mAndroidSampleRate{16000};
+    QTimer* mAndroidMeterTimer{nullptr};
+    QTimer* mAndroidPermTimer{nullptr};
+    int mAndroidPermWaitTicks{0};
+    bool mAndroidRecording{false};
 #endif
 };

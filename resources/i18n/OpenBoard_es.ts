@@ -6554,6 +6554,14 @@ Ancho dinámico</translation>
         <source>Drag a rectangle, or over a PDF to copy its text.</source>
         <translation>Arrastra un rectángulo, o sobre un PDF para copiar su texto.</translation>
     </message>
+    <message>
+        <source>Delete</source>
+        <translation>Borrar</translation>
+    </message>
+    <message>
+        <source>Delete the selected items</source>
+        <translation>Borrar los elementos seleccionados</translation>
+    </message>
 </context>
 <context>
     <name>UBSettings</name>
@@ -7219,6 +7227,14 @@ Ancho dinámico</translation>
         <location line="-2"/>
         <source>Zoom</source>
         <translation>Aumento</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Cerrar</translation>
+    </message>
+    <message>
+        <source>Close spotlight or magnifier</source>
+        <translation>Cerrar foco o lupa</translation>
     </message>
 </context>
 <context>

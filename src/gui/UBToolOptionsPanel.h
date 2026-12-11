@@ -320,6 +320,7 @@ private:
     void showModeOptions();
 
     UBSegmentedChoice* mMode{nullptr};
+    QToolButton* mClose{nullptr};
     UBValueSlider* mRadius{nullptr};
     QLabel* mDarknessTitle{nullptr};
     UBValueSlider* mDarkness{nullptr};

@@ -484,7 +484,13 @@ int UBApplication::exec(const QString& pFileToImport)
             applicationController->showMessage(tr("Cannot open your UBX file directly. Please import it in Documents mode instead"), false);
     }
 
-#ifdef UB_NO_DESKTOP_MODE
+#ifdef Q_OS_ANDROID
+    if (pFileToImport.isEmpty())
+    {
+        mainMenu->showAndroidStartScreen();
+    }
+    applicationController->showBoard();
+#elif defined(UB_NO_DESKTOP_MODE)
     if (UBSettings::settings()->appStartMode->get().toInt() == 2)
         applicationController->showDocument();
     else

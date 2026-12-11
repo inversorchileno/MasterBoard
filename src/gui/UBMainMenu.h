@@ -58,6 +58,11 @@ public:
     /** @brief Dark mode: a switch at the top right and in the Customize menu. */
     static QAction* darkModeAction();
 
+#ifdef Q_OS_ANDROID
+    /** @brief Shows the full-screen Start Hub before revealing the board. */
+    void showAndroidStartScreen();
+#endif
+
 private:
     void createMenus();
     void setupDocumentShortcuts();
