@@ -168,7 +168,9 @@ UBApplication::UBApplication(const QString &id, int &argc, char **argv) : Single
 
     connect(settings->appToolBarPositionedAtTop, SIGNAL(changed(QVariant)), this, SLOT(toolBarPositionChanged(QVariant)));
     connect(settings->appToolBarDisplayText, SIGNAL(changed(QVariant)), this, SLOT(toolBarDisplayTextChanged(QVariant)));
+#ifndef UB_NO_SINGLEAPPLICATION
     connect(this, &SingleApplication::receivedMessage, this, &UBApplication::handleOpenMessage);
+#endif
     updateProtoActionsState();
 
 #ifndef Q_OS_OSX

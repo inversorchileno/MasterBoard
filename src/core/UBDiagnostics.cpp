@@ -49,7 +49,9 @@
 #include <windows.h>
 #include <dbghelp.h>
 #else
+#ifndef Q_OS_ANDROID
 #include <execinfo.h>
+#endif
 #include <unistd.h>
 #endif
 
@@ -235,12 +237,14 @@ namespace
         std::snprintf(line, sizeof(line), "\n*** Master Board closed: signal %d\n", signalNumber);
         crashWrite(line);
 
+#ifndef Q_OS_ANDROID
         if (sFile)
         {
             void* frames[64];
             const int count = backtrace(frames, 64);
             backtrace_symbols_fd(frames, count, fileno(sFile));
         }
+#endif
 
         crashWrite("*** end\n");
         std::signal(signalNumber, SIG_DFL);
