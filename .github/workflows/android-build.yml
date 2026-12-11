@@ -28,7 +28,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -61,7 +61,7 @@ jobs:
         id: qt_android
         with:
           version: ${{ env.QT_VERSION_STR }}
-          host: linux
+          host: all_os
           target: android
           arch: android_arm64_v8a
           modules: 'qtmultimedia qt5compat qtimageformats qtspeech'
