@@ -36,7 +36,7 @@ jobs:
       - name: Install build tools and Android NDK
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake ninja-build pkg-config nasm curl unzip
+          sudo apt-get install -y --no-install-recommends cmake ninja-build pkg-config nasm curl unzip ccache
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "platforms;android-34" \
@@ -170,20 +170,26 @@ jobs:
           path: ${{ github.workspace }}/android-deps
           key: android-deps-v1-${{ env.ANDROID_ABI }}-${{ env.NDK_VERSION }}-${{ env.QT_VERSION_STR }}
 
-      - name: Cache Gradle packages
+      - name: Cache Gradle and ccache
         uses: actions/cache@v4
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: android-gradle-v1-${{ env.QT_VERSION_STR }}
+            ~/.cache/ccache
+          key: android-build-cache-${{ env.QT_VERSION_STR }}-${{ github.run_id }}
+          restore-keys: |
+            android-build-cache-${{ env.QT_VERSION_STR }}-
 
       - name: Configure and build Master Board APK
         env:
           LIBERTYBOARD_BUILD: ${{ github.run_number }}
+          CCACHE_DIR: ${{ runner.temp }}/../.cache/ccache
+          CCACHE_MAXSIZE: 1G
         run: |
           set -euo pipefail
-          mkdir -p "$HOME/.gradle/init.d"
+          export CCACHE_DIR="$HOME/.cache/ccache"
+          mkdir -p "$CCACHE_DIR" "$HOME/.gradle/init.d"
           cat <<'EOF' > "$HOME/.gradle/init.d/maven-mirror.gradle"
           allprojects {
               buildscript {
@@ -215,6 +221,8 @@ jobs:
             -DANDROID_ABI="$ANDROID_ABI" \
             -DANDROID_PLATFORM="android-$ANDROID_API" \
             -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_PREFIX_PATH="$PREFIX" \
             -DCMAKE_FIND_ROOT_PATH="$PREFIX" \
             -DOPENSSL_ROOT_DIR="$PREFIX" \
@@ -223,6 +231,7 @@ jobs:
             -DOPENSSL_INCLUDE_DIR="$PREFIX/include" \
             -DQT_ANDROID_EXTRA_LIBS="$PREFIX/lib/libcrypto_3.so;$PREFIX/lib/libssl_3.so"
           cmake --build build-android --target apk -j$(nproc)
+          ccache -s || true
           APK=$(find build-android/android-build/build/outputs/apk -name "*.apk" | head -n1)
           BUILD_TOOLS="$ANDROID_HOME/build-tools/34.0.0"
           if [[ "$APK" == *unsigned* ]]; then
@@ -242,11 +251,50 @@ jobs:
             cp "$APK" MasterBoard-android-arm64.apk
           fi
           "$BUILD_TOOLS/apksigner" verify --verbose MasterBoard-android-arm64.apk
+
+          # Verify every NEEDED shared library of libopenboard_arm64-v8a.so is either
+          # an Android NDK system library or packaged inside the APK.
+          READELF="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+          NEEDED=$("$READELF" -d build-android/libopenboard_arm64-v8a.so | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p')
+          PACKAGED=$(unzip -Z1 MasterBoard-android-arm64.apk | sed -n 's|^lib/arm64-v8a/||p')
+          echo "NEEDED libraries:"
+          echo "$NEEDED"
+          MISSING=0
+          for lib in $NEEDED; do
+            case "$lib" in
+              libc.so|libm.so|libdl.so|libz.so|liblog.so|libandroid.so|libGLESv2.so|libEGL.so|libjnigraphics.so|libOpenSLES.so)
+                continue ;;
+            esac
+            if ! echo "$PACKAGED" | grep -Fxq "$lib"; then
+              echo "ERROR: Missing shared library in APK: $lib"
+              MISSING=1
+            fi
+          done
+          if [ "$MISSING" -ne 0 ]; then
+            exit 1
+          fi
           ls -lh MasterBoard-android-arm64.apk
 
-      - name: Upload Master Board APK
+      - name: Upload Master Board APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: MasterBoard-android-arm64
           path: MasterBoard-android-arm64.apk
           if-no-files-found: error
+
+      - name: Publish direct APK to Android pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="android-preview"
+          NOTES="Compilación de prueba de Master Board para Android (arm64-v8a) — rama \`${{ github.ref_name }}\`, commit \`${{ github.sha }}\`."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" MasterBoard-android-arm64.apk --clobber
+            gh release edit "$TAG" --notes "$NOTES" --prerelease
+          else
+            gh release create "$TAG" MasterBoard-android-arm64.apk \
+              --target "${{ github.ref_name }}" \
+              --title "Master Board Android (Preview)" \
+              --notes "$NOTES" \
+              --prerelease
+          fi
