@@ -10,9 +10,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -23,6 +28,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -33,9 +39,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.masterboard.nativeapp.model.BoardPage
+import org.masterboard.nativeapp.model.LINE_GRID_COLORS
 import org.masterboard.nativeapp.model.PAGE_COLORS
 import org.masterboard.nativeapp.model.PageBackground
 import org.masterboard.nativeapp.model.PageFlow
@@ -43,8 +51,13 @@ import org.masterboard.nativeapp.model.TemplateKind
 import kotlin.math.roundToInt
 
 /**
- * Exact Master Board "Estilo plantilla" overlay: instant Hoja / Plantillas tabs,
- * page colors, grid size & intermediate lines, scroll direction, and prominent red top-right X.
+ * Exact Master Board "Estilo plantilla" overlay (UBBackgroundPalette parity):
+ * - Instant Hoja / Plantillas tabs + prominent red top-right X
+ * - Shared Page color (9 colors)
+ * - Hoja tab: Plain / Grid / Ruled / Seyes, Grid size (12..96) + Reset, Intermediate lines,
+ *   9 Grid line colors + Line opacity (10..100%)
+ * - Plantillas tab: All 21 built-in templates + Week starts on Sunday
+ * - Shared Footer: Scroll direction (4 PageFlow options)
  */
 @Composable
 fun TemplateStyleOverlay(
@@ -61,50 +74,33 @@ fun TemplateStyleOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0x66000000))
+            .background(Color(0x77000000))
             .clickable(onClick = onClose),
         contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier
-                .width(620.dp)
+                .width(700.dp)
                 .clip(RoundedCornerShape(16.dp))
                 .background(Color(0xFF20242B))
                 .border(1.dp, Color(0xFF3A4250), RoundedCornerShape(16.dp))
                 .clickable(enabled = false) {}
                 .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Header: [ Hoja | Plantillas ]   [ Red X ]
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFF2C313A))
-                        .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    listOf("Hoja", "Plantillas").forEachIndexed { idx, label ->
-                        val sel = activeTab == idx
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (sel) Color(0xFF2F5FA8) else Color.Transparent)
-                                .clickable { activeTab = idx }
-                                .padding(horizontal = 24.dp, vertical = 8.dp)
-                        ) {
-                            Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TabPill("Hoja", selected = activeTab == 0) { activeTab = 0 }
+                    TabPill("Plantillas (21)", selected = activeTab == 1) { activeTab = 1 }
                 }
-
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(38.dp)
                         .clip(CircleShape)
                         .background(Color(0xFFDC2626))
                         .clickable(onClick = onClose),
@@ -114,105 +110,164 @@ fun TemplateStyleOverlay(
                 }
             }
 
-            // Page color (shared by both tabs, just like Master Board Windows)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Color de hoja", color = Color(0xFFE2E8F0), fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                PAGE_COLORS.forEach { col ->
+            // Shared: Page color (visible in both tabs, exact UBBackgroundPalette)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Color de hoja:", color = Color(0xFFE2E8F0), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                PAGE_COLORS.forEach { c ->
+                    val sel = page.backgroundColor == c
                     Box(
                         modifier = Modifier
                             .size(28.dp)
                             .clip(CircleShape)
-                            .background(Color(col))
-                            .border(
-                                if (page.backgroundColor == col) 2.5.dp else 1.dp,
-                                if (page.backgroundColor == col) Color(0xFF60A5FA) else Color(0xFF94A3B8),
-                                CircleShape
-                            )
-                            .clickable { onUpdatePage { it.copy(backgroundColor = col) } }
+                            .background(Color(c))
+                            .border(if (sel) 2.5.dp else 1.dp, if (sel) Color(0xFF60A5FA) else Color(0xFF64748B), CircleShape)
+                            .clickable { onUpdatePage { it.copy(backgroundColor = c) } }
                     )
                 }
             }
 
             if (activeTab == 0) {
-                // HOJA TAB
+                // ── TAB HOJA ─────────────────────────────────────────────────
+                Text("Tipo de fondo", color = Color(0xFF94A3B8), fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PageBackground.entries.forEach { bg ->
-                        val sel = page.background == bg && page.template == TemplateKind.NONE
-                        Button(
-                            onClick = { onUpdatePage { it.copy(background = bg, template = TemplateKind.NONE) } },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (sel) Color(0xFF2F5FA8) else Color(0xFF2C313A)
-                            )
-                        ) { Text(bg.labelEs, fontSize = 13.sp) }
+                        val sel = page.template == TemplateKind.NONE && page.background == bg
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (sel) Color(0xFF2F5FA8) else Color(0xFF2C323D))
+                                .clickable { onUpdatePage { it.copy(background = bg, template = TemplateKind.NONE) } }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(bg.labelEs, color = Color.White, fontSize = 13.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal)
+                        }
                     }
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Tamaño cuadrícula: ${page.gridSize.roundToInt()} px", color = Color(0xFFCBD5E1), fontSize = 13.sp)
-                    Spacer(Modifier.width(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Tamaño cuadrícula: ${page.gridSize.roundToInt()} px", color = Color.White, fontSize = 12.sp)
                     Slider(
                         value = page.gridSize,
                         onValueChange = { sz -> onUpdatePage { it.copy(gridSize = sz) } },
-                        valueRange = 20f..100f,
+                        valueRange = 12f..96f,
                         modifier = Modifier.weight(1f)
                     )
+                    TextButton(onClick = { onUpdatePage { it.copy(gridSize = 24f) } }) {
+                        Text("Restaurar", color = Color(0xFF93C5FD), fontSize = 12.sp)
+                    }
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
                         checked = page.intermediateLines,
-                        onCheckedChange = { on -> onUpdatePage { it.copy(intermediateLines = on) } }
+                        onCheckedChange = { checked -> onUpdatePage { it.copy(intermediateLines = checked) } }
                     )
-                    Text("Dibujar líneas intermedias de la cuadrícula", color = Color(0xFFCBD5E1), fontSize = 13.sp)
-                }
-            } else {
-                // PLANTILLAS TAB
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = weekStartsOnSunday, onCheckedChange = onToggleSunday)
-                    Text("Las semanas comienzan en domingo", color = Color(0xFFCBD5E1), fontSize = 13.sp)
+                    Text("Dibujar líneas intermedias en cuadrícula", color = Color(0xFFE2E8F0), fontSize = 12.sp)
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TemplateKind.entries.filter { it != TemplateKind.NONE }.chunked(3).forEach { rowItems ->
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            rowItems.forEach { tpl ->
-                                val sel = page.template == tpl
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (sel) Color(0xFF2F5FA8) else Color(0xFF2C313A))
-                                        .border(1.dp, if (sel) Color(0xFF60A5FA) else Color(0xFF3E4652), RoundedCornerShape(10.dp))
-                                        .clickable { onUpdatePage { it.copy(template = tpl) } }
-                                        .padding(vertical = 14.dp, horizontal = 10.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(tpl.labelEs, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                }
-                            }
+                // Line colors (9) + Line opacity (10% - 100%)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Color líneas:", color = Color(0xFFE2E8F0), fontSize = 12.sp)
+                    LINE_GRID_COLORS.forEach { lc ->
+                        val sel = page.gridColor == lc
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(Color(lc))
+                                .border(if (sel) 2.5.dp else 1.dp, if (sel) Color(0xFF60A5FA) else Color(0xFF64748B), CircleShape)
+                                .clickable { onUpdatePage { it.copy(gridColor = lc) } }
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text("${(page.gridAlpha * 100).roundToInt()}%", color = Color(0xFFE2E8F0), fontSize = 12.sp)
+                    Slider(
+                        value = page.gridAlpha,
+                        onValueChange = { a -> onUpdatePage { it.copy(gridAlpha = a) } },
+                        valueRange = 0.1f..1f,
+                        modifier = Modifier.width(110.dp)
+                    )
+                }
+            } else {
+                // ── TAB PLANTILLAS (ALL 21 TEMPLATES) ────────────────────────
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = weekStartsOnSunday, onCheckedChange = onToggleSunday)
+                        Text("La semana comienza en domingo", color = Color(0xFFE2E8F0), fontSize = 12.sp)
+                    }
+                    TextButton(onClick = { onUpdatePage { it.copy(template = TemplateKind.NONE) } }) {
+                        Text("Quitar plantilla", color = Color(0xFFFCA5A5), fontSize = 12.sp)
+                    }
+                }
+
+                val templates = remember { TemplateKind.entries.filter { it != TemplateKind.NONE } }
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(4),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    items(templates) { tpl ->
+                        val sel = page.template == tpl
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(46.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (sel) Color(0xFF2F5FA8) else Color(0xFF2B313C))
+                                .border(1.dp, if (sel) Color(0xFF60A5FA) else Color(0xFF3E4654), RoundedCornerShape(8.dp))
+                                .clickable { onUpdatePage { it.copy(template = tpl, background = PageBackground.PLAIN) } }
+                                .padding(horizontal = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                tpl.labelEs,
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal
+                            )
                         }
                     }
                 }
             }
 
-            // Scroll direction (bottom section, just like Master Board Windows)
-            Text("Dirección de desplazamiento", color = Color(0xFF94A3B8), fontSize = 12.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            // Shared footer: Scroll direction (PageFlow)
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF3A4250)))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Desplazamiento:", color = Color(0xFF94A3B8), fontSize = 12.sp)
                 PageFlow.entries.forEach { pf ->
                     val sel = pageFlow == pf
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(if (sel) Color(0xFF2F5FA8) else Color(0xFF2C313A))
+                            .background(if (sel) Color(0xFF2F5FA8) else Color(0xFF2C323D))
                             .clickable { onChangeFlow(pf) }
-                            .padding(vertical = 8.dp, horizontal = 6.dp),
+                            .padding(vertical = 7.dp, horizontal = 4.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(pf.labelEs, color = Color.White, fontSize = 11.sp, maxLines = 1)
+                        Text(pf.labelEs, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TabPill(label: String, selected: Boolean, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (selected) Color(0xFF2F5FA8) else Color(0xFF2C323D),
+            contentColor = Color.White
+        ),
+        shape = RoundedCornerShape(10.dp)
+    ) {
+        Text(label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     }
 }

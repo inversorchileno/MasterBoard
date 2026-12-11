@@ -10,10 +10,10 @@ enum class AppMode {
     READING
 }
 
-enum class ReadingTone {
-    NORMAL,
-    SEPIA,
-    DARK
+enum class ReadingTone(val labelEs: String) {
+    NORMAL("Normal"),
+    SEPIA("Sepia"),
+    DARK("Oscuro")
 }
 
 enum class ToolKind(val labelEs: String) {
@@ -31,7 +31,7 @@ enum class ToolKind(val labelEs: String) {
     EMOJI("Emojis y GIFs"),
     COMMENT("Nota rápida"),
     ATTACHMENT("Adjunto"),
-    SOUND("Grabar audio"),
+    SOUND("Sonido"),
     UNDERLINE("Subrayar"),
     VOICE("Leer en voz alta"),
     ARROW("Flecha"),
@@ -49,12 +49,82 @@ enum class PenStyle(val labelEs: String) {
     MARKER("Marcador")
 }
 
-enum class ShapeKind(val labelEs: String) {
-    RECTANGLE("Rectángulo"),
-    ELLIPSE("Elipse"),
-    TRIANGLE("Triángulo"),
+enum class EraserMode(val labelEs: String) {
+    WHOLE("Completo"),
+    PARTIAL("Parcial")
+}
+
+enum class LaserMode(val labelEs: String) {
+    TRAIL("Estela"),
+    POINT("Punto"),
+    FOLLOW("Seguir")
+}
+
+enum class LaserEffect(val labelEs: String) {
+    STANDARD("Estándar"),
+    WHITE_BURN("Quemado"),
+    RAINBOW("Arcoíris")
+}
+
+enum class SelectorMode(val labelEs: String) {
     ARROW("Flecha"),
-    LINE("Línea")
+    LASSO("Lazo")
+}
+
+enum class AttachmentKind(val labelEs: String) {
+    FILE("Archivo"),
+    HYPERLINK("Hipervínculo")
+}
+
+enum class ReadSource(val labelEs: String) {
+    FROM_START("Desde el inicio"),
+    SELECTION("Selección"),
+    FROM_CLICK("Desde el toque")
+}
+
+enum class DashStyle(val labelEs: String) {
+    SOLID("Sólida"),
+    DOTTED("Punteada"),
+    SHORT_DASH("Guion corto"),
+    LONG_DASH("Guion largo"),
+    DASH_DOT("Guion-punto")
+}
+
+enum class BorderEdgeStyle(val labelEs: String) {
+    STRAIGHT("Recto"),
+    CLOUD("Nube")
+}
+
+enum class LineEnding(val labelEs: String) {
+    NONE("Ninguno"),
+    OPEN_ARROW("Flecha abierta"),
+    CLOSED_ARROW("Flecha cerrada"),
+    CIRCLE("Círculo"),
+    SQUARE("Cuadrado"),
+    DIAMOND("Rombo")
+}
+
+enum class ShapeKind(val labelEs: String) {
+    LINE("Línea"),
+    POLYLINE("Polilínea"),
+    ELLIPSE("Elipse"),
+    RECTANGLE("Rectángulo"),
+    PARALLELOGRAM("Paralelogramo"),
+    TRIANGLE("Triángulo"),
+    RIGHT_TRIANGLE("Triángulo rect."),
+    DIAMOND("Rombo"),
+    PENTAGON("Pentágono"),
+    HEXAGON("Hexágono"),
+    ARROW_RIGHT("Flecha der."),
+    ARROW_LEFT("Flecha izq."),
+    ARROW_UP("Flecha arriba"),
+    ARROW_DOWN("Flecha abajo"),
+    STAR_4("Estrella 4"),
+    STAR_5("Estrella 5"),
+    STAR_6("Estrella 6"),
+    CALLOUT_RECT("Globo rect."),
+    CALLOUT_OVAL("Globo oval."),
+    CLOUD("Nube")
 }
 
 enum class SpotlightMode {
@@ -79,11 +149,27 @@ enum class PageBackground(val labelEs: String) {
 
 enum class TemplateKind(val labelEs: String) {
     NONE("Ninguna"),
-    MONTHLY_CALENDAR("Calendario mensual"),
-    WEEKLY_PLANNER("Planificador semanal"),
+    TODO_LIST("Lista de tareas"),
+    BULLET_LIST("Lista con viñetas"),
     DAILY_PLANNER("Planificador diario"),
+    WEEKLY_CALENDAR("Calendario semanal"),
+    WEEKLY_HOURS("Semanal con horas"),
+    MONTHLY_CALENDAR("Calendario mensual"),
+    YEAR_PLANNER("Planificador anual"),
+    SHOPPING_LIST("Lista de compras"),
+    HABIT_TRACKER("Hábitos"),
     CORNELL_NOTES("Notas Cornell"),
-    TODO_LIST("Lista de tareas")
+    MEETING_NOTES("Hoja de reunión"),
+    DOT_GRID("Hoja de puntos"),
+    HANDWRITING("Caligrafía"),
+    GRAPH_PAPER("Papel milimetrado"),
+    MUSIC_STAFF("Pentagrama"),
+    LESSON_PLAN("Plan de clase"),
+    ATTENDANCE("Lista asistencia"),
+    GRADEBOOK("Planilla notas"),
+    TWO_COLUMNS("Tabla 2 columnas"),
+    MIND_MAP("Mapa mental"),
+    STORYBOARD("Guion gráfico")
 }
 
 enum class PageFlow(val labelEs: String) {
@@ -106,14 +192,14 @@ enum class BarHideEffect(val labelEs: String) {
 }
 
 data class BarStyleConfig(
-    val innerColor: Int = 0xFF20242B.toInt(),
-    val outerColor: Int = 0xFF3A4250.toInt(),
-    val opacityPercent: Int = 94,
-    val roundnessPercent: Int = 60,
+    val innerColor: Int = 0xFF323232.toInt(),
+    val outerColor: Int = 0xFFAAAAAA.toInt(),
+    val opacityPercent: Int = 100,
+    val roundnessPercent: Int = 40,
     val edge: BarEdge = BarEdge.RIGHT,
     val autoHide: Boolean = false,
     val hideEffect: BarHideEffect = BarHideEffect.SLIDE,
-    val hideDelayMs: Int = 1500
+    val hideDelayMs: Int = 1000
 )
 
 data class StrokePoint(
@@ -129,7 +215,8 @@ data class StrokeItem(
     val width: Float,
     val alpha: Float = 1f,
     val style: PenStyle = PenStyle.BALLPOINT,
-    val isHighlighter: Boolean = false
+    val isHighlighter: Boolean = false,
+    val chiselTip: Boolean = false
 )
 
 data class ShapeItem(
@@ -143,7 +230,12 @@ data class ShapeItem(
     val strokeWidth: Float,
     val fillColor: Int = Color.TRANSPARENT,
     val alpha: Float = 1f,
-    val dashed: Boolean = false
+    val dashed: Boolean = false,
+    val dashStyle: DashStyle = DashStyle.SOLID,
+    val borderStyle: BorderEdgeStyle = BorderEdgeStyle.STRAIGHT,
+    val startEnding: LineEnding = LineEnding.NONE,
+    val endEnding: LineEnding = LineEnding.NONE,
+    val tapered: Boolean = false
 )
 
 data class TextItem(
@@ -154,7 +246,8 @@ data class TextItem(
     val color: Int = Color.BLACK,
     val fontSizeSp: Float = 22f,
     val bold: Boolean = false,
-    val italic: Boolean = false
+    val italic: Boolean = false,
+    val fontFamily: String = "Sans"
 )
 
 data class NoteItem(
@@ -162,7 +255,7 @@ data class NoteItem(
     val x: Float,
     val y: Float,
     val text: String,
-    val backgroundColor: Int = 0xFFFFF59D.toInt()
+    val backgroundColor: Int = 0xFFFFEE1F.toInt()
 )
 
 data class StampItem(
@@ -171,7 +264,8 @@ data class StampItem(
     val y: Float,
     val label: String,
     val color: Int = 0xFFDC2626.toInt(),
-    val size: Float = 1f
+    val size: Float = 1f,
+    val imagePath: String? = null
 )
 
 data class EmojiItem(
@@ -210,11 +304,13 @@ data class BoardPage(
     val index: Int = 0,
     val width: Float = 1920f,
     val height: Float = 1200f,
+    val rotationDeg: Int = 0,
     val background: PageBackground = PageBackground.PLAIN,
     val template: TemplateKind = TemplateKind.NONE,
     val backgroundColor: Int = Color.WHITE,
-    val gridSize: Float = 40f,
-    val gridColor: Int = 0xFFB0B8C4.toInt(),
+    val gridSize: Float = 24f,
+    val gridColor: Int = 0xFFA5E1FF.toInt(),
+    val gridAlpha: Float = 0.85f,
     val intermediateLines: Boolean = false,
     val pdfPageIndex: Int? = null,
     val strokes: List<StrokeItem> = emptyList(),
@@ -265,21 +361,24 @@ data class UndoSnapshot(
     val attachments: List<AttachmentItem>
 )
 
+// Exact 13 colors from UBColorSwatches::standardColors()
 val STANDARD_COLORS = listOf(
-    0xFF111827.toInt(),
-    0xFFEF4444.toInt(),
-    0xFF2563EB.toInt(),
-    0xFF16A34A.toInt(),
-    0xFFF59E0B.toInt(),
-    0xFF9333EA.toInt(),
-    0xFFEC4899.toInt(),
-    0xFF06B6D4.toInt(),
-    0xFF78350F.toInt(),
-    0xFF6B7280.toInt(),
-    0xFF10B981.toInt(),
-    0xFFFFFFFF.toInt()
+    0xFFFF3B30.toInt(), // Red
+    0xFF2F54FF.toInt(), // Blue
+    0xFF000000.toInt(), // Black
+    0xFF14B85A.toInt(), // Green
+    0xFF9A46F0.toInt(), // Purple
+    0xFFFF9A1F.toInt(), // Orange
+    0xFF12B5E8.toInt(), // Cyan
+    0xFFFF1FD2.toInt(), // Magenta
+    0xFFFFEE1F.toInt(), // Yellow
+    0xFFFFFFFF.toInt(), // White
+    0xFF8E8E93.toInt(), // Gray
+    0xFF8B5A2B.toInt(), // Brown
+    0xFF1A237E.toInt()  // Dark Navy
 )
 
+// Exact 9 colors from laserColors()
 val LASER_COLORS = listOf(
     0xFFFF2828.toInt(),
     0xFFFF9A1F.toInt(),
@@ -292,9 +391,10 @@ val LASER_COLORS = listOf(
     0xFFFFEE1F.toInt()
 )
 
+// Exact 9 page colors from UBBackgroundPalette
 val PAGE_COLORS = listOf(
     0xFFFFFFFF.toInt(),
-    0xFF111418.toInt(),
+    0xFF000000.toInt(),
     0xFFFDF6E3.toInt(),
     0xFFFFF7B0.toInt(),
     0xFFDBEAFE.toInt(),
@@ -304,18 +404,23 @@ val PAGE_COLORS = listOf(
     0xFF1F4D2B.toInt()
 )
 
-val NOTE_COLORS = listOf(
-    0xFFFFF59D.toInt(),
-    0xFFFFCCBC.toInt(),
-    0xFFBBDEFB.toInt(),
-    0xFFC8E6C9.toInt(),
-    0xFFE1BEE7.toInt()
+// Exact 9 grid line colors from UBBackgroundPalette
+val LINE_GRID_COLORS = listOf(
+    0xFFA5E1FF.toInt(),
+    0xFFC0C0C0.toInt(),
+    0xFF808080.toInt(),
+    0xFF000000.toInt(),
+    0xFFFFFFFF.toInt(),
+    0xFF93C5FD.toInt(),
+    0xFF86EFAC.toInt(),
+    0xFFFCA5A5.toInt(),
+    0xFFFCD34D.toInt()
 )
 
 val BAR_PRESET_COLORS = listOf(
+    0xFF323232.toInt(),
     0xFF20242B.toInt(),
     0xFF111827.toInt(),
-    0xFF1E293B.toInt(),
     0xFF1E3A5F.toInt(),
     0xFF2B213A.toInt(),
     0xFF1B3B2B.toInt(),
@@ -323,19 +428,34 @@ val BAR_PRESET_COLORS = listOf(
     0xFFF1F5F9.toInt()
 )
 
+// Exact 14 built-in standard stamps from UBStamps.cpp (Spanish)
 val STAMPS_LIST = listOf(
     "APROBADO" to 0xFF16A34A.toInt(),
-    "REVISADO" to 0xFF2563EB.toInt(),
-    "IMPORTANTE" to 0xFFDC2626.toInt(),
-    "CORREGIR" to 0xFFD97706.toInt(),
-    "PENDIENTE" to 0xFF9333EA.toInt(),
-    "EXCELENTE" to 0xFF059669.toInt()
+    "TAL CUAL" to 0xFF2563EB.toInt(),
+    "CONFIDENCIAL" to 0xFFDC2626.toInt(),
+    "DEPARTAMENTAL" to 0xFF1D4ED8.toInt(),
+    "BORRADOR" to 0xFFD97706.toInt(),
+    "EXPERIMENTAL" to 0xFF7C3AED.toInt(),
+    "VENCIDO" to 0xFFB91C1C.toInt(),
+    "FINAL" to 0xFF059669.toInt(),
+    "PARA COMENTAR" to 0xFF0284C7.toInt(),
+    "DIVULGACIÓN PÚBLICA" to 0xFF0F766E.toInt(),
+    "NO APROBADO" to 0xFFDC2626.toInt(),
+    "NO DIVULGAR" to 0xFF991B1B.toInt(),
+    "VENDIDO" to 0xFF15803D.toInt(),
+    "ALTO SECRETO" to 0xFF7F1D1D.toInt()
 )
 
+// Full 72 emojis from UBEmojis::all()
 val EMOJIS_LIST = listOf(
-    "✅", "❌", "❓", "❗", "⭐", "🌟", "💯", "🏆", "🎯", "💡", "📌", "🔥",
-    "👍", "👎", "👏", "🙌", "📝", "📚", "📐", "📏", "🧮", "🔬", "⏰", "📅",
-    "😀", "😎", "🤔", "😮", "❤️", "💚", "💙", "⚡", "➡️", "⬅️", "⬆️", "⬇️"
+    "😀", "😃", "😄", "😁", "😊", "😉", "😍", "😎", "🤩", "🥳", "🤔", "😮",
+    "😲", "😢", "😭", "😡", "🤯", "😴", "👍", "👎", "👏", "🙌", "🤝", "🙏",
+    "✋", "👌", "✌️", "🤞", "👉", "👈", "👆", "👇", "✅", "❌", "❓", "❗",
+    "⚠️", "🚫", "⭐", "🌟", "✨", "💯", "🏆", "🥇", "🥈", "🥉", "🎯", "🔥",
+    "💡", "📌", "📎", "📝", "✏️", "🖊️", "📚", "📖", "📐", "📏", "🧮", "🔬",
+    "🔭", "💻", "⏰", "📅", "❤️", "🧡", "💛", "💚", "💙", "💜", "⚡", "🎉"
 )
+
+val FONT_FAMILIES = listOf("Sans", "Serif", "Monospace")
 
 val DEFAULT_TOOL_ORDER: List<ToolKind> = ToolKind.entries.toList()

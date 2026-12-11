@@ -1,0 +1,842 @@
+package org.masterboard.nativeapp.ui
+
+import android.graphics.Color as AColor
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.masterboard.nativeapp.R
+import org.masterboard.nativeapp.model.AttachmentKind
+import org.masterboard.nativeapp.model.BorderEdgeStyle
+import org.masterboard.nativeapp.model.DashStyle
+import org.masterboard.nativeapp.model.EMOJIS_LIST
+import org.masterboard.nativeapp.model.EraserMode
+import org.masterboard.nativeapp.model.FONT_FAMILIES
+import org.masterboard.nativeapp.model.LASER_COLORS
+import org.masterboard.nativeapp.model.LaserEffect
+import org.masterboard.nativeapp.model.LaserMode
+import org.masterboard.nativeapp.model.LineEnding
+import org.masterboard.nativeapp.model.MeasureMode
+import org.masterboard.nativeapp.model.PenStyle
+import org.masterboard.nativeapp.model.ReadSource
+import org.masterboard.nativeapp.model.STANDARD_COLORS
+import org.masterboard.nativeapp.model.STAMPS_LIST
+import org.masterboard.nativeapp.model.SelectorMode
+import org.masterboard.nativeapp.model.ShapeKind
+import org.masterboard.nativeapp.model.SpotlightMode
+import org.masterboard.nativeapp.model.ToolKind
+import kotlin.math.roundToInt
+
+/**
+ * Exact parity with UBToolOptionsPopup::hasOptions: Hand, Sound, Screenshot have no options popup.
+ */
+fun hasToolOptions(tool: ToolKind): Boolean = when (tool) {
+    ToolKind.HAND, ToolKind.SOUND, ToolKind.SCREENSHOT -> false
+    else -> true
+}
+
+data class ToolOptionsCallbacks(
+    val onPenStyle: (PenStyle) -> Unit,
+    val onPenColor: (Int) -> Unit,
+    val onPenWidth: (Float) -> Unit,
+    val onPenAlpha: (Float) -> Unit,
+    val onRecognizeShapes: (Boolean) -> Unit,
+    val onEraserMode: (EraserMode) -> Unit,
+    val onEraseAllAnnotations: () -> Unit,
+    val onMarkerChiselTip: (Boolean) -> Unit,
+    val onLaserMode: (LaserMode) -> Unit,
+    val onLaserEffect: (LaserEffect) -> Unit,
+    val onLaserColor: (Int) -> Unit,
+    val onLaserWidth: (Float) -> Unit,
+    val onLaserAlpha: (Float) -> Unit,
+    val onLaserWait: (Float) -> Unit,
+    val onLaserFade: (Float) -> Unit,
+    val onToggleSpotlight: (SpotlightMode) -> Unit,
+    val onSpotlightRadius: (Float) -> Unit,
+    val onSpotlightDarkness: (Float) -> Unit,
+    val onMagnifierZoom: (Float) -> Unit,
+    val onHighlightFitText: (Boolean) -> Unit,
+    val onSelectorMode: (SelectorMode) -> Unit,
+    val onDeleteSelected: () -> Unit,
+    val onNoteColor: (Int) -> Unit,
+    val onStampRemoveMode: (Boolean) -> Unit,
+    val onSelectStamp: (Int) -> Unit,
+    val onPickCustomStampPng: () -> Unit,
+    val onStampSize: (Float) -> Unit,
+    val onSelectEmoji: (String) -> Unit,
+    val onEmojiSize: (Float) -> Unit,
+    val onOpenGifs: () -> Unit,
+    val onCommentPrev: () -> Unit,
+    val onCommentNext: () -> Unit,
+    val onCommentList: () -> Unit,
+    val onToggleComments: () -> Unit,
+    val onCommentMerge: () -> Unit,
+    val onAttachmentKind: (AttachmentKind) -> Unit,
+    val onOpenAudioRecorder: () -> Unit,
+    val onTextFontFamily: (String) -> Unit,
+    val onTextSize: (Float) -> Unit,
+    val onTextBold: (Boolean) -> Unit,
+    val onTextItalic: (Boolean) -> Unit,
+    val onInsertTextSnippet: (String) -> Unit,
+    val onStartDictation: () -> Unit,
+    val onReadSource: (ReadSource) -> Unit,
+    val onVoicePlay: () -> Unit,
+    val onVoicePause: () -> Unit,
+    val onVoiceStop: () -> Unit,
+    val onVoiceNextPage: () -> Unit,
+    val onShapeKind: (ShapeKind) -> Unit,
+    val onShapeFillColor: (Int) -> Unit,
+    val onShapeDashStyle: (DashStyle) -> Unit,
+    val onShapeBorderStyle: (BorderEdgeStyle) -> Unit,
+    val onArrowStartEnding: (LineEnding) -> Unit,
+    val onArrowEndEnding: (LineEnding) -> Unit,
+    val onArrowTapered: (Boolean) -> Unit,
+    val onAiAction: (String) -> Unit,
+    val onMeasureMode: (MeasureMode) -> Unit,
+    val onMeasureUnit: (String) -> Unit
+)
+
+data class ToolOptionsValues(
+    val penStyle: PenStyle,
+    val penColor: Int,
+    val penWidth: Float,
+    val penAlpha: Float,
+    val recognizeShapes: Boolean,
+    val eraserMode: EraserMode,
+    val markerChiselTip: Boolean,
+    val laserMode: LaserMode,
+    val laserEffect: LaserEffect,
+    val laserColor: Int,
+    val laserWidth: Float,
+    val laserAlpha: Float,
+    val laserWaitSec: Float,
+    val laserFadeSec: Float,
+    val spotlightActive: Boolean,
+    val spotlightMode: SpotlightMode,
+    val spotlightRadius: Float,
+    val spotlightDarkness: Float,
+    val magnifierZoom: Float,
+    val highlightFitText: Boolean,
+    val selectorMode: SelectorMode,
+    val selectedStrokeCount: Int,
+    val noteColor: Int,
+    val stampRemoveMode: Boolean,
+    val selectedStampIdx: Int,
+    val stampSize: Float,
+    val selectedEmoji: String,
+    val emojiSizePx: Float,
+    val showComments: Boolean,
+    val commentCount: Int,
+    val attachmentKind: AttachmentKind,
+    val textFontFamily: String,
+    val textSizeSp: Float,
+    val textBold: Boolean,
+    val textItalic: Boolean,
+    val readSource: ReadSource,
+    val isSpeaking: Boolean,
+    val shapeKind: ShapeKind,
+    val shapeFillColor: Int,
+    val shapeDashStyle: DashStyle,
+    val shapeBorderStyle: BorderEdgeStyle,
+    val arrowStartEnding: LineEnding,
+    val arrowEndEnding: LineEnding,
+    val arrowTapered: Boolean,
+    val measureMode: MeasureMode,
+    val measureUnit: String,
+    val measureResult: String?
+)
+
+/**
+ * Shared exact tool options renderer used BOTH in the horizontal fixed Top Options Bar
+ * and in the vertical floating UBToolOptionsPopup (2nd tap on active tool).
+ */
+@Composable
+fun MasterToolOptionsBody(
+    tool: ToolKind,
+    v: ToolOptionsValues,
+    cb: ToolOptionsCallbacks,
+    isPopup: Boolean,
+    fg: Color
+) {
+    if (isPopup) {
+        Column(
+            modifier = Modifier
+                .width(340.dp)
+                .heightIn(max = 460.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            ToolSpecificControls(tool = tool, v = v, cb = cb, isPopup = true, fg = fg)
+        }
+    } else {
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            ToolSpecificControls(tool = tool, v = v, cb = cb, isPopup = false, fg = fg)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ToolSpecificControls(
+    tool: ToolKind,
+    v: ToolOptionsValues,
+    cb: ToolOptionsCallbacks,
+    isPopup: Boolean,
+    fg: Color
+) {
+    when (tool) {
+        // 1. PEN (5 pen styles, Size 1..50, 13 colors, Opacity 0..100, Recognize shapes)
+        ToolKind.PEN -> {
+            if (isPopup) StrokePreviewBox(color = v.penColor, width = v.penWidth, alpha = v.penAlpha)
+            GroupContainer(isPopup) {
+                PenStyle.entries.forEach { st ->
+                    val sel = v.penStyle == st
+                    Column(
+                        modifier = Modifier
+                            .height(54.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (sel) Color(0xFF2F5FA8) else Color(0xFF2A303A))
+                            .clickable { cb.onPenStyle(st) }
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        VerticalPenIcon(color = Color(v.penColor), style = st)
+                        Text(st.labelEs.substringBefore(" "), color = Color.White, fontSize = 10.sp, maxLines = 1)
+                    }
+                }
+            }
+            CompactSliderBlock("Tamaño", "${v.penWidth.roundToInt()} pt", v.penWidth, 1f..50f, cb.onPenWidth, fg, isPopup)
+            ThreeRowColorGrid(STANDARD_COLORS, v.penColor, offerNone = false, onSelect = cb.onPenColor, isPopup = isPopup)
+            CompactSliderBlock("Opacidad", "${(v.penAlpha * 100).roundToInt()}%", v.penAlpha, 0.05f..1f, cb.onPenAlpha, fg, isPopup)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = v.recognizeShapes, onCheckedChange = cb.onRecognizeShapes)
+                Text("Reconocer formas", color = fg, fontSize = 11.sp)
+            }
+        }
+
+        // 2. ERASER (Whole / Partial, Size 1..50, Erase all annotations — ZERO COLORS!)
+        ToolKind.ERASER -> {
+            GroupContainer(isPopup) {
+                EraserMode.entries.forEach { m ->
+                    OptPill(m.labelEs, v.eraserMode == m) { cb.onEraserMode(m) }
+                }
+            }
+            CompactSliderBlock("Tamaño", "${v.penWidth.roundToInt()} pt", v.penWidth, 1f..50f, cb.onPenWidth, fg, isPopup)
+            OptPill("Borrar todas las anotaciones", false, bg = Color(0xFF991B1B), onClick = cb.onEraseAllAnnotations)
+        }
+
+        // 3. MARKER (13 colors, Size 20..100, Round / Straight tip, Opacity 0..100)
+        ToolKind.MARKER -> {
+            if (isPopup) StrokePreviewBox(color = v.penColor, width = v.penWidth / 3f, alpha = v.penAlpha)
+            ThreeRowColorGrid(STANDARD_COLORS, v.penColor, offerNone = false, onSelect = cb.onPenColor, isPopup = isPopup)
+            CompactSliderBlock("Tamaño", "${v.penWidth.roundToInt()} pt", v.penWidth, 20f..100f, cb.onPenWidth, fg, isPopup)
+            GroupContainer(isPopup) {
+                OptPill("Punta redonda", !v.markerChiselTip) { cb.onMarkerChiselTip(false) }
+                OptPill("Punta recta", v.markerChiselTip) { cb.onMarkerChiselTip(true) }
+            }
+            CompactSliderBlock("Opacidad", "${(v.penAlpha * 100).roundToInt()}%", v.penAlpha, 0.1f..1f, cb.onPenAlpha, fg, isPopup)
+        }
+
+        // 4. LASER POINTER (Mode Trail/Point/Follow, Size 0.5..64, 9 colors, Effect Standard/WhiteBurn/Rainbow, Opacity, Wait, Fade)
+        ToolKind.LASER -> {
+            GroupContainer(isPopup) {
+                LaserMode.entries.forEach { m -> OptPill(m.labelEs, v.laserMode == m) { cb.onLaserMode(m) } }
+            }
+            CompactSliderBlock("Tamaño", "${v.laserWidth.roundToInt()} pt", v.laserWidth, 1f..64f, cb.onLaserWidth, fg, isPopup)
+            ThreeRowColorGrid(LASER_COLORS, v.laserColor, offerNone = false, onSelect = cb.onLaserColor, isPopup = isPopup)
+            GroupContainer(isPopup) {
+                LaserEffect.entries.forEach { ef -> OptPill(ef.labelEs, v.laserEffect == ef) { cb.onLaserEffect(ef) } }
+            }
+            CompactSliderBlock("Opacidad", "${(v.laserAlpha * 100).roundToInt()}%", v.laserAlpha, 0.1f..1f, cb.onLaserAlpha, fg, isPopup)
+            CompactSliderBlock("Espera", String.format("%.1f s", v.laserWaitSec), v.laserWaitSec, 0f..5f, cb.onLaserWait, fg, isPopup)
+            CompactSliderBlock("Desvanecer", String.format("%.1f s", v.laserFadeSec), v.laserFadeSec, 0.1f..10f, cb.onLaserFade, fg, isPopup)
+        }
+
+        // 5. SPOTLIGHT / MAGNIFIER (Foco / Lupa switch, Radius 40..400, Darkness OR Zoom — ZERO COLORS!)
+        ToolKind.SPOTLIGHT -> {
+            GroupContainer(isPopup) {
+                OptPill("Foco", v.spotlightActive && v.spotlightMode == SpotlightMode.SPOTLIGHT) { cb.onToggleSpotlight(SpotlightMode.SPOTLIGHT) }
+                OptPill("Lupa", v.spotlightActive && v.spotlightMode == SpotlightMode.MAGNIFIER) { cb.onToggleSpotlight(SpotlightMode.MAGNIFIER) }
+            }
+            CompactSliderBlock("Radio", "${v.spotlightRadius.roundToInt()} px", v.spotlightRadius, 40f..400f, cb.onSpotlightRadius, fg, isPopup)
+            if (v.spotlightMode == SpotlightMode.SPOTLIGHT) {
+                CompactSliderBlock("Oscuridad", "${(v.spotlightDarkness * 100).roundToInt()}%", v.spotlightDarkness, 0.1f..0.95f, cb.onSpotlightDarkness, fg, isPopup)
+            } else {
+                CompactSliderBlock("Aumento", "${(v.magnifierZoom * 100).roundToInt()}%", v.magnifierZoom, 1.5f..6.0f, cb.onMagnifierZoom, fg, isPopup)
+            }
+        }
+
+        // 6. HIGHLIGHT TEXT (13 colors, Height 8..60, Fit to text size, Opacity 0..100)
+        ToolKind.HIGHLIGHT -> {
+            ThreeRowColorGrid(STANDARD_COLORS, v.penColor, offerNone = false, onSelect = cb.onPenColor, isPopup = isPopup)
+            CompactSliderBlock("Altura", "${v.penWidth.roundToInt()} pt", v.penWidth, 8f..60f, cb.onPenWidth, fg, isPopup)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = v.highlightFitText, onCheckedChange = cb.onHighlightFitText)
+                Text("Ajustar al texto", color = fg, fontSize = 11.sp)
+            }
+            CompactSliderBlock("Opacidad", "${(v.penAlpha * 100).roundToInt()}%", v.penAlpha, 0.1f..1f, cb.onPenAlpha, fg, isPopup)
+        }
+
+        // 7. SELECTOR (Arrow / Lasso, Red Delete button, Hint — ZERO COLORS!)
+        ToolKind.SELECTOR -> {
+            GroupContainer(isPopup) {
+                SelectorMode.entries.forEach { sm -> OptPill(sm.labelEs, v.selectorMode == sm) { cb.onSelectorMode(sm) } }
+            }
+            Row(
+                modifier = Modifier
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (v.selectedStrokeCount > 0) Color(0xFFDC2626) else Color(0xFF374151))
+                    .clickable(enabled = v.selectedStrokeCount > 0, onClick = cb.onDeleteSelected)
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(Icons.Default.Delete, contentDescription = "Borrar", tint = Color.White, modifier = Modifier.size(22.dp))
+                Text("Borrar (${v.selectedStrokeCount})", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+            Text(
+                if (v.selectorMode == SelectorMode.ARROW) "Arrastra un rectángulo para seleccionar."
+                else "Dibuja un lazo alrededor de lo que quieres seleccionar.",
+                color = Color(0xFF9AA3B2),
+                fontSize = 11.sp
+            )
+        }
+
+        // 8. HAND (No options)
+        ToolKind.HAND -> {
+            Text("Esta herramienta no tiene opciones.", color = Color(0xFF9AA3B2), fontSize = 12.sp)
+        }
+
+        // 9. NOTE (Marker color — 13 standard colors)
+        ToolKind.NOTE -> {
+            Text("Color:", color = fg, fontSize = 11.sp)
+            ThreeRowColorGrid(STANDARD_COLORS, v.noteColor, offerNone = false, onSelect = cb.onNoteColor, isPopup = isPopup)
+            Text("Toca la página para agregar nota.", color = Color(0xFF9AA3B2), fontSize = 11.sp)
+        }
+
+        // 10. STAMP (Remove toggle, Your PNG, 14 standard stamps gallery + scale)
+        ToolKind.STAMP -> {
+            var showStampMenu by remember { mutableStateOf(false) }
+            OptPill(if (v.stampRemoveMode) "Quitar ✓" else "Quitar", v.stampRemoveMode, bg = if (v.stampRemoveMode) Color(0xFFDC2626) else Color(0xFF2C323D)) {
+                cb.onStampRemoveMode(!v.stampRemoveMode)
+            }
+            OptPill("Tu PNG...", false) { cb.onPickCustomStampPng() }
+            if (isPopup) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    STAMPS_LIST.forEachIndexed { idx, (lbl, col) ->
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(if (!v.stampRemoveMode && v.selectedStampIdx == idx) Color(0xFF2F5FA8) else Color(0xFF2B313C))
+                                .border(1.5.dp, Color(col), RoundedCornerShape(6.dp))
+                                .clickable { cb.onStampRemoveMode(false); cb.onSelectStamp(idx) }
+                                .padding(horizontal = 8.dp, vertical = 5.dp)
+                        ) {
+                            Text(lbl, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            } else {
+                Box {
+                    val curLabel = STAMPS_LIST.getOrElse(v.selectedStampIdx) { STAMPS_LIST.first() }.first
+                    OptPill("Sellos: $curLabel ▾", !v.stampRemoveMode) { showStampMenu = true }
+                    DropdownMenu(expanded = showStampMenu, onDismissRequest = { showStampMenu = false }) {
+                        STAMPS_LIST.forEachIndexed { idx, (lbl, col) ->
+                            DropdownMenuItem(
+                                text = { Text(lbl, color = Color(col), fontWeight = FontWeight.Bold, fontSize = 12.sp) },
+                                onClick = {
+                                    cb.onStampRemoveMode(false)
+                                    cb.onSelectStamp(idx)
+                                    showStampMenu = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+            CompactSliderBlock("Escala", "${(v.stampSize * 100).roundToInt()}%", v.stampSize, 0.5f..2.2f, cb.onStampSize, fg, isPopup)
+        }
+
+        // 11. EMOJIS & GIFS (Emojis / GIFs switch, ALL 72 emojis in 3 rows, Size 32..240 pt)
+        ToolKind.EMOJI -> {
+            OptPill("GIFs (KLIPY)", false, bg = Color(0xFF7C3AED), onClick = cb.onOpenGifs)
+            if (isPopup) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    EMOJIS_LIST.forEach { em ->
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(if (v.selectedEmoji == em) Color(0xFF2F5FA8) else Color(0xFF2C323D))
+                                .clickable { cb.onSelectEmoji(em) },
+                            contentAlignment = Alignment.Center
+                        ) { Text(em, fontSize = 18.sp) }
+                    }
+                }
+            } else {
+                // 3-row compact grid of ALL 72 emojis (24 columns) matching UBEmojiOptionsPanel!
+                val perRow = (EMOJIS_LIST.size + 2) / 3
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    for (row in 0 until 3) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            val start = row * perRow
+                            val end = minOf(start + perRow, EMOJIS_LIST.size)
+                            for (i in start until end) {
+                                val em = EMOJIS_LIST[i]
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(if (v.selectedEmoji == em) Color(0xFF2F5FA8) else Color.Transparent)
+                                        .clickable { cb.onSelectEmoji(em) },
+                                    contentAlignment = Alignment.Center
+                                ) { Text(em, fontSize = 13.sp) }
+                            }
+                        }
+                    }
+                }
+            }
+            CompactSliderBlock("Tamaño", "${v.emojiSizePx.roundToInt()} pt", v.emojiSizePx, 32f..240f, cb.onEmojiSize, fg, isPopup)
+        }
+
+        // 12. QUICK NOTE / COMMENT (5 buttons: Prev, Next, List, Show/Hide, Merge)
+        ToolKind.COMMENT -> {
+            GroupContainer(isPopup) {
+                OptPill("‹ Anterior", false, onClick = cb.onCommentPrev)
+                OptPill("Siguiente ›", false, onClick = cb.onCommentNext)
+                OptPill("Lista (${v.commentCount})", false, onClick = cb.onCommentList)
+                OptPill(if (v.showComments) "Mostrar ●" else "Ocultas", v.showComments, onClick = cb.onToggleComments)
+                OptPill("Combinar ↓", false, onClick = cb.onCommentMerge)
+            }
+        }
+
+        // 13. ATTACHMENT / HYPERLINK (File vs Hyperlink)
+        ToolKind.ATTACHMENT -> {
+            GroupContainer(isPopup) {
+                AttachmentKind.entries.forEach { ak ->
+                    OptPill(ak.labelEs, v.attachmentKind == ak) { cb.onAttachmentKind(ak) }
+                }
+            }
+            Text(
+                if (v.attachmentKind == AttachmentKind.FILE) "Toca la página para adjuntar un archivo."
+                else "Toca la página para insertar un hipervínculo.",
+                color = Color(0xFF9AA3B2),
+                fontSize = 11.sp
+            )
+        }
+
+        // 14. SOUND
+        ToolKind.SOUND -> {
+            OptPill("Grabar audio ahora", true, onClick = cb.onOpenAudioRecorder)
+            Text("Toca la página para grabar.", color = Color(0xFF9AA3B2), fontSize = 11.sp)
+        }
+
+        // 15. UNDERLINE (13 colors + Size 1..50 — ZERO OPACITY!)
+        ToolKind.UNDERLINE -> {
+            ThreeRowColorGrid(STANDARD_COLORS, v.penColor, offerNone = false, onSelect = cb.onPenColor, isPopup = isPopup)
+            CompactSliderBlock("Grosor", "${v.penWidth.roundToInt()} pt", v.penWidth, 1f..50f, cb.onPenWidth, fg, isPopup)
+        }
+
+        // 16. TEXT / KEYBOARD (Font family, Size 8..72, B/I, 13 colors, Checklist/Bullets/Numbers, Table, Dictate, Transcribe)
+        ToolKind.TEXT -> {
+            GroupContainer(isPopup) {
+                FONT_FAMILIES.forEach { f ->
+                    OptPill(f, v.textFontFamily == f) { cb.onTextFontFamily(f) }
+                }
+            }
+            CompactSliderBlock("Tamaño", "${v.textSizeSp.roundToInt()} pt", v.textSizeSp, 8f..72f, cb.onTextSize, fg, isPopup)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(if (v.textBold) Color(0xFF2F5FA8) else Color(0xFF2C323D))
+                        .clickable { cb.onTextBold(!v.textBold) },
+                    contentAlignment = Alignment.Center
+                ) { Text("B", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp) }
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(if (v.textItalic) Color(0xFF2F5FA8) else Color(0xFF2C323D))
+                        .clickable { cb.onTextItalic(!v.textItalic) },
+                    contentAlignment = Alignment.Center
+                ) { Text("I", color = Color.White, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
+            }
+            ThreeRowColorGrid(STANDARD_COLORS, v.penColor, offerNone = false, onSelect = cb.onPenColor, isPopup = isPopup)
+            GroupContainer(isPopup) {
+                OptPill("☑ Lista", false) { cb.onInsertTextSnippet("☐ ") }
+                OptPill("• Viñetas", false) { cb.onInsertTextSnippet("• ") }
+                OptPill("1. Números", false) { cb.onInsertTextSnippet("1. ") }
+                OptPill("⊞ Tabla", false) { cb.onInsertTextSnippet("Col 1 | Col 2\n------|------\n      |      ") }
+                OptPill("🎤 Dictar", false, onClick = cb.onStartDictation)
+                OptPill("✨ Transcribir", false) { cb.onAiAction("Transcribir") }
+            }
+        }
+
+        // 17. VOICE / READ ALOUD (Source: From start / Selection / From click + Play, Pause, Stop, Next page)
+        ToolKind.VOICE -> {
+            GroupContainer(isPopup) {
+                ReadSource.entries.forEach { rs -> OptPill(rs.labelEs, v.readSource == rs) { cb.onReadSource(rs) } }
+            }
+            GroupContainer(isPopup) {
+                OptPill("▶ Reproducir", v.isSpeaking, onClick = cb.onVoicePlay)
+                OptPill("⏸ Pausar", false, onClick = cb.onVoicePause)
+                OptPill("⏹ Detener", false, onClick = cb.onVoiceStop)
+                OptPill("⏭ Sig. pág", false, onClick = cb.onVoiceNextPage)
+            }
+        }
+
+        // 18. ARROW (Tapered, Opacity, 13 colors, Size 1..50, 5 Dash styles, 6 Start endings, 6 End endings)
+        ToolKind.ARROW -> {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = v.arrowTapered, onCheckedChange = cb.onArrowTapered)
+                Text("Cónica", color = fg, fontSize = 11.sp)
+            }
+            CompactSliderBlock("Opacidad", "${(v.penAlpha * 100).roundToInt()}%", v.penAlpha, 0.1f..1f, cb.onPenAlpha, fg, isPopup)
+            ThreeRowColorGrid(STANDARD_COLORS, v.penColor, offerNone = false, onSelect = cb.onPenColor, isPopup = isPopup)
+            CompactSliderBlock("Grosor", "${v.penWidth.roundToInt()} pt", v.penWidth, 1f..50f, cb.onPenWidth, fg, isPopup)
+            EnumDropdownPill("Línea", v.shapeDashStyle.labelEs, DashStyle.entries.map { it.labelEs }) { idx ->
+                cb.onShapeDashStyle(DashStyle.entries[idx])
+            }
+            EnumDropdownPill("Inicio", v.arrowStartEnding.labelEs, LineEnding.entries.map { it.labelEs }) { idx ->
+                cb.onArrowStartEnding(LineEnding.entries[idx])
+            }
+            EnumDropdownPill("Fin", v.arrowEndEnding.labelEs, LineEnding.entries.map { it.labelEs }) { idx ->
+                cb.onArrowEndEnding(LineEnding.entries[idx])
+            }
+        }
+
+        // 19. SHAPES (ALL 20 shapes, Border/Fill target, 13 colors + None for Fill, Size 1..50, 5 Dash styles, Straight/Cloud border, Opacity)
+        ToolKind.SHAPE -> {
+            var colorTargetIsFill by remember { mutableStateOf(false) }
+            var showShapesMenu by remember { mutableStateOf(false) }
+            if (isPopup) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ShapeKind.entries.forEach { sk ->
+                        OptPill(sk.labelEs, v.shapeKind == sk) { cb.onShapeKind(sk) }
+                    }
+                }
+            } else {
+                Box {
+                    OptPill("Forma: ${v.shapeKind.labelEs} ▾", true) { showShapesMenu = true }
+                    DropdownMenu(expanded = showShapesMenu, onDismissRequest = { showShapesMenu = false }) {
+                        ShapeKind.entries.forEach { sk ->
+                            DropdownMenuItem(
+                                text = { Text(sk.labelEs, fontWeight = if (v.shapeKind == sk) FontWeight.Bold else FontWeight.Normal) },
+                                onClick = { cb.onShapeKind(sk); showShapesMenu = false }
+                            )
+                        }
+                    }
+                }
+            }
+            GroupContainer(isPopup) {
+                OptPill("Borde", !colorTargetIsFill) { colorTargetIsFill = false }
+                OptPill("Relleno", colorTargetIsFill) { colorTargetIsFill = true }
+            }
+            ThreeRowColorGrid(
+                colors = STANDARD_COLORS,
+                selectedColor = if (colorTargetIsFill) v.shapeFillColor else v.penColor,
+                offerNone = colorTargetIsFill,
+                onSelect = { c -> if (colorTargetIsFill) cb.onShapeFillColor(c) else cb.onPenColor(c) },
+                isPopup = isPopup
+            )
+            CompactSliderBlock("Grosor", "${v.penWidth.roundToInt()} pt", v.penWidth, 1f..50f, cb.onPenWidth, fg, isPopup)
+            EnumDropdownPill("Guion", v.shapeDashStyle.labelEs, DashStyle.entries.map { it.labelEs }) { idx ->
+                cb.onShapeDashStyle(DashStyle.entries[idx])
+            }
+            GroupContainer(isPopup) {
+                BorderEdgeStyle.entries.forEach { bs -> OptPill(bs.labelEs, v.shapeBorderStyle == bs) { cb.onShapeBorderStyle(bs) } }
+            }
+            CompactSliderBlock("Opacidad", "${(v.penAlpha * 100).roundToInt()}%", v.penAlpha, 0.1f..1f, cb.onPenAlpha, fg, isPopup)
+        }
+
+        // 20. AI (7 exact action tiles)
+        ToolKind.AI -> {
+            val actions = listOf("Resumen", "Traducción", "Crear imagen", "Quitar fondo", "Borrado generativo", "Transcribir", "Abrir la IA")
+            GroupContainer(isPopup) {
+                actions.forEach { act ->
+                    OptPill(act, act == "Abrir la IA") { cb.onAiAction(act) }
+                }
+            }
+        }
+
+        // 21. MEASURE (Real icons for Distance / Perimeter / Area + Calibrate + Units + Live Readout)
+        ToolKind.MEASURE -> {
+            GroupContainer(isPopup) {
+                OptPill("Ref (1${v.measureUnit})", v.measureMode == MeasureMode.CALIBRATE) { cb.onMeasureMode(MeasureMode.CALIBRATE) }
+                MeasureIconPill(R.drawable.ic_measure_distance, "Distancia", v.measureMode == MeasureMode.DISTANCE) { cb.onMeasureMode(MeasureMode.DISTANCE) }
+                MeasureIconPill(R.drawable.ic_measure_perimeter, "Perímetro", v.measureMode == MeasureMode.PERIMETER) { cb.onMeasureMode(MeasureMode.PERIMETER) }
+                MeasureIconPill(R.drawable.ic_measure_area, "Área", v.measureMode == MeasureMode.AREA) { cb.onMeasureMode(MeasureMode.AREA) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("m", "cm", "mm", "km").forEach { u ->
+                    OptPill(u, v.measureUnit == u) { cb.onMeasureUnit(u) }
+                }
+            }
+            if (v.measureResult != null) {
+                Text(v.measureResult, color = Color(0xFF86EFAC), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            }
+        }
+
+        ToolKind.SCREENSHOT -> {
+            Text("Toca para guardar captura en Imágenes/Screenshots.", color = Color(0xFF9AA3B2), fontSize = 12.sp)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GroupContainer(isPopup: Boolean, content: @Composable () -> Unit) {
+    if (isPopup) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            content()
+        }
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun OptPill(
+    label: String,
+    selected: Boolean,
+    bg: Color = if (selected) Color(0xFF2F5FA8) else Color(0xFF2C323D),
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .height(34.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(bg)
+            .border(1.dp, if (selected) Color(0xFF60A5FA) else Color(0xFF3E4654), RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(label, color = Color.White, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+    }
+}
+
+@Composable
+private fun MeasureIconPill(res: Int, label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .height(36.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(if (selected) Color(0xFF2F5FA8) else Color(0xFF2C323D))
+            .border(1.dp, if (selected) Color(0xFF60A5FA) else Color(0xFF3E4654), RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Image(painter = painterResource(res), contentDescription = label, modifier = Modifier.size(18.dp))
+        Text(label, color = Color.White, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+    }
+}
+
+@Composable
+private fun EnumDropdownPill(
+    prefix: String,
+    currentLabel: String,
+    options: List<String>,
+    onSelectIndex: (Int) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OptPill("$prefix: $currentLabel ▾", false) { expanded = true }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEachIndexed { idx, lbl ->
+                DropdownMenuItem(
+                    text = { Text(lbl, fontSize = 12.sp) },
+                    onClick = { onSelectIndex(idx); expanded = false }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactSliderBlock(
+    caption: String,
+    valueText: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit,
+    fg: Color,
+    isPopup: Boolean
+) {
+    Column(modifier = Modifier.width(if (isPopup) 300.dp else 118.dp)) {
+        Row(
+            modifier = Modifier.width(if (isPopup) 300.dp else 118.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(caption, color = Color(0xFF94A3B8), fontSize = 10.sp)
+            Text(valueText, color = fg, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Slider(
+            value = value.coerceIn(range.start, range.endInclusive),
+            onValueChange = onChange,
+            valueRange = range,
+            modifier = Modifier.height(24.dp)
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ThreeRowColorGrid(
+    colors: List<Int>,
+    selectedColor: Int,
+    offerNone: Boolean,
+    onSelect: (Int) -> Unit,
+    isPopup: Boolean
+) {
+    val all = remember(colors, offerNone) {
+        if (offerNone) listOf(AColor.TRANSPARENT) + colors else colors
+    }
+    if (isPopup) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            all.forEach { c -> SwatchCircle(c, selectedColor == c, 26) { onSelect(c) } }
+        }
+    } else {
+        // Exact UBColorSwatches::setThreeRows() compact 3-row grid!
+        val cols = (all.size + 2) / 3
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            for (r in 0 until 3) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val start = r * cols
+                    val end = minOf(start + cols, all.size)
+                    for (i in start until end) {
+                        val c = all[i]
+                        SwatchCircle(c, selectedColor == c, 18) { onSelect(c) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SwatchCircle(colorInt: Int, selected: Boolean, sizeDp: Int, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(sizeDp.dp)
+            .clip(CircleShape)
+            .background(if (colorInt == AColor.TRANSPARENT) Color(0xFF1E293B) else Color(colorInt))
+            .border(
+                width = if (selected) 2.5.dp else 1.dp,
+                color = if (selected) Color(0xFF60A5FA) else Color(0xFF64748B),
+                shape = CircleShape
+            )
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        if (colorInt == AColor.TRANSPARENT) {
+            Text("∅", color = Color(0xFFF87171), fontSize = (sizeDp - 6).sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun StrokePreviewBox(color: Int, width: Float, alpha: Float) {
+    Box(
+        modifier = Modifier
+            .width(320.dp)
+            .height(44.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color.White)
+            .border(1.dp, Color(0xFF475569), RoundedCornerShape(8.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.width(280.dp).height(34.dp)) {
+            drawLine(
+                color = Color(color).copy(alpha = alpha.coerceIn(0.05f, 1f)),
+                start = Offset(12f, size.height / 2f),
+                end = Offset(size.width - 12f, size.height / 2f),
+                strokeWidth = width.coerceIn(1.5f, 24f),
+                cap = StrokeCap.Round
+            )
+        }
+    }
+}
+
+@Composable
+fun VerticalPenIcon(color: Color, style: PenStyle) {
+    Canvas(modifier = Modifier.size(width = 16.dp, height = 24.dp)) {
+        val w = size.width
+        val h = size.height
+        val tipPath = Path().apply {
+            moveTo(w * 0.5f, 1f)
+            lineTo(w * 0.82f, h * 0.34f)
+            lineTo(w * 0.18f, h * 0.34f)
+            close()
+        }
+        drawPath(tipPath, color = Color(0xFFE2E8F0))
+        val bodyColor = if (color == Color.White) Color(0xFFCBD5E1) else color
+        drawRect(
+            color = bodyColor,
+            topLeft = Offset(w * 0.18f, h * 0.34f),
+            size = Size(w * 0.64f, h * 0.62f)
+        )
+        if (style == PenStyle.FOUNTAIN || style == PenStyle.CALLIGRAPHY) {
+            drawLine(Color.White, Offset(w * 0.5f, 2f), Offset(w * 0.5f, h * 0.3f), strokeWidth = 1.4f)
+        }
+    }
+}

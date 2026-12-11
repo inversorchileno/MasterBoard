@@ -443,12 +443,14 @@ class UbzRepository(private val context: Context) {
                 return
             }
             if (page.background == PageBackground.PLAIN) return
+            val baseAlpha = (page.gridAlpha.coerceIn(0.1f, 1f) * 255).roundToInt()
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = page.gridColor
+                alpha = baseAlpha
                 strokeWidth = (1.2f / zoom).coerceAtLeast(0.8f)
                 style = Paint.Style.STROKE
             }
-            val step = page.gridSize.coerceAtLeast(16f)
+            val step = page.gridSize.coerceAtLeast(12f)
             when (page.background) {
                 PageBackground.GRID -> {
                     var y = step
@@ -462,7 +464,7 @@ class UbzRepository(private val context: Context) {
                         x += step
                     }
                     if (page.intermediateLines) {
-                        paint.alpha = (paint.alpha * 0.45f).roundToInt()
+                        paint.alpha = (baseAlpha * 0.45f).roundToInt()
                         var iy = step / 2f
                         while (iy < page.height) {
                             canvas.drawLine(0f, iy, page.width, iy, paint)
@@ -483,6 +485,7 @@ class UbzRepository(private val context: Context) {
                     }
                     if (page.background == PageBackground.SEYES) {
                         paint.color = 0xFFE57373.toInt()
+                        paint.alpha = baseAlpha
                         canvas.drawLine(step * 2.5f, 0f, step * 2.5f, page.height, paint)
                     }
                 }
@@ -491,44 +494,57 @@ class UbzRepository(private val context: Context) {
         }
 
         private fun drawTemplate(canvas: Canvas, page: BoardPage) {
+            val darkBg = Color.luminance(page.backgroundColor) < 0.35f
             val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFF94A3B8.toInt()
+                color = if (darkBg) 0xFF64748B.toInt() else 0xFF94A3B8.toInt()
                 strokeWidth = 2f
                 style = Paint.Style.STROKE
             }
             val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFF1E293B.toInt()
+                color = if (darkBg) 0xFFF1F5F9.toInt() else 0xFF1E293B.toInt()
                 textSize = 34f
                 isFakeBoldText = true
             }
             val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0xFF475569.toInt()
-                textSize = 22f
+                color = if (darkBg) 0xFFCBD5E1.toInt() else 0xFF475569.toInt()
+                textSize = 20f
                 isFakeBoldText = true
             }
             val margin = 70f
             val w = page.width - margin * 2
             val h = page.height - margin * 2
+            canvas.drawText(page.template.labelEs, margin, margin - 14f, titlePaint)
+
             when (page.template) {
-                org.masterboard.nativeapp.model.TemplateKind.MONTHLY_CALENDAR -> {
-                    canvas.drawText("Calendario mensual", margin, margin - 14f, titlePaint)
-                    val days = listOf("Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom")
-                    val colW = w / 7f
-                    val rowH = (h - 44f) / 5f
-                    days.forEachIndexed { c, d ->
-                        canvas.drawText(d, margin + c * colW + 12f, margin + 30f, labelPaint)
-                    }
-                    for (r in 0..5) {
-                        val y = margin + 44f + r * rowH
-                        canvas.drawLine(margin, y, margin + w, y, linePaint)
-                    }
-                    for (c in 0..7) {
-                        val x = margin + c * colW
-                        canvas.drawLine(x, margin + 44f, x, margin + h, linePaint)
+                org.masterboard.nativeapp.model.TemplateKind.TODO_LIST,
+                org.masterboard.nativeapp.model.TemplateKind.SHOPPING_LIST -> {
+                    val rows = 14
+                    val rowH = h / rows
+                    for (i in 0 until rows) {
+                        val y = margin + i * rowH
+                        canvas.drawRect(margin + 8f, y + 14f, margin + 34f, y + 40f, linePaint)
+                        canvas.drawLine(margin + 50f, y + rowH - 8f, margin + w, y + rowH - 8f, linePaint)
                     }
                 }
-                org.masterboard.nativeapp.model.TemplateKind.WEEKLY_PLANNER -> {
-                    canvas.drawText("Planificador semanal", margin, margin - 14f, titlePaint)
+                org.masterboard.nativeapp.model.TemplateKind.BULLET_LIST -> {
+                    val rows = 14
+                    val rowH = h / rows
+                    val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = labelPaint.color; style = Paint.Style.FILL }
+                    for (i in 0 until rows) {
+                        val y = margin + i * rowH
+                        canvas.drawCircle(margin + 20f, y + rowH * 0.6f, 6f, dotPaint)
+                        canvas.drawLine(margin + 42f, y + rowH - 8f, margin + w, y + rowH - 8f, linePaint)
+                    }
+                }
+                org.masterboard.nativeapp.model.TemplateKind.DAILY_PLANNER -> {
+                    val rowH = h / 14f
+                    for (i in 0 until 14) {
+                        val y = margin + i * rowH
+                        canvas.drawLine(margin, y, margin + w, y, linePaint)
+                        canvas.drawText(String.format(Locale.US, "%02d:00", 8 + i), margin + 6f, y + rowH * 0.65f, labelPaint)
+                    }
+                }
+                org.masterboard.nativeapp.model.TemplateKind.WEEKLY_CALENDAR -> {
                     val days = listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
                     val colW = w / 7f
                     days.forEachIndexed { c, d ->
@@ -538,17 +554,58 @@ class UbzRepository(private val context: Context) {
                         canvas.drawLine(x, margin + 58f, x + colW, margin + 58f, linePaint)
                     }
                 }
-                org.masterboard.nativeapp.model.TemplateKind.DAILY_PLANNER -> {
-                    canvas.drawText("Planificador diario", margin, margin - 14f, titlePaint)
-                    val rowH = h / 14f
-                    for (i in 0 until 14) {
-                        val y = margin + i * rowH
+                org.masterboard.nativeapp.model.TemplateKind.WEEKLY_HOURS -> {
+                    val days = listOf("Hora", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom")
+                    val colW = w / 8f
+                    val rowH = (h - 44f) / 12f
+                    days.forEachIndexed { c, d ->
+                        val x = margin + c * colW
+                        canvas.drawText(d, x + 8f, margin + 30f, labelPaint)
+                        canvas.drawLine(x, margin, x, margin + h, linePaint)
+                    }
+                    canvas.drawLine(margin + w, margin, margin + w, margin + h, linePaint)
+                    for (r in 0..12) {
+                        val y = margin + 44f + r * rowH
                         canvas.drawLine(margin, y, margin + w, y, linePaint)
-                        canvas.drawText(String.format(Locale.US, "%02d:00", 8 + i), margin + 6f, y + rowH * 0.65f, labelPaint)
+                        if (r < 12) canvas.drawText(String.format(Locale.US, "%02d:00", 8 + r), margin + 8f, y + rowH * 0.65f, labelPaint)
                     }
                 }
+                org.masterboard.nativeapp.model.TemplateKind.MONTHLY_CALENDAR -> {
+                    val days = listOf("Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom")
+                    val colW = w / 7f
+                    val rowH = (h - 44f) / 5f
+                    days.forEachIndexed { c, d -> canvas.drawText(d, margin + c * colW + 12f, margin + 30f, labelPaint) }
+                    for (r in 0..5) canvas.drawLine(margin, margin + 44f + r * rowH, margin + w, margin + 44f + r * rowH, linePaint)
+                    for (c in 0..7) canvas.drawLine(margin + c * colW, margin + 44f, margin + c * colW, margin + h, linePaint)
+                }
+                org.masterboard.nativeapp.model.TemplateKind.YEAR_PLANNER -> {
+                    val months = listOf("Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic")
+                    val colW = w / 4f
+                    val rowH = h / 3f
+                    months.forEachIndexed { idx, m ->
+                        val cx = margin + (idx % 4) * colW
+                        val cy = margin + (idx / 4) * rowH
+                        canvas.drawRect(cx + 6f, cy + 6f, cx + colW - 6f, cy + rowH - 6f, linePaint)
+                        canvas.drawText(m, cx + 16f, cy + 36f, labelPaint)
+                        canvas.drawLine(cx + 6f, cy + 48f, cx + colW - 6f, cy + 48f, linePaint)
+                    }
+                }
+                org.masterboard.nativeapp.model.TemplateKind.HABIT_TRACKER -> {
+                    val cols = 16
+                    val rows = 10
+                    val habitW = w * 0.25f
+                    val cellW = (w - habitW) / cols
+                    val rowH = h / rows
+                    canvas.drawText("Hábito", margin + 10f, margin + 34f, labelPaint)
+                    for (c in 0..cols) {
+                        val x = margin + habitW + c * cellW
+                        canvas.drawLine(x, margin, x, margin + h, linePaint)
+                        if (c < cols) canvas.drawText("${c + 1}", x + 8f, margin + 34f, labelPaint)
+                    }
+                    for (r in 0..rows) canvas.drawLine(margin, margin + r * rowH, margin + w, margin + r * rowH, linePaint)
+                    canvas.drawLine(margin, margin, margin, margin + h, linePaint)
+                }
                 org.masterboard.nativeapp.model.TemplateKind.CORNELL_NOTES -> {
-                    canvas.drawText("Notas Cornell", margin, margin - 14f, titlePaint)
                     val cueX = margin + w * 0.28f
                     val sumY = margin + h * 0.78f
                     canvas.drawRect(margin, margin, margin + w, margin + h, linePaint)
@@ -558,16 +615,114 @@ class UbzRepository(private val context: Context) {
                     canvas.drawText("Apuntes", cueX + 14f, margin + 36f, labelPaint)
                     canvas.drawText("Resumen", margin + 14f, sumY + 34f, labelPaint)
                 }
-                org.masterboard.nativeapp.model.TemplateKind.TODO_LIST -> {
-                    canvas.drawText("Lista de tareas", margin, margin - 14f, titlePaint)
-                    val rowH = h / 14f
-                    for (i in 0 until 14) {
-                        val y = margin + i * rowH
-                        canvas.drawRect(margin + 8f, y + 14f, margin + 34f, y + 40f, linePaint)
-                        canvas.drawLine(margin + 50f, y + rowH - 8f, margin + w, y + rowH - 8f, linePaint)
+                org.masterboard.nativeapp.model.TemplateKind.MEETING_NOTES,
+                org.masterboard.nativeapp.model.TemplateKind.LESSON_PLAN -> {
+                    canvas.drawRect(margin, margin, margin + w, margin + h, linePaint)
+                    canvas.drawLine(margin, margin + 120f, margin + w, margin + 120f, linePaint)
+                    canvas.drawLine(margin, margin + h * 0.72f, margin + w, margin + h * 0.72f, linePaint)
+                    canvas.drawText(if (page.template == org.masterboard.nativeapp.model.TemplateKind.MEETING_NOTES) "Fecha / Asistentes / Tema" else "Objetivo / Curso / Fecha", margin + 14f, margin + 36f, labelPaint)
+                    canvas.drawText("Desarrollo", margin + 14f, margin + 156f, labelPaint)
+                    canvas.drawText(if (page.template == org.masterboard.nativeapp.model.TemplateKind.MEETING_NOTES) "Acuerdos y tareas" else "Evaluación / Cierre", margin + 14f, margin + h * 0.72f + 34f, labelPaint)
+                }
+                org.masterboard.nativeapp.model.TemplateKind.DOT_GRID -> {
+                    val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = linePaint.color; style = Paint.Style.FILL }
+                    var y = margin
+                    while (y <= margin + h) {
+                        var x = margin
+                        while (x <= margin + w) {
+                            canvas.drawCircle(x, y, 2.5f, dotPaint)
+                            x += 36f
+                        }
+                        y += 36f
                     }
                 }
-                else -> Unit
+                org.masterboard.nativeapp.model.TemplateKind.HANDWRITING -> {
+                    val dash = Paint(linePaint).apply { pathEffect = android.graphics.DashPathEffect(floatArrayOf(10f, 8f), 0f) }
+                    val band = 90f
+                    var y = margin + 20f
+                    while (y + band < margin + h) {
+                        canvas.drawLine(margin, y, margin + w, y, linePaint)
+                        canvas.drawLine(margin, y + band * 0.45f, margin + w, y + band * 0.45f, dash)
+                        canvas.drawLine(margin, y + band * 0.85f, margin + w, y + band * 0.85f, linePaint)
+                        y += band + 24f
+                    }
+                }
+                org.masterboard.nativeapp.model.TemplateKind.GRAPH_PAPER -> {
+                    val thin = Paint(linePaint).apply { strokeWidth = 0.8f; alpha = 120 }
+                    var x = margin
+                    var idx = 0
+                    while (x <= margin + w) {
+                        canvas.drawLine(x, margin, x, margin + h, if (idx % 5 == 0) linePaint else thin)
+                        x += 20f; idx++
+                    }
+                    var y = margin
+                    idx = 0
+                    while (y <= margin + h) {
+                        canvas.drawLine(margin, y, margin + w, y, if (idx % 5 == 0) linePaint else thin)
+                        y += 20f; idx++
+                    }
+                }
+                org.masterboard.nativeapp.model.TemplateKind.MUSIC_STAFF -> {
+                    var y = margin + 20f
+                    while (y + 80f < margin + h) {
+                        for (l in 0 until 5) canvas.drawLine(margin, y + l * 16f, margin + w, y + l * 16f, linePaint)
+                        y += 140f
+                    }
+                }
+                org.masterboard.nativeapp.model.TemplateKind.ATTENDANCE,
+                org.masterboard.nativeapp.model.TemplateKind.GRADEBOOK -> {
+                    val cols = 10
+                    val rows = 16
+                    val nameW = w * 0.3f
+                    val colW = (w - nameW) / cols
+                    val rowH = h / rows
+                    canvas.drawText("Nombre", margin + 10f, margin + 32f, labelPaint)
+                    for (c in 0..cols) {
+                        val x = margin + nameW + c * colW
+                        canvas.drawLine(x, margin, x, margin + h, linePaint)
+                    }
+                    for (r in 0..rows) canvas.drawLine(margin, margin + r * rowH, margin + w, margin + r * rowH, linePaint)
+                    canvas.drawLine(margin, margin, margin, margin + h, linePaint)
+                }
+                org.masterboard.nativeapp.model.TemplateKind.TWO_COLUMNS -> {
+                    canvas.drawRect(margin, margin, margin + w, margin + h, linePaint)
+                    canvas.drawLine(margin + w * 0.5f, margin, margin + w * 0.5f, margin + h, linePaint)
+                    canvas.drawLine(margin, margin + 54f, margin + w, margin + 54f, linePaint)
+                    canvas.drawText("Columna 1", margin + 14f, margin + 36f, labelPaint)
+                    canvas.drawText("Columna 2", margin + w * 0.5f + 14f, margin + 36f, labelPaint)
+                }
+                org.masterboard.nativeapp.model.TemplateKind.MIND_MAP -> {
+                    val cx = margin + w * 0.5f
+                    val cy = margin + h * 0.5f
+                    canvas.drawOval(cx - 130f, cy - 65f, cx + 130f, cy + 65f, linePaint)
+                    canvas.drawText("Idea central", cx - 58f, cy + 8f, labelPaint)
+                    val angles = listOf(-145.0, -35.0, 35.0, 145.0, -90.0, 90.0)
+                    for (deg in angles) {
+                        val rad = Math.toRadians(deg)
+                        val sx = cx + 130f * kotlin.math.cos(rad).toFloat()
+                        val sy = cy + 65f * kotlin.math.sin(rad).toFloat()
+                        val ex = cx + 380f * kotlin.math.cos(rad).toFloat()
+                        val ey = cy + 240f * kotlin.math.sin(rad).toFloat()
+                        canvas.drawLine(sx, sy, ex, ey, linePaint)
+                        canvas.drawOval(ex - 90f, ey - 40f, ex + 90f, ey + 40f, linePaint)
+                    }
+                }
+                org.masterboard.nativeapp.model.TemplateKind.STORYBOARD -> {
+                    val cols = 3
+                    val rows = 2
+                    val cellW = (w - 40f) / cols
+                    val cellH = (h - 30f) / rows
+                    for (r in 0 until rows) {
+                        for (c in 0 until cols) {
+                            val x = margin + c * (cellW + 20f)
+                            val y = margin + r * (cellH + 30f)
+                            canvas.drawRect(x, y, x + cellW, y + cellH * 0.72f, linePaint)
+                            canvas.drawLine(x, y + cellH * 0.85f, x + cellW, y + cellH * 0.85f, linePaint)
+                            canvas.drawLine(x, y + cellH, x + cellW, y + cellH, linePaint)
+                        }
+                    }
+                }
+                org.masterboard.nativeapp.model.TemplateKind.NONE -> Unit
             }
         }
 
@@ -587,14 +742,25 @@ class UbzRepository(private val context: Context) {
             for (t in page.texts) {
                 textPaint.color = t.color
                 textPaint.textSize = t.fontSizeSp * 1.4f
-                textPaint.isFakeBoldText = t.bold
+                val baseTypeface = when (t.fontFamily) {
+                    "Serif" -> android.graphics.Typeface.SERIF
+                    "Monospace" -> android.graphics.Typeface.MONOSPACE
+                    else -> android.graphics.Typeface.SANS_SERIF
+                }
+                val styleInt = when {
+                    t.bold && t.italic -> android.graphics.Typeface.BOLD_ITALIC
+                    t.bold -> android.graphics.Typeface.BOLD
+                    t.italic -> android.graphics.Typeface.ITALIC
+                    else -> android.graphics.Typeface.NORMAL
+                }
+                textPaint.typeface = android.graphics.Typeface.create(baseTypeface, styleInt)
                 var curY = t.y
                 for (line in t.text.split("\n")) {
                     canvas.drawText(line, t.x, curY, textPaint)
                     curY += textPaint.textSize * 1.25f
                 }
             }
-            textPaint.isFakeBoldText = false
+            textPaint.typeface = android.graphics.Typeface.DEFAULT
             for (n in page.notes) {
                 val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = n.backgroundColor }
                 val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -606,7 +772,7 @@ class UbzRepository(private val context: Context) {
                 val noteH = 150f
                 canvas.drawRoundRect(n.x, n.y, n.x + noteW, n.y + noteH, 12f, 12f, bgPaint)
                 canvas.drawRoundRect(n.x, n.y, n.x + noteW, n.y + noteH, 12f, 12f, borderPaint)
-                textPaint.color = 0xFF1F2937.toInt()
+                textPaint.color = if (Color.luminance(n.backgroundColor) < 0.35f) Color.WHITE else 0xFF1F2937.toInt()
                 textPaint.textSize = 22f
                 var cy = n.y + 34f
                 for (line in n.text.split("\n").take(4)) {
@@ -615,6 +781,16 @@ class UbzRepository(private val context: Context) {
                 }
             }
             for (st in page.stamps) {
+                if (st.imagePath != null && File(st.imagePath).exists()) {
+                    val bmp = runCatching { android.graphics.BitmapFactory.decodeFile(st.imagePath) }.getOrNull()
+                    if (bmp != null) {
+                        val sw = 180f * st.size
+                        val sh = sw * (bmp.height.toFloat() / bmp.width.coerceAtLeast(1))
+                        canvas.drawBitmap(bmp, null, android.graphics.RectF(st.x - sw / 2f, st.y - sh / 2f, st.x + sw / 2f, st.y + sh / 2f), null)
+                        bmp.recycle()
+                        continue
+                    }
+                }
                 canvas.save()
                 canvas.translate(st.x, st.y)
                 canvas.rotate(-12f)
@@ -625,13 +801,13 @@ class UbzRepository(private val context: Context) {
                 }
                 val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = st.color
-                    textSize = 32f * st.size
+                    textSize = 30f * st.size
                     isFakeBoldText = true
                 }
                 val tw = tp.measureText(st.label)
                 val padX = 18f * st.size
                 val padY = 14f * st.size
-                canvas.drawRoundRect(-tw * 0.5f - padX, -28f * st.size - padY, tw * 0.5f + padX, padY, 10f, 10f, border)
+                canvas.drawRoundRect(-tw * 0.5f - padX, -26f * st.size - padY, tw * 0.5f + padX, padY, 10f, 10f, border)
                 canvas.drawText(st.label, -tw * 0.5f, 0f, tp)
                 canvas.restore()
             }
@@ -641,7 +817,7 @@ class UbzRepository(private val context: Context) {
             }
             if (showComments) {
                 for (cm in page.comments) {
-                    val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF59E0B.toInt() }
+                    val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF16A34A.toInt() }
                     canvas.drawCircle(cm.x, cm.y, 18f, bg)
                     textPaint.color = Color.WHITE
                     textPaint.textSize = 20f
@@ -669,11 +845,11 @@ class UbzRepository(private val context: Context) {
             paint.color = stroke.color
             paint.alpha = (stroke.alpha * 255).roundToInt().coerceIn(10, 255)
             paint.strokeWidth = when (stroke.style) {
-                PenStyle.MARKER -> stroke.width * 1.8f
+                PenStyle.MARKER -> stroke.width * 1.6f
                 PenStyle.CALLIGRAPHY -> stroke.width * 1.4f
                 else -> stroke.width
             }
-            paint.strokeCap = if (stroke.style == PenStyle.CALLIGRAPHY || stroke.isHighlighter) {
+            paint.strokeCap = if (stroke.chiselTip || stroke.style == PenStyle.CALLIGRAPHY) {
                 Paint.Cap.SQUARE
             } else {
                 Paint.Cap.ROUND
@@ -698,71 +874,214 @@ class UbzRepository(private val context: Context) {
             canvas.drawPath(path, paint)
         }
 
-        fun drawShape(canvas: Canvas, shape: ShapeItem) {
-            val left = minOf(shape.startX, shape.endX)
-            val top = minOf(shape.startY, shape.endY)
-            val right = maxOf(shape.startX, shape.endX)
-            val bottom = maxOf(shape.startY, shape.endY)
+        private fun buildShapePath(shape: ShapeItem): Path {
+            val l = minOf(shape.startX, shape.endX)
+            val t = minOf(shape.startY, shape.endY)
+            val r = maxOf(shape.startX, shape.endX)
+            val b = maxOf(shape.startY, shape.endY)
+            val w = (r - l).coerceAtLeast(1f)
+            val h = (b - t).coerceAtLeast(1f)
+            val cx = (l + r) * 0.5f
+            val cy = (t + b) * 0.5f
+            val p = Path()
 
-            if (shape.fillColor != Color.TRANSPARENT) {
-                val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = shape.fillColor
-                    style = Paint.Style.FILL
+            fun regularPoly(sides: Int, startDeg: Double = -90.0) {
+                for (i in 0 until sides) {
+                    val rad = Math.toRadians(startDeg + 360.0 * i / sides)
+                    val px = cx + (w * 0.5f) * kotlin.math.cos(rad).toFloat()
+                    val py = cy + (h * 0.5f) * kotlin.math.sin(rad).toFloat()
+                    if (i == 0) p.moveTo(px, py) else p.lineTo(px, py)
                 }
-                when (shape.kind) {
-                    ShapeKind.RECTANGLE -> canvas.drawRect(left, top, right, bottom, fill)
-                    ShapeKind.ELLIPSE -> canvas.drawOval(left, top, right, bottom, fill)
-                    ShapeKind.TRIANGLE -> {
-                        val tri = Path().apply {
-                            moveTo((left + right) * 0.5f, top)
-                            lineTo(right, bottom)
-                            lineTo(left, bottom)
-                            close()
-                        }
-                        canvas.drawPath(tri, fill)
-                    }
-                    else -> Unit
+                p.close()
+            }
+
+            fun starPoly(points: Int) {
+                for (i in 0 until points * 2) {
+                    val rad = Math.toRadians(-90.0 + 180.0 * i / points)
+                    val mult = if (i % 2 == 0) 0.5f else 0.22f
+                    val px = cx + w * mult * kotlin.math.cos(rad).toFloat()
+                    val py = cy + h * mult * kotlin.math.sin(rad).toFloat()
+                    if (i == 0) p.moveTo(px, py) else p.lineTo(px, py)
+                }
+                p.close()
+            }
+
+            when (shape.kind) {
+                ShapeKind.LINE, ShapeKind.POLYLINE -> {
+                    p.moveTo(shape.startX, shape.startY)
+                    p.lineTo(shape.endX, shape.endY)
+                }
+                ShapeKind.ELLIPSE -> p.addOval(l, t, r, b, Path.Direction.CW)
+                ShapeKind.RECTANGLE -> p.addRect(l, t, r, b, Path.Direction.CW)
+                ShapeKind.PARALLELOGRAM -> {
+                    val skew = w * 0.2f
+                    p.moveTo(l + skew, t); p.lineTo(r, t); p.lineTo(r - skew, b); p.lineTo(l, b); p.close()
+                }
+                ShapeKind.TRIANGLE -> {
+                    p.moveTo(cx, t); p.lineTo(r, b); p.lineTo(l, b); p.close()
+                }
+                ShapeKind.RIGHT_TRIANGLE -> {
+                    p.moveTo(l, t); p.lineTo(r, b); p.lineTo(l, b); p.close()
+                }
+                ShapeKind.DIAMOND -> {
+                    p.moveTo(cx, t); p.lineTo(r, cy); p.lineTo(cx, b); p.lineTo(l, cy); p.close()
+                }
+                ShapeKind.PENTAGON -> regularPoly(5)
+                ShapeKind.HEXAGON -> regularPoly(6, 0.0)
+                ShapeKind.ARROW_RIGHT -> {
+                    p.moveTo(l, t + h * 0.28f); p.lineTo(l + w * 0.58f, t + h * 0.28f); p.lineTo(l + w * 0.58f, t)
+                    p.lineTo(r, cy); p.lineTo(l + w * 0.58f, b); p.lineTo(l + w * 0.58f, b - h * 0.28f)
+                    p.lineTo(l, b - h * 0.28f); p.close()
+                }
+                ShapeKind.ARROW_LEFT -> {
+                    p.moveTo(r, t + h * 0.28f); p.lineTo(l + w * 0.42f, t + h * 0.28f); p.lineTo(l + w * 0.42f, t)
+                    p.lineTo(l, cy); p.lineTo(l + w * 0.42f, b); p.lineTo(l + w * 0.42f, b - h * 0.28f)
+                    p.lineTo(r, b - h * 0.28f); p.close()
+                }
+                ShapeKind.ARROW_UP -> {
+                    p.moveTo(l + w * 0.28f, b); p.lineTo(l + w * 0.28f, t + h * 0.42f); p.lineTo(l, t + h * 0.42f)
+                    p.lineTo(cx, t); p.lineTo(r, t + h * 0.42f); p.lineTo(r - w * 0.28f, t + h * 0.42f)
+                    p.lineTo(r - w * 0.28f, b); p.close()
+                }
+                ShapeKind.ARROW_DOWN -> {
+                    p.moveTo(l + w * 0.28f, t); p.lineTo(l + w * 0.28f, b - h * 0.42f); p.lineTo(l, b - h * 0.42f)
+                    p.lineTo(cx, b); p.lineTo(r, b - h * 0.42f); p.lineTo(r - w * 0.28f, b - h * 0.42f)
+                    p.lineTo(r - w * 0.28f, t); p.close()
+                }
+                ShapeKind.STAR_4 -> starPoly(4)
+                ShapeKind.STAR_5 -> starPoly(5)
+                ShapeKind.STAR_6 -> starPoly(6)
+                ShapeKind.CALLOUT_RECT -> {
+                    val bodyB = t + h * 0.78f
+                    p.addRoundRect(l, t, r, bodyB, 14f, 14f, Path.Direction.CW)
+                    p.moveTo(l + w * 0.22f, bodyB); p.lineTo(l + w * 0.14f, b); p.lineTo(l + w * 0.40f, bodyB)
+                }
+                ShapeKind.CALLOUT_OVAL -> {
+                    val bodyB = t + h * 0.78f
+                    p.addOval(l, t, r, bodyB, Path.Direction.CW)
+                    p.moveTo(l + w * 0.25f, bodyB - h * 0.06f); p.lineTo(l + w * 0.12f, b); p.lineTo(l + w * 0.42f, bodyB)
+                }
+                ShapeKind.CLOUD -> {
+                    p.addCircle(l + w * 0.28f, cy + h * 0.08f, minOf(w, h) * 0.28f, Path.Direction.CW)
+                    p.addCircle(cx, cy - h * 0.12f, minOf(w, h) * 0.34f, Path.Direction.CW)
+                    p.addCircle(r - w * 0.28f, cy + h * 0.08f, minOf(w, h) * 0.28f, Path.Direction.CW)
+                    p.addRoundRect(l + w * 0.14f, cy - h * 0.02f, r - w * 0.14f, b - h * 0.12f, 24f, 24f, Path.Direction.CW)
                 }
             }
+            return p
+        }
+
+        private fun drawLineEnding(
+            canvas: Canvas,
+            tipX: Float,
+            tipY: Float,
+            angleRad: Double,
+            ending: org.masterboard.nativeapp.model.LineEnding,
+            strokeWidth: Float,
+            strokePaint: Paint
+        ) {
+            if (ending == org.masterboard.nativeapp.model.LineEnding.NONE) return
+            val sz = (strokeWidth * 4.2f).coerceAtLeast(16f)
+            val fillPaint = Paint(strokePaint).apply { style = Paint.Style.FILL; pathEffect = null }
+            val cleanStroke = Paint(strokePaint).apply { pathEffect = null }
+            when (ending) {
+                org.masterboard.nativeapp.model.LineEnding.OPEN_ARROW -> {
+                    val spread = Math.toRadians(28.0)
+                    val x1 = tipX - sz * kotlin.math.cos(angleRad - spread).toFloat()
+                    val y1 = tipY - sz * kotlin.math.sin(angleRad - spread).toFloat()
+                    val x2 = tipX - sz * kotlin.math.cos(angleRad + spread).toFloat()
+                    val y2 = tipY - sz * kotlin.math.sin(angleRad + spread).toFloat()
+                    canvas.drawLine(tipX, tipY, x1, y1, cleanStroke)
+                    canvas.drawLine(tipX, tipY, x2, y2, cleanStroke)
+                }
+                org.masterboard.nativeapp.model.LineEnding.CLOSED_ARROW -> {
+                    val spread = Math.toRadians(26.0)
+                    val path = Path().apply {
+                        moveTo(tipX, tipY)
+                        lineTo(tipX - sz * kotlin.math.cos(angleRad - spread).toFloat(), tipY - sz * kotlin.math.sin(angleRad - spread).toFloat())
+                        lineTo(tipX - sz * kotlin.math.cos(angleRad + spread).toFloat(), tipY - sz * kotlin.math.sin(angleRad + spread).toFloat())
+                        close()
+                    }
+                    canvas.drawPath(path, fillPaint)
+                }
+                org.masterboard.nativeapp.model.LineEnding.CIRCLE -> {
+                    canvas.drawCircle(tipX, tipY, sz * 0.42f, fillPaint)
+                }
+                org.masterboard.nativeapp.model.LineEnding.SQUARE -> {
+                    val r = sz * 0.4f
+                    canvas.drawRect(tipX - r, tipY - r, tipX + r, tipY + r, fillPaint)
+                }
+                org.masterboard.nativeapp.model.LineEnding.DIAMOND -> {
+                    val r = sz * 0.5f
+                    val path = Path().apply {
+                        moveTo(tipX, tipY - r); lineTo(tipX + r, tipY); lineTo(tipX, tipY + r); lineTo(tipX - r, tipY); close()
+                    }
+                    canvas.drawPath(path, fillPaint)
+                }
+                org.masterboard.nativeapp.model.LineEnding.NONE -> Unit
+            }
+        }
+
+        fun drawShape(canvas: Canvas, shape: ShapeItem) {
+            val alphaByte = (shape.alpha.coerceIn(0.05f, 1f) * 255).roundToInt()
+            val path = buildShapePath(shape)
+            val isLineLike = shape.kind == ShapeKind.LINE || shape.kind == ShapeKind.POLYLINE
+
+            if (!isLineLike && shape.fillColor != Color.TRANSPARENT) {
+                val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = shape.fillColor
+                    alpha = alphaByte
+                    style = Paint.Style.FILL
+                }
+                canvas.drawPath(path, fill)
+            }
+
+            val effectiveDash = if (shape.dashStyle != org.masterboard.nativeapp.model.DashStyle.SOLID) shape.dashStyle
+            else if (shape.dashed) org.masterboard.nativeapp.model.DashStyle.SHORT_DASH
+            else org.masterboard.nativeapp.model.DashStyle.SOLID
 
             val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = shape.strokeColor
+                alpha = alphaByte
                 strokeWidth = shape.strokeWidth
                 style = Paint.Style.STROKE
                 strokeCap = Paint.Cap.ROUND
                 strokeJoin = Paint.Join.ROUND
-                if (shape.dashed) {
-                    pathEffect = android.graphics.DashPathEffect(floatArrayOf(14f, 10f), 0f)
+                pathEffect = when {
+                    shape.borderStyle == org.masterboard.nativeapp.model.BorderEdgeStyle.CLOUD && !isLineLike ->
+                        android.graphics.DashPathEffect(floatArrayOf(18f, 6f), 0f)
+                    effectiveDash == org.masterboard.nativeapp.model.DashStyle.DOTTED ->
+                        android.graphics.DashPathEffect(floatArrayOf(3f, 10f), 0f)
+                    effectiveDash == org.masterboard.nativeapp.model.DashStyle.SHORT_DASH ->
+                        android.graphics.DashPathEffect(floatArrayOf(14f, 10f), 0f)
+                    effectiveDash == org.masterboard.nativeapp.model.DashStyle.LONG_DASH ->
+                        android.graphics.DashPathEffect(floatArrayOf(28f, 14f), 0f)
+                    effectiveDash == org.masterboard.nativeapp.model.DashStyle.DASH_DOT ->
+                        android.graphics.DashPathEffect(floatArrayOf(20f, 8f, 4f, 8f), 0f)
+                    else -> null
                 }
             }
-            when (shape.kind) {
-                ShapeKind.RECTANGLE -> canvas.drawRect(left, top, right, bottom, stroke)
-                ShapeKind.ELLIPSE -> canvas.drawOval(left, top, right, bottom, stroke)
-                ShapeKind.TRIANGLE -> {
-                    val tri = Path().apply {
-                        moveTo((left + right) * 0.5f, top)
-                        lineTo(right, bottom)
-                        lineTo(left, bottom)
-                        close()
-                    }
-                    canvas.drawPath(tri, stroke)
+
+            if (isLineLike && shape.tapered) {
+                val angle = kotlin.math.atan2((shape.endY - shape.startY).toDouble(), (shape.endX - shape.startX).toDouble())
+                val perpX = -kotlin.math.sin(angle).toFloat() * (shape.strokeWidth * 0.85f)
+                val perpY = kotlin.math.cos(angle).toFloat() * (shape.strokeWidth * 0.85f)
+                val taperedPath = Path().apply {
+                    moveTo(shape.startX, shape.startY)
+                    lineTo(shape.endX + perpX, shape.endY + perpY)
+                    lineTo(shape.endX - perpX, shape.endY - perpY)
+                    close()
                 }
-                ShapeKind.LINE -> canvas.drawLine(shape.startX, shape.startY, shape.endX, shape.endY, stroke)
-                ShapeKind.ARROW -> {
-                    canvas.drawLine(shape.startX, shape.startY, shape.endX, shape.endY, stroke)
-                    val angle = kotlin.math.atan2(
-                        (shape.endY - shape.startY).toDouble(),
-                        (shape.endX - shape.startX).toDouble()
-                    )
-                    val headLen = (shape.strokeWidth * 4.5f).coerceAtLeast(18f)
-                    val spread = Math.toRadians(28.0)
-                    val ax1 = shape.endX - headLen * kotlin.math.cos(angle - spread).toFloat()
-                    val ay1 = shape.endY - headLen * kotlin.math.sin(angle - spread).toFloat()
-                    val ax2 = shape.endX - headLen * kotlin.math.cos(angle + spread).toFloat()
-                    val ay2 = shape.endY - headLen * kotlin.math.sin(angle + spread).toFloat()
-                    canvas.drawLine(shape.endX, shape.endY, ax1, ay1, stroke)
-                    canvas.drawLine(shape.endX, shape.endY, ax2, ay2, stroke)
-                }
+                val tf = Paint(stroke).apply { style = Paint.Style.FILL; pathEffect = null }
+                canvas.drawPath(taperedPath, tf)
+            } else {
+                canvas.drawPath(path, stroke)
+            }
+
+            if (isLineLike) {
+                val angle = kotlin.math.atan2((shape.endY - shape.startY).toDouble(), (shape.endX - shape.startX).toDouble())
+                drawLineEnding(canvas, shape.endX, shape.endY, angle, shape.endEnding, shape.strokeWidth, stroke)
+                drawLineEnding(canvas, shape.startX, shape.startY, angle + Math.PI, shape.startEnding, shape.strokeWidth, stroke)
             }
         }
     }

@@ -49,13 +49,27 @@ class GpuBoardView(context: Context) : View(context) {
 
     var activeTool: ToolKind = ToolKind.PEN
     var penStyle: PenStyle = PenStyle.BALLPOINT
-    var penColor: Int = 0xFF111827.toInt()
+    var penColor: Int = 0xFF000000.toInt()
     var penWidth: Float = 5f
     var penAlpha: Float = 1f
+    var recognizeShapes: Boolean = false
+    var eraserMode: org.masterboard.nativeapp.model.EraserMode = org.masterboard.nativeapp.model.EraserMode.WHOLE
+    var markerChiselTip: Boolean = false
     var laserColor: Int = 0xFFFF2828.toInt()
+    var laserMode: org.masterboard.nativeapp.model.LaserMode = org.masterboard.nativeapp.model.LaserMode.TRAIL
+    var laserEffect: org.masterboard.nativeapp.model.LaserEffect = org.masterboard.nativeapp.model.LaserEffect.STANDARD
+    var laserWidth: Float = 6f
+    var laserAlpha: Float = 1f
+    var selectorMode: org.masterboard.nativeapp.model.SelectorMode = org.masterboard.nativeapp.model.SelectorMode.ARROW
+    var stampRemoveMode: Boolean = false
     var shapeKind: ShapeKind = ShapeKind.RECTANGLE
     var shapeFillColor: Int = Color.TRANSPARENT
     var shapeDashed: Boolean = false
+    var shapeDashStyle: org.masterboard.nativeapp.model.DashStyle = org.masterboard.nativeapp.model.DashStyle.SOLID
+    var shapeBorderStyle: org.masterboard.nativeapp.model.BorderEdgeStyle = org.masterboard.nativeapp.model.BorderEdgeStyle.STRAIGHT
+    var arrowStartEnding: org.masterboard.nativeapp.model.LineEnding = org.masterboard.nativeapp.model.LineEnding.NONE
+    var arrowEndEnding: org.masterboard.nativeapp.model.LineEnding = org.masterboard.nativeapp.model.LineEnding.CLOSED_ARROW
+    var arrowTapered: Boolean = false
     var penOnly: Boolean = false
     var canvasLocked: Boolean = false
     var showRulers: Boolean = false
@@ -100,6 +114,7 @@ class GpuBoardView(context: Context) : View(context) {
             invalidate()
         }
     private var selectionRect: RectF? = null
+    private val lassoPoints = mutableListOf<PointF>()
 
     // Viewport transform
     var zoom: Float = 1f
@@ -114,6 +129,8 @@ class GpuBoardView(context: Context) : View(context) {
     var onStrokeCommitted: ((StrokeItem) -> Unit)? = null
     var onShapeCommitted: ((ShapeItem) -> Unit)? = null
     var onEraseStrokeIds: ((Set<String>) -> Unit)? = null
+    var onReplaceStrokes: ((List<StrokeItem>) -> Unit)? = null
+    var onRemoveStampId: ((String) -> Unit)? = null
     var onTapForText: ((Float, Float) -> Unit)? = null
     var onTapForNote: ((Float, Float) -> Unit)? = null
     var onTapForStamp: ((Float, Float) -> Unit)? = null
@@ -377,10 +394,11 @@ class GpuBoardView(context: Context) : View(context) {
                             val stroke = StrokeItem(
                                 points = activeStrokePoints.toList(),
                                 color = penColor,
-                                width = if (isHl) maxOf(penWidth * 2.5f, 18f) else penWidth,
-                                alpha = if (isHl) 0.35f else penAlpha,
+                                width = if (isHl) maxOf(penWidth, 16f) else penWidth,
+                                alpha = if (effectiveTool == ToolKind.HIGHLIGHT) penAlpha.coerceAtMost(0.55f) else penAlpha,
                                 style = if (isHl) PenStyle.MARKER else penStyle,
-                                isHighlighter = isHl
+                                isHighlighter = isHl,
+                                chiselTip = effectiveTool == ToolKind.MARKER && markerChiselTip
                             )
                             onStrokeCommitted?.invoke(stroke)
                         }
@@ -394,12 +412,41 @@ class GpuBoardView(context: Context) : View(context) {
 
             ToolKind.ERASER -> {
                 if (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_MOVE) {
-                    val radius = (penWidth * 3f).coerceAtLeast(22f) / zoom
-                    val hitIds = page.strokes.filter { s ->
-                        s.points.any { hypot((it.x - pt.x).toDouble(), (it.y - pt.y).toDouble()) <= radius }
-                    }.map { it.id }.toSet()
-                    if (hitIds.isNotEmpty()) {
-                        onEraseStrokeIds?.invoke(hitIds)
+                    val radius = (penWidth * 3f).coerceAtLeast(18f) / zoom
+                    if (eraserMode == org.masterboard.nativeapp.model.EraserMode.WHOLE) {
+                        val hitIds = page.strokes.filter { s ->
+                            s.points.any { hypot((it.x - pt.x).toDouble(), (it.y - pt.y).toDouble()) <= radius }
+                        }.map { it.id }.toSet()
+                        if (hitIds.isNotEmpty()) {
+                            onEraseStrokeIds?.invoke(hitIds)
+                        }
+                    } else {
+                        // Partial eraser: split touched strokes around the eraser circle
+                        var changed = false
+                        val nextStrokes = mutableListOf<StrokeItem>()
+                        for (s in page.strokes) {
+                            val anyHit = s.points.any { hypot((it.x - pt.x).toDouble(), (it.y - pt.y).toDouble()) <= radius }
+                            if (!anyHit) {
+                                nextStrokes.add(s)
+                            } else {
+                                changed = true
+                                var segment = mutableListOf<StrokePoint>()
+                                for (sp in s.points) {
+                                    if (hypot((sp.x - pt.x).toDouble(), (sp.y - pt.y).toDouble()) <= radius) {
+                                        if (segment.size >= 2) {
+                                            nextStrokes.add(s.copy(id = java.util.UUID.randomUUID().toString(), points = segment.toList()))
+                                        }
+                                        segment = mutableListOf()
+                                    } else {
+                                        segment.add(sp)
+                                    }
+                                }
+                                if (segment.size >= 2) {
+                                    nextStrokes.add(s.copy(id = java.util.UUID.randomUUID().toString(), points = segment.toList()))
+                                }
+                            }
+                        }
+                        if (changed) onReplaceStrokes?.invoke(nextStrokes)
                     }
                 }
                 return true
@@ -407,7 +454,7 @@ class GpuBoardView(context: Context) : View(context) {
 
             ToolKind.SHAPE, ToolKind.ARROW, ToolKind.UNDERLINE -> {
                 val kind = when (effectiveTool) {
-                    ToolKind.ARROW -> ShapeKind.ARROW
+                    ToolKind.ARROW -> ShapeKind.LINE
                     ToolKind.UNDERLINE -> ShapeKind.LINE
                     else -> shapeKind
                 }
@@ -420,10 +467,15 @@ class GpuBoardView(context: Context) : View(context) {
                             endX = pt.x,
                             endY = pt.y,
                             strokeColor = penColor,
-                            strokeWidth = if (effectiveTool == ToolKind.UNDERLINE) maxOf(penWidth, 4f) else penWidth,
+                            strokeWidth = if (effectiveTool == ToolKind.UNDERLINE) maxOf(penWidth, 3f) else penWidth,
                             fillColor = if (effectiveTool == ToolKind.SHAPE) shapeFillColor else Color.TRANSPARENT,
-                            alpha = penAlpha,
-                            dashed = effectiveTool == ToolKind.SHAPE && shapeDashed
+                            alpha = if (effectiveTool == ToolKind.UNDERLINE) 1f else penAlpha,
+                            dashed = shapeDashed,
+                            dashStyle = if (effectiveTool == ToolKind.UNDERLINE) org.masterboard.nativeapp.model.DashStyle.SOLID else shapeDashStyle,
+                            borderStyle = if (effectiveTool == ToolKind.SHAPE) shapeBorderStyle else org.masterboard.nativeapp.model.BorderEdgeStyle.STRAIGHT,
+                            startEnding = if (effectiveTool == ToolKind.ARROW) arrowStartEnding else org.masterboard.nativeapp.model.LineEnding.NONE,
+                            endEnding = if (effectiveTool == ToolKind.ARROW) arrowEndEnding else org.masterboard.nativeapp.model.LineEnding.NONE,
+                            tapered = effectiveTool == ToolKind.ARROW && arrowTapered
                         )
                         invalidate()
                     }
@@ -456,7 +508,16 @@ class GpuBoardView(context: Context) : View(context) {
             }
 
             ToolKind.STAMP -> {
-                if (event.actionMasked == MotionEvent.ACTION_UP) onTapForStamp?.invoke(pt.x, pt.y)
+                if (event.actionMasked == MotionEvent.ACTION_UP) {
+                    if (stampRemoveMode) {
+                        val hit = page.stamps.lastOrNull { st ->
+                            hypot((st.x - pt.x).toDouble(), (st.y - pt.y).toDouble()) <= 110.0 * st.size
+                        }
+                        if (hit != null) onRemoveStampId?.invoke(hit.id)
+                    } else {
+                        onTapForStamp?.invoke(pt.x, pt.y)
+                    }
+                }
                 return true
             }
 
@@ -481,6 +542,35 @@ class GpuBoardView(context: Context) : View(context) {
             }
 
             ToolKind.SELECTOR -> {
+                if (selectorMode == org.masterboard.nativeapp.model.SelectorMode.LASSO) {
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            lassoPoints.clear()
+                            lassoPoints.add(PointF(pt.x, pt.y))
+                            invalidate()
+                        }
+                        MotionEvent.ACTION_MOVE -> {
+                            lassoPoints.add(PointF(pt.x, pt.y))
+                            invalidate()
+                        }
+                        MotionEvent.ACTION_UP -> {
+                            if (lassoPoints.size >= 3) {
+                                val minX = lassoPoints.minOf { it.x }
+                                val maxX = lassoPoints.maxOf { it.x }
+                                val minY = lassoPoints.minOf { it.y }
+                                val maxY = lassoPoints.maxOf { it.y }
+                                val bounds = RectF(minX, minY, maxX, maxY)
+                                val hits = page.strokes.filter { s ->
+                                    s.points.any { bounds.contains(it.x, it.y) }
+                                }.map { it.id }.toSet()
+                                onSelectionChanged?.invoke(hits)
+                            }
+                            lassoPoints.clear()
+                            invalidate()
+                        }
+                    }
+                    return true
+                }
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
                         selectionRect = RectF(pt.x, pt.y, pt.x, pt.y)
@@ -701,10 +791,11 @@ class GpuBoardView(context: Context) : View(context) {
             val live = StrokeItem(
                 points = activeStrokePoints,
                 color = penColor,
-                width = if (isHl) maxOf(penWidth * 2.5f, 18f) else penWidth,
-                alpha = if (isHl) 0.35f else penAlpha,
+                width = if (isHl) maxOf(penWidth, 16f) else penWidth,
+                alpha = if (activeTool == ToolKind.HIGHLIGHT) penAlpha.coerceAtMost(0.55f) else penAlpha,
                 style = if (isHl) PenStyle.MARKER else penStyle,
-                isHighlighter = isHl
+                isHighlighter = isHl,
+                chiselTip = activeTool == ToolKind.MARKER && markerChiselTip
             )
             UbzRepository.drawStroke(canvas, live, strokePaint)
         }
@@ -712,12 +803,9 @@ class GpuBoardView(context: Context) : View(context) {
         // Live shape preview
         activeShape?.let { UbzRepository.drawShape(canvas, it) }
 
-        // Selection marquee
+        // Selection marquee (rectangle or lasso)
         selectionRect?.let { r ->
-            val box = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0x283B82F6
-                style = Paint.Style.FILL
-            }
+            val box = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x283B82F6; style = Paint.Style.FILL }
             val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = 0xFF3B82F6.toInt()
                 style = Paint.Style.STROKE
@@ -728,23 +816,52 @@ class GpuBoardView(context: Context) : View(context) {
             canvas.drawRect(norm, box)
             canvas.drawRect(norm, border)
         }
-
-        // Laser pointer trail
-        if (laserPoints.isNotEmpty()) {
-            val lp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = laserColor
+        if (lassoPoints.size >= 2) {
+            val lp = Path().apply {
+                moveTo(lassoPoints[0].x, lassoPoints[0].y)
+                for (i in 1 until lassoPoints.size) lineTo(lassoPoints[i].x, lassoPoints[i].y)
+            }
+            val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0xFF3B82F6.toInt()
                 style = Paint.Style.STROKE
-                strokeWidth = 6f / zoom
+                strokeWidth = 2.5f / zoom
+                pathEffect = DashPathEffect(floatArrayOf(10f / zoom, 6f / zoom), 0f)
+            }
+            canvas.drawPath(lp, border)
+        }
+
+        // Laser pointer (Trail / Point / Follow + Standard / White burn / Rainbow)
+        if (laserPoints.isNotEmpty()) {
+            val maxA = (laserAlpha.coerceIn(0.1f, 1f) * 255).roundToInt()
+            val w = (laserWidth.coerceIn(1f, 64f)) / zoom
+            val lp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = w
                 strokeCap = Paint.Cap.ROUND
             }
-            for (i in 1 until laserPoints.size) {
-                lp.alpha = (255 * i / laserPoints.size).coerceIn(30, 255)
-                canvas.drawLine(laserPoints[i - 1].x, laserPoints[i - 1].y, laserPoints[i].x, laserPoints[i].y, lp)
+            if (laserMode != org.masterboard.nativeapp.model.LaserMode.POINT) {
+                for (i in 1 until laserPoints.size) {
+                    val frac = i.toFloat() / laserPoints.size
+                    lp.color = if (laserEffect == org.masterboard.nativeapp.model.LaserEffect.RAINBOW) {
+                        Color.HSVToColor(floatArrayOf((i * 18f) % 360f, 1f, 1f))
+                    } else laserColor
+                    lp.alpha = (maxA * frac).roundToInt().coerceIn(20, 255)
+                    canvas.drawLine(laserPoints[i - 1].x, laserPoints[i - 1].y, laserPoints[i].x, laserPoints[i].y, lp)
+                    if (laserEffect == org.masterboard.nativeapp.model.LaserEffect.WHITE_BURN) {
+                        val core = Paint(lp).apply { color = Color.WHITE; strokeWidth = w * 0.4f }
+                        canvas.drawLine(laserPoints[i - 1].x, laserPoints[i - 1].y, laserPoints[i].x, laserPoints[i].y, core)
+                    }
+                }
             }
             val tip = laserPoints.last()
             lp.style = Paint.Style.FILL
-            lp.alpha = 255
-            canvas.drawCircle(tip.x, tip.y, 10f / zoom, lp)
+            lp.color = laserColor
+            lp.alpha = maxA
+            canvas.drawCircle(tip.x, tip.y, (w * 1.4f).coerceAtLeast(8f / zoom), lp)
+            if (laserEffect == org.masterboard.nativeapp.model.LaserEffect.WHITE_BURN) {
+                lp.color = Color.WHITE
+                canvas.drawCircle(tip.x, tip.y, (w * 0.65f).coerceAtLeast(4f / zoom), lp)
+            }
         }
 
         // Measure overlay (lines + draggable vertices)
@@ -852,4 +969,19 @@ class GpuBoardView(context: Context) : View(context) {
         UbzRepository.drawPageContent(c, page, showComments)
         return bmp
     }
+
+    fun setZoomPercent(percent: Float) {
+        val target = (percent / 100f).coerceIn(0.15f, 6.0f)
+        val cx = width * 0.5f
+        val cy = height * 0.5f
+        val factor = target / zoom
+        panX = cx - (cx - panX) * factor
+        panY = cy - (cy - panY) * factor
+        zoom = target
+        onTransformChanged?.invoke(zoom, panX, panY)
+        invalidate()
+    }
+
+    fun zoomIn() = setZoomPercent((zoom * 100f) * 1.15f)
+    fun zoomOut() = setZoomPercent((zoom * 100f) / 1.15f)
 }
