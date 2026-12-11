@@ -59,7 +59,7 @@ UBPdfOutlinePanel::UBPdfOutlinePanel(QWidget* parent)
     mTitle = new QLabel(tr("Index"), this);
 
     auto close = new QToolButton(this);
-    close->setText(QStringLiteral("\u2715"));
+    close->setText(QStringLiteral("\u00D7"));
     close->setToolTip(tr("Close"));
     connect(close, &QToolButton::clicked, this, &QWidget::hide);
 

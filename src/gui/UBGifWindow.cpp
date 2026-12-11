@@ -149,7 +149,7 @@ UBGifWindow::UBGifWindow(QWidget* parent, bool desktop)
     // A title and the closing cross, at the top right.
     auto title = new QLabel(tr("GIFs of klipy.com: drag one to the page"), this);
     auto close = new QToolButton(this);
-    close->setText(QStringLiteral("✕"));
+    close->setText(QStringLiteral("\u00D7"));
     close->setToolTip(tr("Close the GIFs"));
     connect(close, &QToolButton::clicked, this, &QWidget::close);
 

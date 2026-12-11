@@ -653,7 +653,7 @@ UBAiPanel::UBAiPanel(QWidget* parent, bool desktop)
 
     auto close = new QToolButton(this);
     close->setObjectName("aiClose");
-    close->setText(QStringLiteral("✕"));
+    close->setText(QStringLiteral("\u00D7"));
     close->setToolTip(tr("Close the AI"));
     connect(close, &QToolButton::clicked, this, &QWidget::close);
 

@@ -76,7 +76,7 @@ UBStartupHintsPalette::UBStartupHintsPalette(QWidget *parent) :
     title->setObjectName("hintsTitle");
     auto close = new QToolButton(header);
     close->setObjectName("hintsClose");
-    close->setText(QStringLiteral("✕"));
+    close->setText(QStringLiteral("\u00D7"));
     close->setToolTip(tr("Close"));
     connect(close, &QToolButton::clicked, this, &QWidget::hide);
     headerLayout->addWidget(title);

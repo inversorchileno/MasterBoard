@@ -52,7 +52,7 @@ UBNoteDialog::UBNoteDialog(const QString& text, const QColor& color, bool isNewN
     auto title = new QLabel(isNewNote ? tr("Add note") : tr("Edit note"), this);
 
     auto closeButton = new QToolButton(this);
-    closeButton->setText(QStringLiteral("✕"));
+    closeButton->setText(QStringLiteral("\u00D7"));
     connect(closeButton, &QToolButton::clicked, this, &QDialog::reject);
 
     auto titleRow = new QHBoxLayout();

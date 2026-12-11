@@ -77,7 +77,7 @@ UBSearchBar::UBSearchBar(QWidget* parent)
     next->setToolTip(tr("Next result"));
 
     auto close = new QToolButton(this);
-    close->setText(QStringLiteral("\u2715"));
+    close->setText(QStringLiteral("\u00D7"));
     close->setToolTip(tr("Close"));
 
     mCount = new QLabel(this);

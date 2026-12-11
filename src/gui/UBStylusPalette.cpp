@@ -30,6 +30,9 @@
 #include "UBStylusPalette.h"
 
 #include <QtGui>
+#ifdef Q_OS_ANDROID
+#include <memory>
+#endif
 
 #include "UBMainWindow.h"
 
@@ -118,6 +121,20 @@ UBStylusPalette::UBStylusPalette(QWidget *parent, Qt::Orientation orient)
         if (button->defaultAction() != mScreenshotAction)
         {
             connect(button, SIGNAL(doubleClicked()), this, SLOT(stylusToolDoubleClicked()));
+#ifdef Q_OS_ANDROID
+            // On touch tablets, tapping an already-selected tool again opens its
+            // floating options popup right beside the palette (in addition to double-tap).
+            auto wasActive = std::make_shared<bool>(false);
+            connect(button, &UBActionPaletteButton::pressed, this, [button, wasActive]() {
+                *wasActive = button->defaultAction() && button->defaultAction()->isChecked();
+            });
+            connect(button, &UBActionPaletteButton::clicked, this, [this, wasActive]() {
+                if (*wasActive)
+                {
+                    emit stylusToolDoubleClicked(UBDrawingController::drawingController()->stylusTool());
+                }
+            });
+#endif
         }
     }
 

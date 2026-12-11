@@ -136,7 +136,7 @@ namespace
             mTitle = new QLabel(this);
             mTitle->setObjectName("measureTitle");
             mClose = new QToolButton(this);
-            mClose->setText(QStringLiteral("✕"));
+            mClose->setText(QStringLiteral("\u00D7"));
             mClose->setToolTip(UBMeasureTool::tr("End the measurements"));
             mClose->setCursor(Qt::ArrowCursor);
             top->addWidget(mTitle, 1);
@@ -514,6 +514,11 @@ namespace
             }
 
             const QPointF point = toPoint(event->position());
+#ifdef Q_OS_ANDROID
+            constexpr qreal vertexHitRadius = 24.0;
+#else
+            constexpr qreal vertexHitRadius = 14.0;
+#endif
 
             if (mEditing)
             {
@@ -522,7 +527,7 @@ namespace
 
                 for (int i = 0; i < mPoints.size(); ++i)
                 {
-                    if (QLineF(toScreen(mPoints.at(i)), event->position()).length() <= 12)
+                    if (QLineF(toScreen(mPoints.at(i)), event->position()).length() <= vertexHitRadius)
                     {
                         mGrabbed = i;
                     }
@@ -547,6 +552,18 @@ namespace
             }
             else
             {
+                // If the user presses on an existing vertex in Perimeter or Area mode,
+                // grab and move that vertex instead of adding a new one.
+                const int existingCount = mFinished ? mPoints.size() : qMax(0, mPoints.size() - 1);
+                for (int i = 0; i < existingCount; ++i)
+                {
+                    if (QLineF(toScreen(mPoints.at(i)), event->position()).length() <= vertexHitRadius)
+                    {
+                        mGrabbed = i;
+                        return;
+                    }
+                }
+
                 // A shape: a click at each corner, a double click at the last one.
                 if (mFinished)
                 {
@@ -568,15 +585,16 @@ namespace
 
         void mouseMoveEvent(QMouseEvent* event) override
         {
+            if (mGrabbed >= 0 && mGrabbed < mPoints.size() && (event->buttons() & Qt::LeftButton))
+            {
+                mPoints[mGrabbed] = toPoint(event->position());
+                showMeasure();
+                update();
+                return;
+            }
+
             if (mEditing)
             {
-                if (mGrabbed >= 0 && (event->buttons() & Qt::LeftButton))
-                {
-                    mPoints[mGrabbed] = toPoint(event->position());
-                    showMeasure();
-                    update();
-                }
-
                 return;
             }
 
@@ -590,7 +608,13 @@ namespace
 
         void mouseReleaseEvent(QMouseEvent* event) override
         {
-            mGrabbed = -1;
+            if (mGrabbed >= 0)
+            {
+                mGrabbed = -1;
+                showMeasure();
+                update();
+                return;
+            }
 #ifdef Q_OS_ANDROID
             if (isLine() && !mFinished && mPoints.size() >= 2)
             {

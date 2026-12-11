@@ -2221,7 +2221,7 @@ UBCommentOptionsPanel::UBCommentOptionsPanel(QWidget* parent)
     auto previous = addButton(tr("Previous"), QStringLiteral("\u2039"));
     auto next = addButton(tr("Next"), QStringLiteral("\u203A"));
     auto list = addButton(tr("List of notes"), QString());
-    mShow = addButton(tr("Show"), QStringLiteral("\u25C9"));
+    mShow = addButton(tr("Show"), QStringLiteral("\u25CF"));
     mShow->setCheckable(true);
     mShow->setToolTip(tr("Show or hide the quick notes of the pages"));
     auto merge = addButton(tr("Merge notes"), QStringLiteral("\u2193"));

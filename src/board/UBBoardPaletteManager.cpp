@@ -1192,5 +1192,10 @@ void UBBoardPaletteManager::showToolOptions(int tool)
         }
     }
 
-    mToolOptionsPopup->showForTool(tool, anchor);
+    const Qt::Edge edge = static_cast<Qt::Edge>(mStylusPalette->edge());
+    const Qt::Edge openSide = (edge == Qt::RightEdge) ? Qt::LeftEdge
+                            : (edge == Qt::LeftEdge)  ? Qt::RightEdge
+                            : (edge == Qt::BottomEdge) ? Qt::TopEdge
+                                                       : Qt::BottomEdge;
+    mToolOptionsPopup->showForTool(tool, anchor, openSide);
 }

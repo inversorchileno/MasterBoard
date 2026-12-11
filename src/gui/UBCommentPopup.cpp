@@ -94,7 +94,7 @@ UBCommentPopup::UBCommentPopup(QWidget* parent)
     mDate = new QLabel(this);
 
     auto close = new QToolButton(this);
-    close->setText(QStringLiteral("\u2715"));
+    close->setText(QStringLiteral("\u00D7"));
     close->setToolTip(tr("Close"));
 
     auto header = new QHBoxLayout();
