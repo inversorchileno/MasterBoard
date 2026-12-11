@@ -192,6 +192,14 @@ void UBDockPalette::resizeEvent(QResizeEvent *event)
     }
     move(origin.x(), origin.y());
     moveTabs();
+    if (mpStackWidget)
+    {
+        mpStackWidget->setVisible(width() > 0);
+    }
+    if (width() <= 0 && parentWidget())
+    {
+        parentWidget()->update();
+    }
 }
 
 /**

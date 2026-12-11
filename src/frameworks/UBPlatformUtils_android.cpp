@@ -221,7 +221,7 @@ void UBPlatformUtils::showFullScreen(QWidget* pWidget)
 {
     if (pWidget)
     {
-        pWidget->showMaximized();
+        pWidget->showFullScreen();
     }
 }
 

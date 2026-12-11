@@ -162,12 +162,6 @@ void UBMainWindow::closeEvent(QCloseEvent *event)
 void UBMainWindow::resizeEvent(QResizeEvent *event)
 {
     QMainWindow::resizeEvent(event);
-
-    const QMargins safe = UBPlatformUtils::androidSafeAreaMargins();
-    if (contentsMargins() != safe)
-    {
-        setContentsMargins(safe);
-    }
 }
 #endif
 

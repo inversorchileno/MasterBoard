@@ -340,6 +340,12 @@ void UBDisplayManager::positionScreens()
         QWidget* controlWidget = widget(ScreenRole::Control);
 
         QRect geometry = screenGeometry(ScreenRole::Control);
+#ifdef Q_OS_ANDROID
+        controlWidget->setGeometry(geometry);
+        controlWidget->move(geometry.topLeft());
+        controlWidget->resize(geometry.size());
+        controlWidget->showFullScreen();
+#else
         bool startMaximized = false;
 
         if (UBSettings::settings()->appRunInWindow->get().toBool())
@@ -393,6 +399,7 @@ void UBDisplayManager::positionScreens()
         {
             controlWidget->showMaximized();
         }
+#endif
     }
 
     if (widget(ScreenRole::Display) && hasDisplay() && mUseMultiScreen)
