@@ -110,7 +110,34 @@ endif()
 # Note: the executable is using lowercase on all platforms
 # ==========================================================================
 
-add_executable(${PROJECT_NAME})
+if(ANDROID)
+    find_package(Qt6 REQUIRED COMPONENTS Core)
+    qt_add_executable(${PROJECT_NAME} MANUAL_FINALIZATION)
+    target_compile_definitions(${PROJECT_NAME} PRIVATE
+        UB_NO_WEBENGINE
+        UB_NO_PODCAST
+        UB_NO_DESKTOP_MODE
+        UB_NO_PRINT_DIALOG
+        UB_NO_SINGLEAPPLICATION
+    )
+    set_target_properties(${PROJECT_NAME} PROPERTIES
+        QT_ANDROID_PACKAGE_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/resources/android"
+        QT_ANDROID_MIN_SDK_VERSION 26
+        QT_ANDROID_TARGET_SDK_VERSION 34
+        QT_ANDROID_VERSION_NAME "${VERSION}"
+    )
+    if(DEFINED ENV{LIBERTYBOARD_BUILD} AND NOT "$ENV{LIBERTYBOARD_BUILD}" STREQUAL "")
+        set_target_properties(${PROJECT_NAME} PROPERTIES
+            QT_ANDROID_VERSION_CODE "$ENV{LIBERTYBOARD_BUILD}"
+        )
+    else()
+        set_target_properties(${PROJECT_NAME} PROPERTIES
+            QT_ANDROID_VERSION_CODE 1
+        )
+    endif()
+else()
+    add_executable(${PROJECT_NAME})
+endif()
 
 # macOS: the Objective-C++ of the platform, and an application bundle.
 if(APPLE)
@@ -136,8 +163,10 @@ include(cmake/DependencyOpenSSL.cmake)
 include(cmake/DependencyPoppler.cmake)
 include(cmake/DependencyZlib.cmake)
 include(cmake/DependencyQuaZip.cmake)
-include(cmake/DependencyFFmpeg.cmake)
-if(CMAKE_SYSTEM_NAME STREQUAL Linux)
+if(NOT ANDROID)
+    include(cmake/DependencyFFmpeg.cmake)
+endif()
+if(CMAKE_SYSTEM_NAME STREQUAL Linux AND NOT ANDROID)
     include(cmake/DependencyX11.cmake)
 endif()
 
@@ -151,7 +180,9 @@ add_subdirectory(src/adaptors)
 add_subdirectory(src/api)
 add_subdirectory(src/board)
 add_subdirectory(src/core)
-add_subdirectory(src/desktop)
+if(NOT ANDROID)
+    add_subdirectory(src/desktop)
+endif()
 add_subdirectory(src/document)
 add_subdirectory(src/domain)
 add_subdirectory(src/frameworks)
@@ -160,17 +191,23 @@ add_subdirectory(src/gui)
 add_subdirectory(src/network)
 add_subdirectory(src/pdf)
 add_subdirectory(src/pdf-merger)
-add_subdirectory(src/podcast)
-add_subdirectory(src/singleapplication)
+if(NOT ANDROID)
+    add_subdirectory(src/podcast)
+    add_subdirectory(src/singleapplication)
+endif()
 add_subdirectory(src/tools)
-add_subdirectory(src/web)
+if(NOT ANDROID)
+    add_subdirectory(src/web)
+endif()
 add_subdirectory(plugins/cffadaptor/src)
 add_subdirectory(resources/forms)
 
 # statically link singleapplication
-target_link_libraries(${PROJECT_NAME}
-    SingleApplication::SingleApplication
-)
+if(NOT ANDROID)
+    target_link_libraries(${PROJECT_NAME}
+        SingleApplication::SingleApplication
+    )
+endif()
 
 
 # ==========================================================================
@@ -248,37 +285,54 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE
     OPENBOARD_TPL_PREFIX=${OPENBOARD_TPL_PREFIX}
 )
 
-# install files
-install(TARGETS   ${PROJECT_NAME}               RUNTIME BUNDLE DESTINATION .)
-install(DIRECTORY ${OPENBOARD_FONT_DIR}         DESTINATION ${OPENBOARD_INSTALL_DATADIR})
-install(DIRECTORY ${OPENBOARD_LIBRARY_DIR}      DESTINATION ${OPENBOARD_INSTALL_DATADIR})
-install(DIRECTORY ${OPENBOARD_STARTUP_HINTS}    DESTINATION ${OPENBOARD_INSTALL_DATADIR})
-install(DIRECTORY ${PROJECT_BINARY_DIR}/i18n    DESTINATION ${OPENBOARD_INSTALL_DATADIR})
-install(FILES     ${OPENBOARD_ETC_FILE}         DESTINATION ${OPENBOARD_INSTALL_SYSCONFDIR})
-install(FILES     ${OPENBOARD_TEMPLATE_FILE}    DESTINATION ${OPENBOARD_INSTALL_DATADIR}/template)
-install(FILES     ${OPENBOARD_ICON_FILE}        DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/scalable/apps)
-install(FILES     ${OPENBOARD_DESKTOP_FILE}     DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/applications)
-install(FILES     ${OPENBOARD_MIMETYPE_FILE}    DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/mime/packages)
-install(FILES     ${OPENBOARD_MIMEICON_FILE}    DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/scalable/mimetypes)
+if(ANDROID)
+    # Copy runtime assets (etc, fonts, customizations, library, translations) into
+    # Android APK assets so UBPlatformUtils can unpack or read them at startup.
+    set(ANDROID_ASSETS_DIR "${CMAKE_CURRENT_BINARY_DIR}/android-build/assets")
+    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${ANDROID_ASSETS_DIR}/etc"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${ANDROID_ASSETS_DIR}/i18n"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${OPENBOARD_ETC_FILE} "${ANDROID_ASSETS_DIR}/etc/"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/resources/customizations" "${ANDROID_ASSETS_DIR}/customizations"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/resources/fonts" "${ANDROID_ASSETS_DIR}/fonts"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/resources/library" "${ANDROID_ASSETS_DIR}/library"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${PROJECT_BINARY_DIR}/i18n" "${ANDROID_ASSETS_DIR}/i18n"
+        COMMENT "Copying Master Board assets into Android APK"
+    )
+    qt_finalize_executable(${PROJECT_NAME})
+else()
+    # install files
+    install(TARGETS   ${PROJECT_NAME}               RUNTIME BUNDLE DESTINATION .)
+    install(DIRECTORY ${OPENBOARD_FONT_DIR}         DESTINATION ${OPENBOARD_INSTALL_DATADIR})
+    install(DIRECTORY ${OPENBOARD_LIBRARY_DIR}      DESTINATION ${OPENBOARD_INSTALL_DATADIR})
+    install(DIRECTORY ${OPENBOARD_STARTUP_HINTS}    DESTINATION ${OPENBOARD_INSTALL_DATADIR})
+    install(DIRECTORY ${PROJECT_BINARY_DIR}/i18n    DESTINATION ${OPENBOARD_INSTALL_DATADIR})
+    install(FILES     ${OPENBOARD_ETC_FILE}         DESTINATION ${OPENBOARD_INSTALL_SYSCONFDIR})
+    install(FILES     ${OPENBOARD_TEMPLATE_FILE}    DESTINATION ${OPENBOARD_INSTALL_DATADIR}/template)
+    install(FILES     ${OPENBOARD_ICON_FILE}        DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/scalable/apps)
+    install(FILES     ${OPENBOARD_DESKTOP_FILE}     DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/applications)
+    install(FILES     ${OPENBOARD_MIMETYPE_FILE}    DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/mime/packages)
+    install(FILES     ${OPENBOARD_MIMEICON_FILE}    DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/scalable/mimetypes)
 
 
-# ==========================================================================
-# Packaging
-# ==========================================================================
+    # ==========================================================================
+    # Packaging
+    # ==========================================================================
 
-include(InstallRequiredSystemLibraries)
-set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
-set(CPACK_PACKAGE_VERSION "${VERSION}")
-set(CPACK_PACKAGE_CONTACT "Master Board")
-set(CPACK_STRIP_FILES TRUE)
+    include(InstallRequiredSystemLibraries)
+    set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
+    set(CPACK_PACKAGE_VERSION "${VERSION}")
+    set(CPACK_PACKAGE_CONTACT "Master Board")
+    set(CPACK_STRIP_FILES TRUE)
 
-# Debian specific settings
-set(CPACK_DEBIAN_FILE_NAME "DEB-DEFAULT")
-set(CPACK_DEBIAN_PACKAGE_SUGGESTS onboard)
+    # Debian specific settings
+    set(CPACK_DEBIAN_FILE_NAME "DEB-DEFAULT")
+    set(CPACK_DEBIAN_PACKAGE_SUGGESTS onboard)
 
-# RPM specific settings
-set(CPACK_RPM_FILE_NAME "RPM-DEFAULT")
-set(CPACK_RPM_PACKAGE_SUGGESTS onboard)
+    # RPM specific settings
+    set(CPACK_RPM_FILE_NAME "RPM-DEFAULT")
+    set(CPACK_RPM_PACKAGE_SUGGESTS onboard)
 
-# create packager
-include(CPack)
+    # create packager
+    include(CPack)
+endif()

@@ -226,6 +226,18 @@ public:
         static bool startDictation();
         static void showOSK(bool show);
 
+        /**
+         * @brief True when a physical/hardware keyboard is attached (relevant on
+         * Android tablets with external keyboards so the soft keyboard is not forced).
+         */
+        static bool hasPhysicalKeyboard();
+
+        /**
+         * @brief System bar / cutout insets on Android (top, left, right, bottom)
+         * in logical pixels; zero on desktop platforms.
+         */
+        static QMargins androidSafeAreaMargins();
+
 #ifdef Q_OS_OSX
         static void SetMacLocaleByIdentifier(const QString& id);
         static void toggleFinder(const bool on);
@@ -234,7 +246,7 @@ public:
 #endif
 };
 
-#ifdef Q_OS_LINUX
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
 #include <QDBusConnection>
 
 class OnboardListener : public QObject

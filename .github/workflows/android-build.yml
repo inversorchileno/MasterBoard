@@ -1,0 +1,195 @@
+name: Android build
+
+on:
+  push:
+    branches: [ 'android/**' ]
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+env:
+  ANDROID_ABI: arm64-v8a
+  ANDROID_API: 26
+  NDK_VERSION: 26.1.10909125
+  QT_VERSION_STR: '6.8.3'
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout Master Board
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install build tools and Android NDK
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake ninja-build pkg-config nasm curl unzip
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "ndk;${NDK_VERSION}"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+
+      - name: Install Qt host (Linux x64)
+        uses: jurplel/install-qt-action@v4
+        id: qt_host
+        with:
+          version: ${{ env.QT_VERSION_STR }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          modules: 'qtmultimedia qt5compat qtimageformats qtspeech'
+          dir: ${{ github.workspace }}/qt-host
+          cache: true
+
+      - name: Install Qt Android (arm64-v8a)
+        uses: jurplel/install-qt-action@v4
+        id: qt_android
+        with:
+          version: ${{ env.QT_VERSION_STR }}
+          host: linux
+          target: android
+          arch: android_arm64_v8a
+          modules: 'qtmultimedia qt5compat qtimageformats qtspeech'
+          dir: ${{ github.workspace }}/qt-android
+          cache: true
+
+      - name: Cache Android third-party dependencies
+        id: cache_deps
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/android-deps
+          key: android-deps-v1-${{ env.ANDROID_ABI }}-${{ env.NDK_VERSION }}-${{ env.QT_VERSION_STR }}
+
+      - name: Build Android third-party dependencies (OpenSSL, FreeType, libpng, libjpeg-turbo, OpenJPEG, Poppler, QuaZip)
+        if: steps.cache_deps.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          PREFIX="${{ github.workspace }}/android-deps"
+          SRC="${{ github.workspace }}/deps-src"
+          mkdir -p "$PREFIX" "$SRC"
+          TOOLCHAIN="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake"
+          COMMON_CMAKE_ARGS=(
+            -G Ninja
+            -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN"
+            -DANDROID_ABI="$ANDROID_ABI"
+            -DANDROID_PLATFORM="android-$ANDROID_API"
+            -DCMAKE_BUILD_TYPE=Release
+            -DCMAKE_INSTALL_PREFIX="$PREFIX"
+            -DCMAKE_FIND_ROOT_PATH="$PREFIX"
+          )
+
+          # 1. Prebuilt Android OpenSSL 3 (KDAB)
+          git clone --depth 1 https://github.com/KDAB/android_openssl.git "$SRC/android_openssl"
+          mkdir -p "$PREFIX/include" "$PREFIX/lib"
+          cp -r "$SRC/android_openssl/ssl_3/include/openssl" "$PREFIX/include/"
+          cp "$SRC/android_openssl/ssl_3/arm64-v8a/libcrypto_3.so" "$PREFIX/lib/"
+          cp "$SRC/android_openssl/ssl_3/arm64-v8a/libssl_3.so" "$PREFIX/lib/"
+
+          # 2. libpng
+          curl -fsSL https://downloads.sourceforge.net/libpng/libpng-1.6.43.tar.gz | tar -xz -C "$SRC"
+          cmake -S "$SRC/libpng-1.6.43" -B "$SRC/build-png" "${COMMON_CMAKE_ARGS[@]}" \
+            -DPNG_SHARED=OFF -DPNG_TESTS=OFF -DPNG_EXECUTABLES=OFF
+          cmake --build "$SRC/build-png" -j$(nproc)
+          cmake --install "$SRC/build-png"
+
+          # 3. libjpeg-turbo
+          curl -fsSL https://github.com/libjpeg-turbo/libjpeg-turbo/archive/refs/tags/3.0.3.tar.gz | tar -xz -C "$SRC"
+          cmake -S "$SRC/libjpeg-turbo-3.0.3" -B "$SRC/build-jpeg" "${COMMON_CMAKE_ARGS[@]}" \
+            -DENABLE_SHARED=OFF -DENABLE_STATIC=ON -DWITH_TURBOJPEG=OFF
+          cmake --build "$SRC/build-jpeg" -j$(nproc)
+          cmake --install "$SRC/build-jpeg"
+
+          # 4. OpenJPEG (for JPEG2000 images in architectural PDFs)
+          curl -fsSL https://github.com/uclouvain/openjpeg/archive/refs/tags/v2.5.2.tar.gz | tar -xz -C "$SRC"
+          cmake -S "$SRC/openjpeg-2.5.2" -B "$SRC/build-openjpeg" "${COMMON_CMAKE_ARGS[@]}" \
+            -DBUILD_SHARED_LIBS=OFF -DBUILD_CODEC=OFF -DBUILD_TESTING=OFF
+          cmake --build "$SRC/build-openjpeg" -j$(nproc)
+          cmake --install "$SRC/build-openjpeg"
+
+          # 5. FreeType
+          curl -fsSL https://download.savannah.gnu.org/releases/freetype/freetype-2.13.3.tar.gz | tar -xz -C "$SRC"
+          cmake -S "$SRC/freetype-2.13.3" -B "$SRC/build-freetype" "${COMMON_CMAKE_ARGS[@]}" \
+            -DBUILD_SHARED_LIBS=OFF -DFT_DISABLE_HARFBUZZ=ON -DFT_DISABLE_BZIP2=ON \
+            -DFT_DISABLE_BROTLI=ON -DFT_DISABLE_PNG=OFF
+          cmake --build "$SRC/build-freetype" -j$(nproc)
+          cmake --install "$SRC/build-freetype"
+
+          # 6. Poppler (Core + Cpp + unstable headers for XPDFRenderer & UBPdfOcr)
+          curl -fsSL https://poppler.freedesktop.org/poppler-24.02.0.tar.xz | tar -xJ -C "$SRC"
+          cmake -S "$SRC/poppler-24.02.0" -B "$SRC/build-poppler" "${COMMON_CMAKE_ARGS[@]}" \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DENABLE_UNSTABLE_API_ABI_HEADERS=ON \
+            -DENABLE_CPP=ON \
+            -DFONT_CONFIGURATION=generic \
+            -DENABLE_QT5=OFF -DENABLE_QT6=OFF -DENABLE_GLIB=OFF -DENABLE_UTILS=OFF \
+            -DBUILD_GTK_TESTS=OFF -DBUILD_QT5_TESTS=OFF -DBUILD_QT6_TESTS=OFF \
+            -DBUILD_CPP_TESTS=OFF -DBUILD_MANUAL_TESTS=OFF \
+            -DENABLE_BOOST=OFF -DENABLE_GPGME=OFF -DENABLE_NSS3=OFF \
+            -DENABLE_LCMS=OFF -DENABLE_LIBCURL=OFF -DENABLE_LIBTIFF=OFF \
+            -DENABLE_LIBOPENJPEG=openjpeg2 -DENABLE_DCTDECODER=libjpeg -DENABLE_LIBPNG=ON
+          cmake --build "$SRC/build-poppler" -j$(nproc)
+          cmake --install "$SRC/build-poppler"
+
+          # 7. QuaZip (for .ubz editable documents)
+          curl -fsSL https://github.com/stachenov/quazip/archive/refs/tags/v1.4.tar.gz | tar -xz -C "$SRC"
+          "${{ steps.qt_android.outputs.qt_dir }}/bin/qt-cmake" \
+            -S "$SRC/quazip-1.4" -B "$SRC/build-quazip" -G Ninja \
+            -DQT_HOST_PATH="${{ steps.qt_host.outputs.qt_dir }}" \
+            -DANDROID_ABI="$ANDROID_ABI" \
+            -DANDROID_PLATFORM="android-$ANDROID_API" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+            -DQUAZIP_QT_MAJOR_VERSION=6 \
+            -DBUILD_SHARED_LIBS=OFF
+          cmake --build "$SRC/build-quazip" -j$(nproc)
+          cmake --install "$SRC/build-quazip"
+
+          rm -rf "$SRC"
+
+      - name: Configure and build Master Board APK
+        env:
+          LIBERTYBOARD_BUILD: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          PREFIX="${{ github.workspace }}/android-deps"
+          export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig"
+          "${{ steps.qt_android.outputs.qt_dir }}/bin/qt-cmake" \
+            -S . -B build-android -G Ninja \
+            -DQT_VERSION=6 \
+            -DQT_HOST_PATH="${{ steps.qt_host.outputs.qt_dir }}" \
+            -DANDROID_ABI="$ANDROID_ABI" \
+            -DANDROID_PLATFORM="android-$ANDROID_API" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_PREFIX_PATH="$PREFIX" \
+            -DCMAKE_FIND_ROOT_PATH="$PREFIX" \
+            -DOPENSSL_ROOT_DIR="$PREFIX" \
+            -DOPENSSL_CRYPTO_LIBRARY="$PREFIX/lib/libcrypto_3.so" \
+            -DOPENSSL_SSL_LIBRARY="$PREFIX/lib/libssl_3.so" \
+            -DOPENSSL_INCLUDE_DIR="$PREFIX/include" \
+            -DQT_ANDROID_EXTRA_LIBS="$PREFIX/lib/libcrypto_3.so;$PREFIX/lib/libssl_3.so"
+          cmake --build build-android --target apk -j$(nproc)
+          APK=$(find build-android/android-build/build/outputs/apk -name "*.apk" | head -n1)
+          cp "$APK" MasterBoard-android-arm64.apk
+          ls -lh MasterBoard-android-arm64.apk
+
+      - name: Upload Master Board APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MasterBoard-android-arm64
+          path: MasterBoard-android-arm64.apk
+          if-no-files-found: error

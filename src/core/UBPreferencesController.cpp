@@ -79,7 +79,9 @@
 #include "document/UBDocumentController.h"
 #include "domain/UBGraphicsScene.h"
 #include "board/UBDrawingController.h"
+#ifndef UB_NO_PODCAST
 #include "podcast/UBPodcastController.h"
+#endif
 
 #include "ui_preferences.h"
 

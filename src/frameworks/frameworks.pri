@@ -45,3 +45,8 @@ linux-g++-64 {
 
     SOURCES  += src/frameworks/UBPlatformUtils_linux.cpp
 }
+
+android {
+
+    SOURCES  += src/frameworks/UBPlatformUtils_android.cpp
+}

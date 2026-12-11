@@ -53,8 +53,10 @@
 #include "core/UBApplication.h"
 #include "core/UBApplicationController.h"
 #include "core/UBSettings.h"
+#ifndef UB_NO_DESKTOP_MODE
 #include "desktop/UBDesktopAnnotationController.h"
 #include "desktop/UBDesktopPalette.h"
+#endif
 #include "gui/UBFloatingPalette.h"
 #include "gui/UBStylusPalette.h"
 
@@ -117,6 +119,7 @@ void UBBarStyle::placeBars(int edge)
         UBApplication::boardController->paletteManager()->placeStylusPalette(edge);
     }
 
+#ifndef UB_NO_DESKTOP_MODE
     if (UBApplication::applicationController && UBApplication::applicationController->uninotesController())
     {
         if (UBDesktopPalette* desktop = UBApplication::applicationController->uninotesController()->desktopPalette())
@@ -124,6 +127,7 @@ void UBBarStyle::placeBars(int edge)
             desktop->placeAtEdge(edge);
         }
     }
+#endif
 }
 
 bool UBBarStyle::autoHide()

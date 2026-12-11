@@ -31,7 +31,6 @@
 
 #include <QtCore>
 #include <QtSvg>
-#include <QPrinter>
 #include <QPdfWriter>
 
 #include "core/UBApplication.h"

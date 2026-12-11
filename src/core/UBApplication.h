@@ -35,7 +35,11 @@
 #include <QToolBar>
 #include <QMenu>
 
+#ifdef UB_NO_SINGLEAPPLICATION
+#include <QApplication>
+#else
 #include "singleapplication/singleapplication.h"
+#endif
 
 namespace Ui
 {
@@ -55,7 +59,11 @@ class UBDisplayManager;
 class UBDocumentController;
 class UBMainWindow;
 
+#ifdef UB_NO_SINGLEAPPLICATION
+class UBApplication : public QApplication
+#else
 class UBApplication : public SingleApplication
+#endif
 {
     Q_OBJECT
 

@@ -54,7 +54,9 @@
 #include "board/UBDrawingController.h"
 #include "board/UBBoardView.h"
 #include "board/UBBoardPaletteManager.h"
+#ifndef UB_NO_WEBENGINE
 #include "web/UBWebController.h"
+#endif
 
 #include "document/UBDocumentController.h"
 #include "document/UBDocumentProxy.h"
@@ -99,14 +101,18 @@ const QString UBApplication::mimeTypeUniboardPageThumbnail = QString("applicatio
 
 QString UBApplication::fileToOpen = "";
 
-#if defined(Q_OS_OSX) || defined(Q_OS_LINUX)
+#if defined(Q_OS_OSX) || (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID))
 bool bIsMinimized = false;
 #endif
 
 QObject* UBApplication::staticMemoryCleaner = 0;
 
 
+#ifdef UB_NO_SINGLEAPPLICATION
+UBApplication::UBApplication(const QString &id, int &argc, char **argv) : QApplication(argc, argv)
+#else
 UBApplication::UBApplication(const QString &id, int &argc, char **argv) : SingleApplication(argc, argv, true)
+#endif
   , mPreferencesController(NULL)
   , mApplicationTranslator(NULL)
   , mQtGuiTranslator(NULL)
@@ -396,7 +402,9 @@ int UBApplication::exec(const QString& pFileToImport)
     boardController = new UBBoardController(mainWindow);
     boardController->init();
 
+#ifndef UB_NO_WEBENGINE
     webController = new UBWebController(mainWindow);
+#endif
     documentController = new UBDocumentController(mainWindow);
 
     UBDrawingController::drawingController()->setStylusTool((int)UBStylusTool::Pen);
@@ -432,7 +440,7 @@ int UBApplication::exec(const QString& pFileToImport)
 
     connect(mainWindow->actionDesktop, SIGNAL(triggered(bool)), applicationController, SLOT(showDesktop(bool)));
     connect(mainWindow->actionDesktop, SIGNAL(triggered(bool)), this, SLOT(stopScript()));
-#if defined(Q_OS_OSX) || defined(Q_OS_LINUX)
+#if defined(Q_OS_OSX) || (defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID))
     connect(mainWindow->actionHideApplication, SIGNAL(triggered()), this, SLOT(showMinimized()));
 #else
     connect(mainWindow->actionHideApplication, SIGNAL(triggered()), mainWindow, SLOT(showMinimized()));
@@ -468,17 +476,26 @@ int UBApplication::exec(const QString& pFileToImport)
             applicationController->showMessage(tr("Cannot open your UBX file directly. Please import it in Documents mode instead"), false);
     }
 
+#ifdef UB_NO_DESKTOP_MODE
+    if (UBSettings::settings()->appStartMode->get().toInt() == 2)
+        applicationController->showDocument();
+    else
+        applicationController->showBoard();
+#else
     if (UBSettings::settings()->appStartMode->get().toInt() == 1)
         applicationController->showDesktop();
     else if (UBSettings::settings()->appStartMode->get().toInt() == 2)
         applicationController->showDocument();
     else
         applicationController->showBoard();
+#endif
 
+#ifndef UB_NO_WEBENGINE
     if(UBSettings::settings()->appStartupHintsEnabled->get().toBool())
     {
         UBApplication::boardController->paletteManager()->tipsPalette()->show();
     }
+#endif
 
     emit UBDrawingController::drawingController()->colorPaletteChanged();
 
@@ -502,7 +519,7 @@ void UBApplication::showMinimized()
 #ifdef Q_OS_OSX
     mainWindow->hide();
     bIsMinimized = true;
-#elif defined(Q_OS_LINUX)
+#elif defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
     mainWindow->showMinimized();
     bIsMinimized = true;
 #endif
@@ -527,8 +544,10 @@ void UBApplication::showBoard()
 
 void UBApplication::showInternet()
 {
+#ifndef UB_NO_WEBENGINE
     applicationController->showInternet();
     webController->showTabAtTop(true);
+#endif
 }
 
 void UBApplication::showDocument()
@@ -562,7 +581,10 @@ void UBApplication::toolBarPositionChanged(QVariant topOrBottom)
     mainWindow->addToolBar(area, mainWindow->webToolBar);
     mainWindow->addToolBar(area, mainWindow->documentToolBar);
 
-    webController->showTabAtTop(topOrBottom.toBool());
+#ifndef UB_NO_WEBENGINE
+    if (webController)
+        webController->showTabAtTop(topOrBottom.toBool());
+#endif
 
 }
 
@@ -601,8 +623,10 @@ void UBApplication::closing()
     if (applicationController)
         applicationController->closing();
 
+#ifndef UB_NO_WEBENGINE
     if (webController)
         webController->closing();
+#endif
 
     UBSettings::settings()->closing();
 
@@ -749,7 +773,7 @@ bool UBApplication::eventFilter(QObject *obj, QEvent *event)
                 mainWindow->show();
             bIsMinimized = false;
         }
-#elif defined(Q_OS_LINUX)
+#elif defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
         if (bIsMinimized) {
             bIsMinimized = false;
             UBPlatformUtils::showFullScreen(mainWindow);
@@ -757,9 +781,42 @@ bool UBApplication::eventFilter(QObject *obj, QEvent *event)
 #endif
     }
 
+#ifdef Q_OS_ANDROID
+    else if (event->type() == QEvent::RequestSoftwareInputPanel)
+    {
+        if (UBPlatformUtils::hasPhysicalKeyboard())
+        {
+            event->accept();
+            return true;
+        }
+    }
+#endif
     else if (event->type() == QEvent::KeyPress)
     {
         QKeyEvent *keyEvent = static_cast<QKeyEvent *>(event);
+
+#ifdef Q_OS_ANDROID
+        if (keyEvent->key() == Qt::Key_Back)
+        {
+            if (QWidget* popup = QApplication::activePopupWidget())
+            {
+                popup->close();
+                return true;
+            }
+            if (QWidget* modal = QApplication::activeModalWidget())
+            {
+                modal->close();
+                return true;
+            }
+            // Forward as Escape so Reading Mode or active tools exit cleanly instead of closing the app.
+            if (mainWindow)
+            {
+                QKeyEvent esc(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+                QApplication::sendEvent(mainWindow, &esc);
+                return true;
+            }
+        }
+#endif
 
         // set snap action when pressing shift while snapping tool is active
         if (keyEvent->key() == Qt::Key_Shift && UBDrawingController::drawingController()->isSnappingTool())
@@ -810,7 +867,9 @@ void UBApplication::cleanup()
 {
     if (applicationController) delete applicationController;
     if (boardController) delete boardController;
+#ifndef UB_NO_WEBENGINE
     if (webController) delete webController;
+#endif
     if (documentController) delete documentController;
 
     applicationController = NULL;

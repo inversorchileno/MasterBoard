@@ -15,8 +15,13 @@ set(QT_COMPONENTS
 )
 
 # D-Bus is only for the keyboard of Linux.
-if(APPLE)
+if(APPLE OR ANDROID)
     list(REMOVE_ITEM QT_COMPONENTS DBus)
+endif()
+
+# Android does not ship Qt WebEngine or desktop PrintSupport dialogs.
+if(ANDROID)
+    list(REMOVE_ITEM QT_COMPONENTS WebEngineWidgets PrintSupport)
 endif()
 
 if(QT_VERSION STREQUAL "")

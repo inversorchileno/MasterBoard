@@ -75,3 +75,15 @@ UBKeyboardLocale** UBPlatformUtils::getKeyboardLayouts(int& nCount)
     return keyboardLayouts;
 }
 
+#ifndef Q_OS_ANDROID
+bool UBPlatformUtils::hasPhysicalKeyboard()
+{
+    return true;
+}
+
+QMargins UBPlatformUtils::androidSafeAreaMargins()
+{
+    return QMargins();
+}
+#endif
+

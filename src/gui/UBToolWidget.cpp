@@ -28,10 +28,12 @@
 
 
 #include <QtGui>
+#ifndef UB_NO_WEBENGINE
 #include <QWebChannel>
 #include <QWebEngineView>
 #include <QWebEnginePage>
 #include <QWebEngineSettings>
+#endif
 
 #include "UBToolWidget.h"
 #include "api/UBWidgetUniboardAPI.h"
@@ -43,8 +45,10 @@
 #include "domain/UBGraphicsScene.h"
 #include "domain/UBGraphicsWidgetItem.h"
 #include "domain/UBWebEngineView.h"
+#ifndef UB_NO_WEBENGINE
 #include "web/UBWebController.h"
 #include "web/simplebrowser/webpage.h"
+#endif
 
 #include "core/memcheck.h"
 
@@ -88,12 +92,14 @@ void UBToolWidget::initialize()
 
     mWebView = new UBWebEngineView();
 
+#ifndef UB_NO_WEBENGINE
     // create the page using a profile
     QWebEngineProfile* profile = UBApplication::webController->webProfile();
     mWebView->setPage(new WebPage(profile, mWebView));
 
     mWebView->setAttribute(Qt::WA_TranslucentBackground);
     mWebView->page()->setBackgroundColor(QColor(Qt::transparent));
+#endif
 
     mWebView->installEventFilter(this);
 
@@ -108,7 +114,9 @@ void UBToolWidget::initialize()
     mWebView->load(mToolWidget->mainHtml());
 
     mWebView->setAcceptDrops(false);
+#ifndef UB_NO_WEBENGINE
     mWebView->settings()->setAttribute(QWebEngineSettings::PluginsEnabled, true);
+#endif
     mWebView->setAttribute(Qt::WA_OpaquePaintEvent, false);
 }
 
@@ -230,6 +238,7 @@ void UBToolWidget::paintEvent(QPaintEvent *event)
 
 void UBToolWidget::registerAPI()
 {
+#ifndef UB_NO_WEBENGINE
     UBWebController::injectScripts(mWebView);
 
     QWebChannel* channel = new QWebChannel(this);
@@ -249,6 +258,7 @@ void UBToolWidget::registerAPI()
     connect(UBApplication::boardController, &UBBoardController::activeSceneChanged, this, [this](){
         mUniboardAPI->setScene(UBApplication::boardController->activeScene());
     });
+#endif
 }
 
 UBGraphicsWidgetItem* UBToolWidget::toolWidget() const

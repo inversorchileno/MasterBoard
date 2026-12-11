@@ -55,7 +55,11 @@
 #include "domain/UBGraphicsMediaItem.h"
 #include "domain/UBGraphicsGroupContainerItem.h"
 
+#ifdef UB_NO_WEBENGINE
+#include <QDesktopServices>
+#else
 #include "web/UBWebController.h"
+#endif
 
 #include "frameworks/UBFileSystemUtils.h"
 #include "board/UBDrawingController.h"
@@ -723,8 +727,12 @@ void UBGraphicsItemDelegate::gotoContentSource()
 
     if(item && !item->sourceUrl().isEmpty())
     {
+#ifdef UB_NO_WEBENGINE
+        QDesktopServices::openUrl(item->sourceUrl());
+#else
         UBApplication::applicationController->showInternet();
         UBApplication::webController->loadUrl(item->sourceUrl());
+#endif
     }
 }
 

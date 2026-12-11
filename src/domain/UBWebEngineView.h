@@ -29,6 +29,27 @@
 #ifndef UBWEBENGINEVIEW_H
 #define UBWEBENGINEVIEW_H
 
+#ifdef UB_NO_WEBENGINE
+#include <QUrl>
+#include <QWidget>
+
+class UBWebEngineView : public QWidget
+{
+    Q_OBJECT
+public:
+    explicit UBWebEngineView(QWidget *parent = nullptr);
+    ~UBWebEngineView() override = default;
+
+    void load(const QUrl&) {}
+    void setUrl(const QUrl&) {}
+    QUrl url() const { return QUrl(); }
+
+public slots:
+    void inspectPage() {}
+    void closeInspector() {}
+};
+#else
+
 #include <QWebEngineView>
 
 class QMainWindow;
@@ -52,4 +73,5 @@ private:
     QMainWindow* mInspectorWindow;
 };
 
+#endif // UB_NO_WEBENGINE
 #endif // UBWEBENGINEVIEW_H

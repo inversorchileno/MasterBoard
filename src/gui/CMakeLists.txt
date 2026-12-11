@@ -169,7 +169,11 @@ target_sources(${PROJECT_NAME} PRIVATE
     UBZoomPalette.h
 )
 
-if(CMAKE_SYSTEM_NAME STREQUAL Linux)
+if(ANDROID)
+    target_sources(openboard PRIVATE
+        UBKeyboardPalette_android.cpp
+    )
+elseif(CMAKE_SYSTEM_NAME STREQUAL Linux)
     target_sources(openboard PRIVATE
         UBKeyboardPalette_linux.cpp
     )

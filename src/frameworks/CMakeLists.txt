@@ -19,7 +19,11 @@ target_sources(openboard PRIVATE
     UBVersion.h
 )
 
-if(CMAKE_SYSTEM_NAME STREQUAL Linux)
+if(ANDROID)
+    target_sources(openboard PRIVATE
+        UBPlatformUtils_android.cpp
+    )
+elseif(CMAKE_SYSTEM_NAME STREQUAL Linux)
     target_sources(openboard PRIVATE
         UBPlatformUtils_linux.cpp
     )

@@ -68,7 +68,9 @@
 
 #ifdef Q_OS_OSX
 #include "core/UBApplicationController.h"
+#ifndef UB_NO_DESKTOP_MODE
 #include "desktop/UBDesktopAnnotationController.h"
+#endif
 #endif
 
 #include "domain/UBGraphicsTextItem.h"
@@ -501,8 +503,9 @@ bool UBBoardView::handleTouch(QTouchEvent* event)
 {
     event->accept();
 
-    // The fingers, without a palm: a palm touches the screen with a large area.
-    const qreal palmSize = 60;
+    // The fingers, without a palm: a palm touches the screen with a large area (~11 mm).
+    const qreal dpi = logicalDpiX() > 0 ? logicalDpiX() : 96.0;
+    const qreal palmSize = qMax<qreal>(40.0, dpi * 0.45);
     QList<QPointF> fingers;
 
     for (const QEventPoint& point : event->points())
@@ -583,23 +586,43 @@ bool UBBoardView::handleTouch(QTouchEvent* event)
         mTouchCenter = center;
         mTouchSpan = span;
     }
-    else if (fingers.size() == 1 && (mTouchMode == TouchMode::None || mTouchMode == TouchMode::OneFinger))
+    else if (fingers.size() == 1 && (mTouchMode == TouchMode::None || mTouchMode == TouchMode::OneFinger
+                                     || (mTouchMode == TouchMode::TwoFingers && UBSettings::settings()->penOnlyDrawing->get().toBool())))
     {
-        // One finger works as the mouse, with the tool chosen.
         const QPointF position = fingers.first();
 
-        if (mTouchMode == TouchMode::None)
+        if (UBSettings::settings()->penOnlyDrawing->get().toBool())
         {
-            mTouchMode = TouchMode::OneFinger;
-            mOneFingerTime.start();
-            sendFingerAsMouse(QEvent::MouseButtonPress, position);
+            // Pen-only mode: the stylus draws while one finger pans the page without accidental marks.
+            if (mTouchMode == TouchMode::None)
+            {
+                mTouchMode = TouchMode::TwoFingers;
+            }
+            else
+            {
+                const QPointF move = position - mTouchCenter;
+                mController->handScroll(move.x(), move.y());
+                switchToNeighbourPage();
+            }
+
+            mTouchCenter = position;
         }
         else
         {
-            sendFingerAsMouse(QEvent::MouseMove, position);
-        }
+            // One finger works as the mouse, with the tool chosen.
+            if (mTouchMode == TouchMode::None)
+            {
+                mTouchMode = TouchMode::OneFinger;
+                mOneFingerTime.start();
+                sendFingerAsMouse(QEvent::MouseButtonPress, position);
+            }
+            else
+            {
+                sendFingerAsMouse(QEvent::MouseMove, position);
+            }
 
-        mTouchCenter = position;
+            mTouchCenter = position;
+        }
     }
 
     if (ending)
@@ -647,6 +670,8 @@ void UBBoardView::tabletEvent (QTabletEvent * event)
         return;
     }
 
+    mPenTime.start();
+
     UBDrawingController *dc = UBDrawingController::drawingController ();
 
 #if (QT_VERSION >= QT_VERSION_CHECK(6, 0, 0))
@@ -661,14 +686,20 @@ void UBBoardView::tabletEvent (QTabletEvent * event)
         switchToPageAt(tabletPos);
     }
 
-    if (event->type () == QEvent::TabletPress || event->type () == QEvent::TabletEnterProximity) {
+    if (event->type () == QEvent::TabletPress || event->type () == QEvent::TabletEnterProximity
+        || event->type () == QEvent::TabletMove) {
+        const bool sideButtonEraser = event->buttons().testFlag(Qt::RightButton)
+                                      || event->buttons().testFlag(Qt::MiddleButton);
 #if (QT_VERSION >= QT_VERSION_CHECK(6, 0, 0))
-        if (event->pointerType () == QPointingDevice::PointerType::Eraser) {
+        const bool isEraser = (event->pointerType () == QPointingDevice::PointerType::Eraser) || sideButtonEraser;
 #else
-        if (event->pointerType () == QTabletEvent::Eraser) {
+        const bool isEraser = (event->pointerType () == QTabletEvent::Eraser) || sideButtonEraser;
 #endif
-            dc->setStylusTool (UBStylusTool::Eraser);
-            mUsingTabletEraser = true;
+        if (isEraser) {
+            if (!mUsingTabletEraser) {
+                dc->setStylusTool (UBStylusTool::Eraser);
+                mUsingTabletEraser = true;
+            }
         }
         else {
             if (mUsingTabletEraser && currentTool == UBStylusTool::Eraser)
@@ -676,6 +707,11 @@ void UBBoardView::tabletEvent (QTabletEvent * event)
 
             mUsingTabletEraser = false;
         }
+    }
+    else if (event->type () == QEvent::TabletRelease && mUsingTabletEraser) {
+        if (currentTool == UBStylusTool::Eraser)
+            dc->setStylusTool (dc->latestDrawingTool ());
+        mUsingTabletEraser = false;
     }
 
     QPointF scenePos = viewportTransform ().inverted ().map (tabletPos);

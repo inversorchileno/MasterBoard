@@ -52,6 +52,7 @@ namespace UBDocumentPrinter
     void print(QWidget* dialogParent);
 }
 
+#ifndef UB_NO_PRINT_DIALOG
 class UBPrintDialog : public QDialog
 {
     Q_OBJECT
@@ -101,3 +102,4 @@ private:
     QLabel* mWarning{nullptr};
     std::unique_ptr<QPrinter> mDriverSettings;
 };
+#endif

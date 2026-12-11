@@ -49,7 +49,9 @@
 #include "core/UB.h"
 #include "core/UBApplication.h"
 #include "core/UBApplicationController.h"
+#ifndef UB_NO_DESKTOP_MODE
 #include "desktop/UBDesktopAnnotationController.h"
+#endif
 
 namespace
 {
@@ -73,11 +75,15 @@ namespace
     /** @brief Where the layer and the window go: the page shown, or the layer over the desktop. */
     QWidget* host(bool desktop)
     {
+#ifndef UB_NO_DESKTOP_MODE
         if (desktop)
         {
             UBDesktopAnnotationController* controller = UBApplication::applicationController->uninotesController();
             return controller ? controller->drawingView() : nullptr;
         }
+#else
+        Q_UNUSED(desktop);
+#endif
 
         return UBApplication::boardController->controlView();
     }
@@ -89,10 +95,14 @@ namespace
 
     void refreshDesktopMask(bool desktop)
     {
+#ifndef UB_NO_DESKTOP_MODE
         if (desktop && UBApplication::applicationController->uninotesController())
         {
             QMetaObject::invokeMethod(UBApplication::applicationController->uninotesController(), "refreshMask");
         }
+#else
+        Q_UNUSED(desktop);
+#endif
     }
 
     /** @brief The window of the measure, moved by dragging it. */

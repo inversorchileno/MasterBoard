@@ -90,12 +90,16 @@
 #include "gui/UBToolWidget.h"
 #include "gui/UBToolbarButtonGroup.h"
 
+#ifndef UB_NO_PODCAST
 #include "podcast/UBPodcastController.h"
+#endif
 
 #include "tools/UBToolsManager.h"
 
+#ifndef UB_NO_WEBENGINE
 #include "web/UBEmbedController.h"
 #include "web/UBEmbedParser.h"
+#endif
 
 #include "gui/UBPageNavigationWidget.h"
 #include "gui/UBPagesSidebar.h"
@@ -1703,6 +1707,7 @@ UBItem *UBBoardController::downloadFinished(bool pSuccess, QUrl sourceUrl, QUrl 
     }
     else if (UBMimeType::Html == itemMimeType)
     {
+#ifndef UB_NO_WEBENGINE
         if (!mEmbedController)
         {
             mEmbedController = new UBEmbedController(mControlView);
@@ -1725,6 +1730,7 @@ UBItem *UBBoardController::downloadFinished(bool pSuccess, QUrl sourceUrl, QUrl 
         });
 
         parser->parse(pData);
+#endif
     }
     else if (UBMimeType::Document == itemMimeType)
     {
@@ -2964,8 +2970,12 @@ void UBBoardController::processMimeData(const QMimeData* pMimeData, const QPoint
 
 void UBBoardController::togglePodcast(bool checked)
 {
+#ifndef UB_NO_PODCAST
     if (UBPodcastController::instance())
         UBPodcastController::instance()->toggleRecordingPalette(checked);
+#else
+    Q_UNUSED(checked);
+#endif
 }
 
 void UBBoardController::moveGraphicsWidgetToControlView(UBGraphicsWidgetItem* graphicsWidget)

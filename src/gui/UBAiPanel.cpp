@@ -22,6 +22,97 @@
 
 #include "UBAiPanel.h"
 
+#ifdef UB_NO_WEBENGINE
+#include <QBuffer>
+#include <QDesktopServices>
+#include <QImage>
+#include "core/UBSettings.h"
+
+QPointer<UBAiPanel> UBAiPanel::sPanel;
+
+UBAiPanel::UBAiPanel(QWidget* parent, bool desktop)
+    : QWidget(parent)
+    , mDesktop(desktop)
+{
+}
+
+QStringList UBAiPanel::defaultServices()
+{
+    return {
+        QStringLiteral("ChatGPT|https://chatgpt.com/"),
+        QStringLiteral("Claude|https://claude.ai/"),
+        QStringLiteral("Gemini|https://gemini.google.com/"),
+        QStringLiteral("Copilot|https://copilot.microsoft.com/")
+    };
+}
+
+QList<UBAiPanel::Service> UBAiPanel::services()
+{
+    QList<Service> result;
+    const QStringList raw = UBSettings::settings()->aiServices->get().toStringList();
+    const QStringList entries = raw.isEmpty() ? defaultServices() : raw;
+
+    for (const QString& entry : entries)
+    {
+        const int sep = entry.indexOf('|');
+        if (sep > 0)
+        {
+            result.append({ entry.left(sep).trimmed(), QUrl(entry.mid(sep + 1).trimmed()) });
+        }
+    }
+
+    return result;
+}
+
+void UBAiPanel::startAction(Action, QWidget* parent)
+{
+    toggle(parent);
+}
+
+void UBAiPanel::toggle(QWidget*)
+{
+    const QList<Service> list = services();
+    const int idx = qBound(0, UBSettings::settings()->aiServiceIndex->get().toInt(), qMax(0, list.size() - 1));
+    if (!list.isEmpty())
+    {
+        QDesktopServices::openUrl(list.at(idx).url);
+    }
+}
+
+void UBAiPanel::putPicture(const QByteArray&, const QPointF*) {}
+
+QByteArray UBAiPanel::pngOf(const QImage& image)
+{
+    QByteArray bytes;
+    QBuffer buffer(&bytes);
+    buffer.open(QIODevice::WriteOnly);
+    image.save(&buffer, "PNG");
+    return bytes;
+}
+
+void UBAiPanel::putText(const QString&) {}
+QRect UBAiPanel::sidePlace(bool, QWidget*) { return QRect(); }
+QRect UBAiPanel::desktopArea() { return QRect(); }
+bool UBAiPanel::takeDrop(const QMimeData*, const QPointF&) { return false; }
+void UBAiPanel::closeEvent(QCloseEvent* event) { QWidget::closeEvent(event); }
+void UBAiPanel::showEvent(QShowEvent* event) { QWidget::showEvent(event); }
+void UBAiPanel::hideEvent(QHideEvent* event) { QWidget::hideEvent(event); }
+void UBAiPanel::resizeEvent(QResizeEvent* event) { QWidget::resizeEvent(event); }
+bool UBAiPanel::eventFilter(QObject* watched, QEvent* event) { return QWidget::eventFilter(watched, event); }
+UBAiPanel* UBAiPanel::open(QWidget*) { return nullptr; }
+QWebEngineProfile* UBAiPanel::profile() { return nullptr; }
+void UBAiPanel::downloaded(QWebEngineDownloadRequest*) {}
+void UBAiPanel::setWork(const QString&, const QString&) {}
+void UBAiPanel::loadService(int) {}
+void UBAiPanel::fillPage(int) {}
+void UBAiPanel::sendMessage(int) {}
+void UBAiPanel::fetchPicture(const QUrl&, const QPointF&, int) {}
+void UBAiPanel::checkLimit() {}
+void UBAiPanel::offerOtherService() {}
+void UBAiPanel::placeBeside(QWidget*) {}
+void UBAiPanel::updateFileLabel() {}
+#else
+
 #include <QApplication>
 #include <QBuffer>
 #include <QGuiApplication>
@@ -1466,3 +1557,4 @@ void UBAiPanel::closeEvent(QCloseEvent* event)
 
     QWidget::closeEvent(event);
 }
+#endif

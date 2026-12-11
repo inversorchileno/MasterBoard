@@ -34,7 +34,9 @@
 #include "board/UBDrawingController.h"
 #include "core/UBApplication.h"
 #include "core/UBApplicationController.h"
+#ifndef UB_NO_DESKTOP_MODE
 #include "desktop/UBDesktopAnnotationController.h"
+#endif
 #include "domain/UBGraphicsScene.h"
 #include "domain/UBGraphicsTextItem.h"
 #include "domain/UBTextTables.h"
@@ -56,11 +58,13 @@ static void giveCursor(UBGraphicsTextItem* textBox)
 
 UBBoardView* UBTextBoxes::activeView()
 {
+#ifndef UB_NO_DESKTOP_MODE
     if (UBDrawingController::drawingController()->isInDesktopMode() && UBApplication::applicationController
         && UBApplication::applicationController->uninotesController())
     {
         return UBApplication::applicationController->uninotesController()->drawingView();
     }
+#endif
 
     return UBApplication::boardController ? UBApplication::boardController->controlView() : nullptr;
 }

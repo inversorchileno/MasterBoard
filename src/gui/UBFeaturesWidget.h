@@ -54,7 +54,9 @@
 #include "api/UBWidgetUniboardAPI.h"
 #include "UBFeaturesActionBar.h"
 #include "UBRubberBand.h"
+#ifndef UB_NO_WEBENGINE
 #include <QWebEngineView>
+#endif
 
 #define THUMBNAIL_WIDTH 400
 #define ID_LISTVIEW 0
@@ -312,7 +314,9 @@ public:
     void showElement(const UBFeature &elem);
 
 private:
+#ifndef UB_NO_WEBENGINE
     QWebEngineView* mpView;
+#endif
     QVBoxLayout* mpLayout;
     UBWidgetUniboardAPI* mpSankoreAPI;
 };

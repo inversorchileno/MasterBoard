@@ -211,7 +211,7 @@ bool UBMainWindow::yesNoQuestion(QString windowTitle, QString text, const QPixma
         messageBox.setIconPixmap(iconPixmap);
 
 
-#ifdef Q_OS_LINUX
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
     // to avoid to be handled by x11. This allows us to keep to the back all the windows manager stuff like palette, toolbar ...
     messageBox.setWindowFlags(Qt::Dialog | Qt::X11BypassWindowManagerHint);
 #else

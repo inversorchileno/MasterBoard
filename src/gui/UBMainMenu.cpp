@@ -25,6 +25,7 @@
 #include <QDialog>
 
 #include <QActionGroup>
+#include <QCheckBox>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileDialog>
@@ -211,6 +212,7 @@ void UBMainMenu::createMenus()
     homeMenu->addAction(saveAction);
     homeMenu->addAction(saveAsAction);
 
+#ifndef UB_NO_PRINT_DIALOG
     auto printAction = new QAction(QIcon(":/images/toolbar/print.svg"), tr("Print..."), mMainWindow);
     printAction->setObjectName("actionLbPrint");
     printAction->setShortcut(QKeySequence::Print);
@@ -219,17 +221,20 @@ void UBMainMenu::createMenus()
     mMainWindow->addAction(printAction);
     connect(printAction, &QAction::triggered, this, [this]() { UBDocumentPrinter::print(mMainWindow); });
     homeMenu->addAction(printAction);
+#endif
 
     auto extractAction = new QAction(QIcon(":/images/toolbar/extractPages.svg"), tr("Extract pages..."), mMainWindow);
     extractAction->setObjectName("actionLbExtract");
     connect(extractAction, &QAction::triggered, this, [this]() { UBPageExtractor::extract(mMainWindow); });
     homeMenu->addAction(extractAction);
 
+#ifndef Q_OS_ANDROID
     auto ocrAction = new QAction(QIcon(":/images/toolbar/ocr.svg"), tr("Recognize text (OCR)..."), mMainWindow);
     ocrAction->setObjectName("actionLbOcr");
     ocrAction->setToolTip(tr("Reads the text of the scanned pages, so that it can be searched and copied"));
     connect(ocrAction, &QAction::triggered, this, [this]() { UBOcrRunner::run(mMainWindow); });
     homeMenu->addAction(ocrAction);
+#endif
     homeMenu->addSeparator();
     homeMenu->addAction(mMainWindow->actionPreferences);
     homeMenu->addSeparator();
@@ -302,8 +307,12 @@ void UBMainMenu::createMenus()
         updateDocumentTabsVisibility();
     });
 
+#ifndef UB_NO_WEBENGINE
     modeMenu->addAction(mMainWindow->actionWeb);
+#endif
+#ifndef UB_NO_DESKTOP_MODE
     modeMenu->addAction(mMainWindow->actionDesktop);
+#endif
 
     QMenu* editMenu = menuBar->addMenu(tr("&Edit"));
     QActionGroup* pageSizeGroup = new QActionGroup(editMenu);
@@ -671,6 +680,26 @@ void UBMainMenu::createCornerButtons()
     // between the other buttons.
     updateLockText();
 
+#ifdef Q_OS_ANDROID
+    // On Android, replace Multiscreen/Podcast with the Pen-only checkbox across modes.
+    auto penOnlyCheck = new QCheckBox(tr("Pen only"), corner);
+    penOnlyCheck->setToolTip(tr("Draw only with the stylus; one finger moves the page and two fingers zoom"));
+    penOnlyCheck->setChecked(UBSettings::settings()->penOnlyDrawing->get().toBool());
+    penOnlyCheck->setStyleSheet(UBTheme::style(
+        "QCheckBox { color: #e8e8e8; padding: 2px 8px; spacing: 6px; }"
+        "QCheckBox::indicator { width: 16px; height: 16px; }"));
+    connect(penOnlyCheck, &QCheckBox::toggled, this, [](bool on) {
+        UBSettings::settings()->penOnlyDrawing->set(on);
+    });
+    layout->insertWidget(layout->indexOf(lockButton), penOnlyCheck);
+
+    auto darkButton = new QToolButton(corner);
+    darkButton->setDefaultAction(darkModeAction());
+    darkButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    darkButton->setIconSize(QSize(18, 18));
+    darkButton->setStyleSheet(buttonStyle + UBTheme::style("QToolButton:checked { background: #4a4a4a; }"));
+    layout->insertWidget(layout->indexOf(penOnlyCheck), darkButton);
+#else
     // The podcast and the screens, left of the lock: not in the palettes.
     for (QAction* action : { mMainWindow->actionMultiScreen, mMainWindow->actionPodcast })
     {
@@ -697,6 +726,7 @@ void UBMainMenu::createCornerButtons()
     desktopButton->setIconSize(QSize(18, 18));
     desktopButton->setStyleSheet(buttonStyle);
     layout->addWidget(desktopButton);
+#endif
 
     mToggleToolBarButton = new QToolButton(corner);
     mToggleToolBarButton->setStyleSheet(buttonStyle);
@@ -709,6 +739,15 @@ void UBMainMenu::createCornerButtons()
 
     setToolBarsHidden(false);
     mMainWindow->menuBar()->setCornerWidget(corner, Qt::TopRightCorner);
+
+#ifdef Q_OS_ANDROID
+    // Touch-friendly menu row height and safe-area margins for Android status/gesture bars.
+    mMainWindow->menuBar()->setStyleSheet(mMainWindow->menuBar()->styleSheet()
+        + UBTheme::style("QMenu::item { padding: 8px 24px 8px 16px; min-height: 28px; }"));
+    QTimer::singleShot(300, mMainWindow, [window = mMainWindow]() {
+        window->setContentsMargins(UBPlatformUtils::androidSafeAreaMargins());
+    });
+#endif
 }
 
 void UBMainMenu::showColorsOnTools()

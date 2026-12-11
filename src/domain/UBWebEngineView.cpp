@@ -28,6 +28,13 @@
 
 #include "UBWebEngineView.h"
 
+#ifdef UB_NO_WEBENGINE
+UBWebEngineView::UBWebEngineView(QWidget *parent)
+    : QWidget(parent)
+{
+}
+#else
+
 #include <QAction>
 #include <QContextMenuEvent>
 #include <QMainWindow>
@@ -149,3 +156,4 @@ QWebEngineView *UBWebEngineView::createWindow(QWebEnginePage::WebWindowType type
 
     return nullptr;
 }
+#endif

@@ -30,7 +30,11 @@
 #include "core/UBApplication.h"
 #include "core/UBPersistenceManager.h"
 #include "board/UBBoardController.h"
+#ifdef UB_NO_WEBENGINE
+#include <QDesktopServices>
+#else
 #include "web/UBWebController.h"
+#endif
 #include "document/UBDocumentController.h"
 #include "document/UBDocumentProxy.h"
 #include "document/UBDocumentContainer.h"
@@ -208,7 +212,13 @@ UBGraphicsItemLinkToWebPageAction::UBGraphicsItemLinkToWebPageAction(QString url
 void UBGraphicsItemLinkToWebPageAction::play()
 {
     if (mUrl.length() > 0)
+    {
+#ifdef UB_NO_WEBENGINE
+        QDesktopServices::openUrl(QUrl(mUrl));
+#else
         UBApplication::webController->loadUrl(QUrl(mUrl));
+#endif
+    }
 }
 
 QStringList UBGraphicsItemLinkToWebPageAction::save()

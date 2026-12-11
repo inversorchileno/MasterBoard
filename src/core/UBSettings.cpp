@@ -428,7 +428,12 @@ void UBSettings::init()
     webCookiePolicy = new UBSetting(this, "Web", "CookiePolicy", "DenyThirdParty");
     webPrivateBrowsing = new UBSetting(this, "Web", "PrivateBrowsing", false);
 
+#ifdef Q_OS_ANDROID
+    pageCacheSize = new UBSetting(this, "App", "PageCacheSize", 6);
+#else
     pageCacheSize = new UBSetting(this, "App", "PageCacheSize", 20);
+#endif
+    penOnlyDrawing = new UBSetting(this, "Board", "PenOnlyDrawing", false);
 
     bitmapFileExtensions << "jpg" << "jpeg" <<  "png" <<  "tiff" << "tif" << "bmp" << "gif";
     vectoFileExtensions << "svg" <<  "svgz";

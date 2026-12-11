@@ -33,7 +33,11 @@
 
 #include <QtCore>
 #include <QtSvg>
+#ifdef UB_NO_PRINT_DIALOG
+#include <QPdfWriter>
+#else
 #include <QPrinter>
+#endif
 
 #include "core/UBApplication.h"
 #include "core/UBDisplayManager.h"
@@ -176,12 +180,18 @@ void UBExportFullPDF::saveOverlayPdf(std::shared_ptr<UBDocumentProxy> pDocumentP
     {
         //PDF
         qDebug() << "exporting document to PDF Merger" << filename;
+#ifdef UB_NO_PRINT_DIALOG
+        QPdfWriter pdfPrinter(filename);
+        pdfPrinter.setResolution(UBSettings::settings()->pdfResolution->get().toInt());
+        pdfPrinter.setPageMargins(QMarginsF(0, 0, 0, 0));
+#else
         QPrinter pdfPrinter;
 
         pdfPrinter.setOutputFormat(QPrinter::PdfFormat);
         pdfPrinter.setResolution(UBSettings::settings()->pdfResolution->get().toInt());
         pdfPrinter.setOutputFileName(filename);
         pdfPrinter.setFullPage(true);
+#endif
 
         QPainter* pdfPainter = 0;
 

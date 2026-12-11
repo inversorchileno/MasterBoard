@@ -22,6 +22,71 @@
 
 #include "UBGifWindow.h"
 
+#ifdef UB_NO_WEBENGINE
+#include <QDesktopServices>
+
+QPointer<UBGifWindow> UBGifWindow::sWindow;
+
+UBGifWindow::UBGifWindow(QWidget* parent, bool desktop)
+    : QWidget(parent)
+    , mDesktop(desktop)
+{
+}
+
+QWebEngineProfile* UBGifWindow::profile()
+{
+    return nullptr;
+}
+
+void UBGifWindow::toggle(QWidget*)
+{
+    QDesktopServices::openUrl(QUrl(QStringLiteral("https://klipy.com/gifs")));
+}
+
+bool UBGifWindow::isOpen()
+{
+    return false;
+}
+
+QRect UBGifWindow::desktopArea()
+{
+    return QRect();
+}
+
+UBGifWindow* UBGifWindow::instance()
+{
+    return nullptr;
+}
+
+bool UBGifWindow::isGifPage(const QUrl&)
+{
+    return false;
+}
+
+void UBGifWindow::findGif(const QUrl&, QObject*, const std::function<void(const QByteArray&)>& found)
+{
+    if (found)
+    {
+        found(QByteArray());
+    }
+}
+
+void UBGifWindow::closeEvent(QCloseEvent* event)
+{
+    QWidget::closeEvent(event);
+}
+
+void UBGifWindow::showEvent(QShowEvent* event)
+{
+    QWidget::showEvent(event);
+}
+
+void UBGifWindow::hideEvent(QHideEvent* event)
+{
+    QWidget::hideEvent(event);
+}
+#else
+
 #include <QCloseEvent>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -390,3 +455,4 @@ void UBGifWindow::findGif(const QUrl& page, QObject* context, const std::functio
         finder->start();
     });
 }
+#endif

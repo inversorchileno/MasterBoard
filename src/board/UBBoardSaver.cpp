@@ -88,11 +88,27 @@ bool UBBoardSaver::saveTo(const QString& filename)
     // What the user wrote last must be in the document before it is exported.
     board->persistCurrentScene(false, true);
 
-    // Written beside the file first, so that a failure leaves the file as it was.
-    // It keeps the extension: the PDF export derives other names from it.
+    // Written beside the file first (or in cache for Android content:// URIs),
+    // so that a failure leaves the original file untouched.
+    const bool isContentUri = filename.startsWith(QLatin1String("content://"));
     const QFileInfo target(filename);
-    const QString suffix = target.suffix().toLower();
-    const QString partial = target.path() + "/" + target.completeBaseName() + ".saving." + target.suffix();
+    QString suffix = target.suffix().toLower();
+    if (suffix.isEmpty() && isContentUri)
+    {
+        suffix = isFromPdf() ? QStringLiteral("pdf") : QStringLiteral("ubz");
+    }
+
+    QString partial;
+    if (isContentUri)
+    {
+        const QString cacheDir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+        QDir().mkpath(cacheDir);
+        partial = cacheDir + QStringLiteral("/masterboard_saving.") + suffix;
+    }
+    else
+    {
+        partial = target.path() + "/" + target.completeBaseName() + ".saving." + target.suffix();
+    }
     QFile::remove(partial);
 
     bool written = false;
@@ -100,8 +116,11 @@ bool UBBoardSaver::saveTo(const QString& filename)
     if (suffix == "ubz")
     {
         // Keep the document title aligned with the saved .ubz filename when reopened elsewhere.
-        board->selectedDocument()->setMetaData(UBSettings::documentName, target.completeBaseName());
-        UBPersistenceManager::persistenceManager()->persistDocumentMetadata(board->selectedDocument());
+        if (!isContentUri && !target.completeBaseName().isEmpty())
+        {
+            board->selectedDocument()->setMetaData(UBSettings::documentName, target.completeBaseName());
+            UBPersistenceManager::persistenceManager()->persistDocumentMetadata(board->selectedDocument());
+        }
         written = saveAsUbz(partial);
     }
     else if (suffix == "png")
@@ -121,6 +140,22 @@ bool UBBoardSaver::saveTo(const QString& filename)
     {
         QFile::remove(partial);
         return false;
+    }
+
+    if (isContentUri)
+    {
+        QFile src(partial);
+        QFile dst(filename);
+        bool copied = false;
+        if (src.open(QIODevice::ReadOnly) && dst.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        {
+            const QByteArray data = src.readAll();
+            copied = (dst.write(data) == data.size()) && dst.flush();
+        }
+        src.close();
+        dst.close();
+        QFile::remove(partial);
+        return copied;
     }
 
     if (QFile::exists(filename) && !QFile::remove(filename))

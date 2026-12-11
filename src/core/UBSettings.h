@@ -406,6 +406,7 @@ class UBSettings : public QObject
         UBSetting* webPrivateBrowsing;
 
         UBSetting* pageCacheSize;
+        UBSetting* penOnlyDrawing;
 
         UBSetting* boardZoomBase;
         UBSetting* boardZoomFactor;

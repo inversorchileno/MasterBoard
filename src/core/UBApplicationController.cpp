@@ -52,11 +52,15 @@
 
 #include "domain/UBGraphicsWidgetItem.h"
 
+#ifndef UB_NO_DESKTOP_MODE
 #include "desktop/UBDesktopPalette.h"
-#include "gui/UBToolOptionsArrows.h"
 #include "desktop/UBDesktopAnnotationController.h"
+#endif
+#include "gui/UBToolOptionsArrows.h"
 
+#ifndef UB_NO_WEBENGINE
 #include "web/UBWebController.h"
+#endif
 
 #include "gui/UBScreenMirror.h"
 #include "gui/UBMainWindow.h"
@@ -64,7 +68,9 @@
 
 #include "domain/UBGraphicsPixmapItem.h"
 
+#ifndef UB_NO_PODCAST
 #include "podcast/UBPodcastController.h"
+#endif
 
 #include "network/UBNetworkAccessManager.h"
 
@@ -84,6 +90,7 @@ UBApplicationController::UBApplicationController(UBBoardView *pControlView,
                                                  QObject* parent,
                                                  UBRightPalette* rightPalette)
     : QObject(parent)
+    , mUninoteController(nullptr)
     , mMainWindow(pMainWindow)
     , mControlView(pControlView)
     , mDisplayView(pDisplayView)
@@ -93,19 +100,24 @@ UBApplicationController::UBApplicationController(UBBoardView *pControlView,
     , mCheckingForUpdates(false)
     , mIsShowingDesktop(false)
 {
-    mUninoteController = new UBDesktopAnnotationController(this, rightPalette);
-
     UBDisplayManager* displayManager = UBApplication::displayManager;
 
     connect(displayManager, SIGNAL(screenLayoutChanged()), this, SLOT(screenLayoutChanged()));
+#ifndef UB_NO_DESKTOP_MODE
+    mUninoteController = new UBDesktopAnnotationController(this, rightPalette);
     connect(displayManager, SIGNAL(screenLayoutChanged()), mUninoteController, SLOT(screenLayoutChanged()));
+    connect(mUninoteController, SIGNAL(imageCaptured(const QPixmap &, bool)), this, SLOT(addCapturedPixmap(const QPixmap &, bool)));
+    connect(mUninoteController, SIGNAL(restoreUniboard()), this, SLOT(hideDesktop()));
+#else
+    Q_UNUSED(rightPalette);
+#endif
+#ifndef UB_NO_WEBENGINE
     connect(displayManager, SIGNAL(screenLayoutChanged()), UBApplication::webController, SLOT(screenLayoutChanged()));
+#endif
     connect(displayManager, &UBDisplayManager::availableScreenCountChanged,this,  [this](){
         initPreviousViews();
         UBApplication::displayManager->setPreviousDisplaysWidgets(mPreviousViews);
     });
-    connect(mUninoteController, SIGNAL(imageCaptured(const QPixmap &, bool)), this, SLOT(addCapturedPixmap(const QPixmap &, bool)));
-    connect(mUninoteController, SIGNAL(restoreUniboard()), this, SLOT(hideDesktop()));
 
     mBlackScene = std::make_shared<UBGraphicsScene>(nullptr);
     mBlackScene->setBackground(true, UBPageBackground::plain);
@@ -115,8 +127,10 @@ UBApplicationController::UBApplicationController(UBBoardView *pControlView,
         mMirror = new UBScreenMirror();
     }
 
+#ifndef UB_NO_WEBENGINE
     connect(UBApplication::webController, SIGNAL(imageCaptured(const QPixmap &, bool, const QUrl&))
             , this, SLOT(addCapturedPixmap(const QPixmap &, bool, const QUrl&)));
+#endif
 
     mNetworkAccessManager = new QNetworkAccessManager (this);
     QTimer::singleShot (1000, this, SLOT (checkAtLaunch()));
@@ -130,7 +144,9 @@ UBApplicationController::~UBApplicationController()
         delete view;
     }
     delete mMirror;
+#ifndef UB_NO_DESKTOP_MODE
     delete mUninoteController;
+#endif
 }
 
 
@@ -153,7 +169,10 @@ void UBApplicationController::initScreenLayout(bool useMultiscreen)
     displayManager->setDisplayWidget(mDisplayView);
 
     displayManager->setPreviousDisplaysWidgets(mPreviousViews);
-    displayManager->setDesktopWidget(mUninoteController->drawingView());
+#ifndef UB_NO_DESKTOP_MODE
+    if (mUninoteController)
+        displayManager->setDesktopWidget(mUninoteController->drawingView());
+#endif
 
     displayManager->setUseMultiScreen(useMultiscreen);
 
@@ -222,7 +241,10 @@ void UBApplicationController::adaptToolBar()
 
     UBApplication::boardController->setToolbarTexts();
 
-    UBApplication::webController->adaptToolBar();
+#ifndef UB_NO_WEBENGINE
+    if (UBApplication::webController)
+        UBApplication::webController->adaptToolBar();
+#endif
 
 }
 
@@ -386,7 +408,10 @@ void UBApplicationController::showBoard()
     UBPlatformUtils::hideMenuBarAndDock();
     UBDrawingController::drawingController()->setInDesktopMode(false);
 
-    mUninoteController->hideWindow();
+#ifndef UB_NO_DESKTOP_MODE
+    if (mUninoteController)
+        mUninoteController->hideWindow();
+#endif
 
     UBPlatformUtils::showFullScreen(mMainWindow);
 
@@ -398,7 +423,7 @@ void UBApplicationController::showBoard()
 
 void UBApplicationController::showInternet()
 {
-
+#ifndef UB_NO_WEBENGINE
     if (UBApplication::boardController)
     {
         UBApplication::boardController->persistCurrentScene();
@@ -421,7 +446,10 @@ void UBApplicationController::showInternet()
         adaptToolBar();
 
         mMainWindow->show();
-        mUninoteController->hideWindow();
+#ifndef UB_NO_DESKTOP_MODE
+        if (mUninoteController)
+            mUninoteController->hideWindow();
+#endif
 
         UBApplication::webController->show();
 
@@ -429,6 +457,7 @@ void UBApplicationController::showInternet()
 
         emit mainModeChanged(Internet);
     }
+#endif
 }
 
 
@@ -462,13 +491,19 @@ void UBApplicationController::showDocument()
 
     mMainWindow->show();
 
-    mUninoteController->hideWindow();
+#ifndef UB_NO_DESKTOP_MODE
+    if (mUninoteController)
+        mUninoteController->hideWindow();
+#endif
 
     emit mainModeChanged(Document);
 }
 
 void UBApplicationController::showDesktop(bool dontSwitchFrontProcess)
 {
+#ifdef UB_NO_DESKTOP_MODE
+    Q_UNUSED(dontSwitchFrontProcess);
+#else
     if (UBApplication::boardController)
         UBApplication::boardController->hide();
 
@@ -497,6 +532,7 @@ void UBApplicationController::showDesktop(bool dontSwitchFrontProcess)
 
     UBDrawingController::drawingController()->setInDesktopMode(true);
     UBDrawingController::drawingController()->setStylusTool(UBStylusTool::Selector);
+#endif
 }
 
 
@@ -668,7 +704,10 @@ void UBApplicationController::mirroringEnabled(bool enabled)
         }
 
         mMirror->setVisible(enabled && UBApplication::displayManager->numScreens() > 1);
-        mUninoteController->updateShowHideState(enabled);
+#ifndef UB_NO_DESKTOP_MODE
+        if (mUninoteController)
+            mUninoteController->updateShowHideState(enabled);
+#endif
         UBApplication::mainWindow->actionWebShowHideOnDisplay->setChecked(enabled);
     }
     else
@@ -684,11 +723,13 @@ void UBApplicationController::closing()
     if (mMirror)
         mMirror->stop();
 
+#ifndef UB_NO_DESKTOP_MODE
     if (mUninoteController)
     {
         mUninoteController->hideWindow();
         mUninoteController->close();
     }
+#endif
 
     /*
 
@@ -721,7 +762,36 @@ void UBApplicationController::showMessage(const QString& message, bool showSpinn
 
 void UBApplicationController::importFile(const QString& pFilePath)
 {
-    const QFile fileToOpen(pFilePath);
+    QString localPath = pFilePath;
+    const bool isContentUri = pFilePath.startsWith(QLatin1String("content://"));
+
+    if (isContentUri)
+    {
+        QFile src(pFilePath);
+        if (!src.open(QIODevice::ReadOnly))
+            return;
+
+        QString baseName = QFileInfo(pFilePath).fileName();
+        if (baseName.isEmpty() || !baseName.contains('.'))
+            baseName = QStringLiteral("document.pdf");
+
+        const QString cacheDir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QStringLiteral("/imports");
+        QDir().mkpath(cacheDir);
+        localPath = cacheDir + QStringLiteral("/") + baseName;
+        QFile::remove(localPath);
+
+        QFile dst(localPath);
+        if (!dst.open(QIODevice::WriteOnly | QIODevice::Truncate))
+            return;
+
+        const QByteArray bytes = src.readAll();
+        if (dst.write(bytes) != bytes.size() || !dst.flush())
+            return;
+        dst.close();
+        src.close();
+    }
+
+    const QFile fileToOpen(localPath);
 
     if (!fileToOpen.exists())
         return;
@@ -729,15 +799,15 @@ void UBApplicationController::importFile(const QString& pFilePath)
     bool success = false;
 
     // A file opened before, unchanged since, shows the document worked on.
-    std::shared_ptr<UBDocumentProxy> document = UBOpenedFiles::documentOf(pFilePath);
+    std::shared_ptr<UBDocumentProxy> document = UBOpenedFiles::documentOf(localPath);
 
     if (document && UBApplication::boardController)
     {
         UBApplication::boardController->persistCurrentScene(false, true);
         UBApplication::boardController->setActiveDocumentScene(document, qBound(0, document->lastVisitedSceneIndex(), document->pageCount() - 1));
         showBoard();
-        UBOpenedFiles::remember(pFilePath, document);
-        emit fileImported(document, QFileInfo(pFilePath).absoluteFilePath());
+        UBOpenedFiles::remember(localPath, document);
+        emit fileImported(document, isContentUri ? pFilePath : QFileInfo(localPath).absoluteFilePath());
         return;
     }
 
@@ -761,8 +831,8 @@ void UBApplicationController::importFile(const QString& pFilePath)
         // The document is added and set as current document, so the user probably wants to see it immediately.
         showBoard();
 
-        UBOpenedFiles::remember(pFilePath, document);
-        emit fileImported(document, QFileInfo(pFilePath).absoluteFilePath());
+        UBOpenedFiles::remember(localPath, document);
+        emit fileImported(document, isContentUri ? pFilePath : QFileInfo(localPath).absoluteFilePath());
     }
 }
 
@@ -829,7 +899,10 @@ void UBApplicationController::actionCut()
         }
         else if(mMainMode == Internet)
         {
-            UBApplication::webController->cut();
+#ifndef UB_NO_WEBENGINE
+            if (UBApplication::webController)
+                UBApplication::webController->cut();
+#endif
         }
     }
 }
@@ -849,7 +922,10 @@ void UBApplicationController::actionCopy()
         }
         else if(mMainMode == Internet)
         {
-            UBApplication::webController->copy();
+#ifndef UB_NO_WEBENGINE
+            if (UBApplication::webController)
+                UBApplication::webController->copy();
+#endif
         }
     }
 }
@@ -869,7 +945,10 @@ void UBApplicationController::actionPaste()
         }
         else if(mMainMode == Internet)
         {
-            UBApplication::webController->paste();
+#ifndef UB_NO_WEBENGINE
+            if (UBApplication::webController)
+                UBApplication::webController->paste();
+#endif
         }
     }
 }

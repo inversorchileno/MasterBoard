@@ -28,7 +28,9 @@
 
 
 #include <QDomDocument>
+#ifndef UB_NO_WEBENGINE
 #include <QWebChannel>
+#endif
 #include <QWidget>
 
 #include "UBFeaturesWidget.h"
@@ -38,7 +40,9 @@
 #include "globals/UBGlobals.h"
 #include "board/UBBoardController.h"
 #include "document/UBDocumentController.h"
+#ifndef UB_NO_WEBENGINE
 #include "web/UBWebController.h"
+#endif
 
 const char *UBFeaturesWidget::objNamePathList = "PathList";
 const char *UBFeaturesWidget::objNameFeatureList = "FeatureList";
@@ -789,7 +793,9 @@ void UBFeaturesProgressInfo::sendFeature(UBFeature pFeature)
 
 
 UBFeaturesWebView::UBFeaturesWebView(QWidget* parent, const char* name):QWidget(parent)
+#ifndef UB_NO_WEBENGINE
     , mpView(NULL)
+#endif
     , mpLayout(NULL)
     , mpSankoreAPI(NULL)
 {
@@ -800,6 +806,7 @@ UBFeaturesWebView::UBFeaturesWebView(QWidget* parent, const char* name):QWidget(
     mpLayout = new QVBoxLayout();
     setLayout(mpLayout);
 
+#ifndef UB_NO_WEBENGINE
     mpView = new QWebEngineView(this);
     mpView->setObjectName("SearchEngineView");
     mpSankoreAPI = new UBWidgetUniboardAPI(UBApplication::boardController->activeScene());
@@ -809,6 +816,7 @@ UBFeaturesWebView::UBFeaturesWebView(QWidget* parent, const char* name):QWidget(
     UBWebController::injectScripts(mpView);
 
     mpLayout->addWidget(mpView);
+#endif
     mpLayout->setContentsMargins(0, 0, 0, 0);
 }
 
@@ -819,11 +827,13 @@ UBFeaturesWebView::~UBFeaturesWebView()
         delete mpSankoreAPI;
         mpSankoreAPI = NULL;
     }
+#ifndef UB_NO_WEBENGINE
     if( NULL != mpView )
     {
         delete mpView;
         mpView = NULL;
     }
+#endif
     if( NULL != mpLayout )
     {
         delete mpLayout;
@@ -833,6 +843,9 @@ UBFeaturesWebView::~UBFeaturesWebView()
 
 void UBFeaturesWebView::showElement(const UBFeature &elem)
 {
+#ifdef UB_NO_WEBENGINE
+    Q_UNUSED(elem);
+#else
     QString qsWidgetName;
     QString path = elem.getFullPath().toLocalFile();
 
@@ -863,6 +876,7 @@ void UBFeaturesWebView::showElement(const UBFeature &elem)
     }
 
     mpView->load(QUrl::fromLocalFile(QString("%0/%1").arg(path).arg(qsWidgetName)));
+#endif
 }
 
 

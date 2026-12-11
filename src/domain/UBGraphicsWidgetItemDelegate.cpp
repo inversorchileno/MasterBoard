@@ -30,7 +30,9 @@
 #include <QtGui>
 #include <QtSvg>
 
+#ifndef UB_NO_WEBENGINE
 #include <QWebEngineView>
+#endif
 
 #include "UBGraphicsWidgetItemDelegate.h"
 #include "UBGraphicsScene.h"

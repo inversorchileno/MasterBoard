@@ -84,7 +84,7 @@ void ub_message_output(QtMsgType type, const QMessageLogContext& context, const 
 
 int main(int argc, char *argv[])
 {
-#ifdef Q_OS_LINUX
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
     #if (QT_VERSION >= QT_VERSION_CHECK(6, 4, 2))
         qputenv("QT_MEDIA_BACKEND", "ffmpeg");
     #endif
@@ -157,10 +157,12 @@ int main(int argc, char *argv[])
             if (f.exists()) {
                 fileToOpen = args[i];
 
+#ifndef UB_NO_SINGLEAPPLICATION
                 if (app.sendMessage(UBSettings::appPingMessage.toUtf8(), 20000)) {
                     app.sendMessage(fileToOpen.toUtf8(), 1000000);
                     return 0;
                 }
+#endif
 
                 break;
             }
@@ -168,7 +170,9 @@ int main(int argc, char *argv[])
     }
 
     int result = 0;
+#ifndef UB_NO_SINGLEAPPLICATION
     if (app.isPrimary())
+#endif
     {
         qDebug() << "file name argument" << fileToOpen;
         result = app.exec(fileToOpen);

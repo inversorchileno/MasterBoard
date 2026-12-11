@@ -29,8 +29,10 @@
 
 #include <QtNetwork>
 #include <QtXml>
+#ifndef UB_NO_WEBENGINE
 #include <QWebChannel>
 #include <QWebEngineView>
+#endif
 
 #include "UBGraphicsWidgetItem.h"
 #include "UBGraphicsScene.h"
@@ -53,8 +55,10 @@
 #include "frameworks/UBFileSystemUtils.h"
 #include "frameworks/UBPlatformUtils.h"
 
+#ifndef UB_NO_WEBENGINE
 #include "web/UBWebController.h"
 #include "web/simplebrowser/webpage.h"
+#endif
 
 bool UBGraphicsWidgetItem::sInlineJavaScriptLoaded = false;
 QStringList UBGraphicsWidgetItem::sInlineJavaScripts;
@@ -153,6 +157,7 @@ UBGraphicsWidgetItem::UBGraphicsWidgetItem(const QUrl &pWidgetUrl, QGraphicsItem
 
     setData(UBGraphicsItemData::ItemLayerType, QVariant(itemLayerType::ObjectItem)); //Necessary to set if we want z value to be assigned correctly
 
+#ifndef UB_NO_WEBENGINE
     // create the page using a profile
     QWebEngineProfile* profile = UBApplication::webController->webProfile();
     mWebEngineView->setPage(new WebPage(profile, mWebEngineView));
@@ -160,6 +165,7 @@ UBGraphicsWidgetItem::UBGraphicsWidgetItem(const QUrl &pWidgetUrl, QGraphicsItem
     // see https://stackoverflow.com/questions/31928444/qt-qwebenginepagesetwebchannel-transport-object
     mWebChannel = new QWebChannel(this);
     mWebEngineView->page()->setWebChannel(mWebChannel);
+#endif
 
     // NOTE to enable fullscreen, we would have to move the page to a fullscreen view.
     // webEngineView->settings()->setAttribute(QWebEngineSettings::FullScreenSupportEnabled, true);
@@ -167,6 +173,7 @@ UBGraphicsWidgetItem::UBGraphicsWidgetItem(const QUrl &pWidgetUrl, QGraphicsItem
     setAcceptDrops(true);
     setAutoFillBackground(false);
 
+#ifndef UB_NO_WEBENGINE
     /*
      * Quick workaround for https://bugreports.qt.io/browse/QTBUG-128241 (bug appearing with Qt 6.7.2, fixed in 6.8.1)
     */
@@ -175,6 +182,7 @@ UBGraphicsWidgetItem::UBGraphicsWidgetItem(const QUrl &pWidgetUrl, QGraphicsItem
     mWebEngineView->page()->setBackgroundColor(QColor(Qt::transparent));
 #else
     mWebEngineView->page()->setBackgroundColor(QColor(Qt::white));
+#endif
 #endif
     setDelegate(new UBGraphicsWidgetItemDelegate(this));
 
@@ -205,6 +213,7 @@ void UBGraphicsWidgetItem::initialize()
     if (Delegate() && Delegate()->frame() && resizable())
         Delegate()->frame()->setOperationMode(UBGraphicsDelegateFrame::Resizing);
 
+#ifndef UB_NO_WEBENGINE
     // inject the QWebChannel interface and initialization script
     // see https://doc.qt.io/qt-5.12/qtwebengine-overview.html#script-injection to do that with WebEngine
     // https://doc.qt.io/qt-5.12/qwebengineprofile.html#scripts
@@ -212,6 +221,7 @@ void UBGraphicsWidgetItem::initialize()
 
     connect(mWebEngineView->page(), SIGNAL(geometryChangeRequested(QRect)), this, SLOT(geometryChangeRequested(QRect)));
     connect(mWebEngineView, SIGNAL(loadFinished(bool)), this, SLOT(mainFrameLoadFinished(bool)));
+#endif
 }
 
 QUrl UBGraphicsWidgetItem::mainHtml() const
@@ -351,8 +361,12 @@ void UBGraphicsWidgetItem::removeAllDatastoreEntries()
 
 void UBGraphicsWidgetItem::runScript(const QString &script)
 {
+#ifndef UB_NO_WEBENGINE
     if (mWebEngineView->page())
         mWebEngineView->page()->runJavaScript(script);
+#else
+    Q_UNUSED(script);
+#endif
 }
 
 void UBGraphicsWidgetItem::removeScript()
@@ -816,7 +830,11 @@ void UBGraphicsWidgetItem::injectInlineJavaScript()
     }
 
     foreach(QString script, sInlineJavaScripts)
+#ifndef UB_NO_WEBENGINE
         mWebEngineView->page()->runJavaScript(script);
+#else
+        Q_UNUSED(script);
+#endif
 }
 
 void UBGraphicsWidgetItem::paint( QPainter *painter, const QStyleOptionGraphicsItem *option, QWidget *widget)
@@ -883,7 +901,9 @@ void UBGraphicsWidgetItem::registerAPI()
     if (!mUniboardAPI)
     {
         mUniboardAPI = new UBWidgetUniboardAPI(scene(), this);
+#ifndef UB_NO_WEBENGINE
         mWebEngineView->page()->webChannel()->registerObject("sankore", mUniboardAPI);
+#endif
     }
     else
     {
@@ -1427,7 +1447,9 @@ void UBGraphicsW3CWidgetItem::registerAPI()
     if (!mW3CWidgetAPI)
     {
         mW3CWidgetAPI = new UBW3CWidgetAPI(this);
+#ifndef UB_NO_WEBENGINE
         mWebEngineView->page()->webChannel()->registerObject("widget", mW3CWidgetAPI);
+#endif
     }
 }
 

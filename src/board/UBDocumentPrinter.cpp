@@ -22,6 +22,15 @@
 
 #include "UBDocumentPrinter.h"
 
+#ifdef UB_NO_PRINT_DIALOG
+namespace UBDocumentPrinter
+{
+    void print(QWidget*)
+    {
+    }
+}
+#else
+
 #include <QApplication>
 #include <QButtonGroup>
 #include <QCheckBox>
@@ -673,3 +682,4 @@ void UBPrintDialog::remember() const
     settings->setValue(sColorKey, mColor->currentData());
     settings->setValue(sSidesKey, mSides->currentData());
 }
+#endif

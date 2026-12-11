@@ -34,7 +34,11 @@
 #include "core/UBApplication.h"
 #include "core/UBApplicationController.h"
 
+#ifdef UB_NO_WEBENGINE
+#include <QDesktopServices>
+#else
 #include "web/UBWebController.h"
+#endif
 
 #include "domain/UBGraphicsWidgetItem.h"
 
@@ -126,7 +130,11 @@ QObject* UBW3CWidgetAPI::preferences() const
 
 void UBW3CWidgetAPI::openURL(const QString& url)
 {
+#ifdef UB_NO_WEBENGINE
+    QDesktopServices::openUrl(QUrl(url));
+#else
     UBApplication::webController->loadUrl(QUrl(url));
+#endif
 }
 
 // NOTE @letsfindaway all code from here to the end is obsolete
