@@ -4548,6 +4548,34 @@ Download and install it now? Master Board saves your documents, closes and opens
         <translation>Dibujar solo con el lápiz; un dedo mueve la página y dos dedos hacen zoom</translation>
     </message>
     <message>
+        <source>Menu</source>
+        <translation>Menú</translation>
+    </message>
+    <message>
+        <source>Back</source>
+        <translation>Volver</translation>
+    </message>
+    <message>
+        <source>Start project</source>
+        <translation>Iniciar proyecto</translation>
+    </message>
+    <message>
+        <source>Name your new project (saved automatically as .ubz) or open an existing PDF / project:</source>
+        <translation>Ponle nombre a tu nuevo proyecto (se guarda automáticamente en .ubz) o abre un PDF o proyecto existente:</translation>
+    </message>
+    <message>
+        <source>Project</source>
+        <translation>Proyecto</translation>
+    </message>
+    <message>
+        <source>Open PDF / file...</source>
+        <translation>Abrir PDF o archivo...</translation>
+    </message>
+    <message>
+        <source>Create project</source>
+        <translation>Crear proyecto</translation>
+    </message>
+    <message>
         <source>&amp;View</source>
         <translation type="vanished">&amp;Ver</translation>
     </message>
