@@ -170,11 +170,40 @@ jobs:
           path: ${{ github.workspace }}/android-deps
           key: android-deps-v1-${{ env.ANDROID_ABI }}-${{ env.NDK_VERSION }}-${{ env.QT_VERSION_STR }}
 
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: android-gradle-v1-${{ env.QT_VERSION_STR }}
+
       - name: Configure and build Master Board APK
         env:
           LIBERTYBOARD_BUILD: ${{ github.run_number }}
         run: |
           set -euo pipefail
+          mkdir -p "$HOME/.gradle/init.d"
+          cat <<'EOF' > "$HOME/.gradle/init.d/maven-mirror.gradle"
+          allprojects {
+              buildscript {
+                  repositories {
+                      all { ArtifactRepository repo ->
+                          if (repo instanceof MavenArtifactRepository && repo.url.toString().startsWith("https://repo.maven.apache.org/maven2")) {
+                              repo.url = uri("https://maven-central.storage-download.googleapis.com/maven2")
+                          }
+                      }
+                  }
+              }
+              repositories {
+                  all { ArtifactRepository repo ->
+                      if (repo instanceof MavenArtifactRepository && repo.url.toString().startsWith("https://repo.maven.apache.org/maven2")) {
+                          repo.url = uri("https://maven-central.storage-download.googleapis.com/maven2")
+                      }
+                  }
+              }
+          }
+          EOF
           PREFIX="${{ github.workspace }}/android-deps"
           QT_HOST_DIR="${{ github.workspace }}/qt-host/Qt/${{ env.QT_VERSION_STR }}/gcc_64"
           QT_ANDROID_DIR="${{ github.workspace }}/qt-android/Qt/${{ env.QT_VERSION_STR }}/android_arm64_v8a"
