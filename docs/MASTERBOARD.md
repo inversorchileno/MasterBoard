@@ -423,7 +423,7 @@ Probado en Linux con capturas: los 4 modos de desplazamiento, modo oscuro, favor
 - **Herramienta Medir en PDFs con zoom y desplazamiento** (`UBMeasureTool`): la capa de medición y la ventana flotante ahora viven sobre `UBBoardView` en lugar de `viewport()`, por lo que al hacer zoom y desplazarse en un plano PDF ya no se corren de lugar, no se corta la línea de referencia ni quedan zonas sin responder a los clics. Se reenvía la rueda del mouse (desplazar y `Ctrl+rueda` para zoom) al `viewport()` y las coordenadas usan `viewportTransform()` en punto flotante para mayor precisión con zoom alto.
 - **Mantener posición y zoom exactos al cambiar de pestaña** (`UBBoardController`, `UBSceneCache`, `UBDocumentTabs`, `UBBoardView`): al salir de una hoja/pestaña se guarda el centro real visible en coordenadas de la página y el zoom exacto; al volver se asigna primero la escena y el zoom antes de centrar (con ajuste subpíxel), evitando que el rango de barras de la otra pestaña recorte la posición. Además, `UBSceneCache` ahora restaura el estado de vista incluso cuando una página de un PDF pesado se expulsó de caché y se vuelve a cargar, y sin sobrescribir una vista reciente con una antigua.
 
-## Barra de herramientas adaptable a pantallas pequeñas (próxima compilación 43, sin compilar aún)
+## Barra de herramientas adaptable a pantallas pequeñas (compilación 43)
 
 - **Ajuste automático según resolución y tamaño de ventana** (`UBToolOptionsBar`, `UBToolOptionsPanel`, `UBToolOptionsWidgets`, `UBBoardController`, `UBPageButtons`, `UBPageIndicator`):
   - En pantallas grandes (2K / Full HD amplio), la barra mantiene exactamente el diseño y escala 1:1 habituales.
