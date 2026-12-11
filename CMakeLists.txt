@@ -290,6 +290,7 @@ if(ANDROID)
     # Android APK assets so UBPlatformUtils can unpack or read them at startup.
     set(ANDROID_ASSETS_DIR "${CMAKE_CURRENT_BINARY_DIR}/android-build/assets")
     add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${ANDROID_ASSETS_DIR}/etc"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${ANDROID_ASSETS_DIR}/i18n"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${OPENBOARD_ETC_FILE} "${ANDROID_ASSETS_DIR}/etc/"

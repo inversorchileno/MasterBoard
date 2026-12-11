@@ -23,6 +23,7 @@
         android:allowBackup="true"
         android:extractNativeLibs="true"
         android:hardwareAccelerated="true"
+        android:icon="@drawable/icon"
         android:label="Master Board"
         android:largeHeap="true"
         android:requestLegacyExternalStorage="true">

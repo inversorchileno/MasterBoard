@@ -195,7 +195,24 @@ jobs:
             -DQT_ANDROID_EXTRA_LIBS="$PREFIX/lib/libcrypto_3.so;$PREFIX/lib/libssl_3.so"
           cmake --build build-android --target apk -j$(nproc)
           APK=$(find build-android/android-build/build/outputs/apk -name "*.apk" | head -n1)
-          cp "$APK" MasterBoard-android-arm64.apk
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/34.0.0"
+          if [[ "$APK" == *unsigned* ]]; then
+            keytool -genkeypair -v -keystore /tmp/masterboard-test.jks \
+              -alias masterboard -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass masterboard -keypass masterboard \
+              -dname "CN=Master Board, OU=Android, O=Master Board, C=CL"
+            "$BUILD_TOOLS/zipalign" -f -p 4 "$APK" /tmp/masterboard-aligned.apk
+            "$BUILD_TOOLS/apksigner" sign \
+              --ks /tmp/masterboard-test.jks \
+              --ks-key-alias masterboard \
+              --ks-pass pass:masterboard \
+              --key-pass pass:masterboard \
+              --out MasterBoard-android-arm64.apk \
+              /tmp/masterboard-aligned.apk
+          else
+            cp "$APK" MasterBoard-android-arm64.apk
+          fi
+          "$BUILD_TOOLS/apksigner" verify --verbose MasterBoard-android-arm64.apk
           ls -lh MasterBoard-android-arm64.apk
 
       - name: Upload Master Board APK
