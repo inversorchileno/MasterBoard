@@ -57,9 +57,11 @@ UBSoundDialog::UBSoundDialog(QWidget* parent)
 {
     setWindowTitle(tr("Sound"));
 
+#ifndef Q_OS_ANDROID
     mPlayer = new QMediaPlayer(this);
     mOutput = new QAudioOutput(this);
     mPlayer->setAudioOutput(mOutput);
+#endif
 
     mProgress = new QProgressBar(this);
     mProgress->setTextVisible(false);
@@ -73,9 +75,15 @@ UBSoundDialog::UBSoundDialog(QWidget* parent)
         auto button = new QToolButton(this);
         button->setText(symbol);
         button->setToolTip(tip);
+#ifdef Q_OS_ANDROID
+        button->setStyleSheet(QString("QToolButton { font-size: 24px; color: %1; border: 1px solid #cfd6e0; border-radius: 8px; padding: 8px 16px; min-width: 48px; min-height: 44px; }"
+                                      "QToolButton:disabled { color: #b5b5b5; background: #f2f4f7; }"
+                                      "QToolButton:pressed { background: #e4e9f2; }").arg(color));
+#else
         button->setStyleSheet(QString("QToolButton { font-size: 20px; color: %1; border: none; padding: 2px 8px; }"
                                       "QToolButton:disabled { color: #b5b5b5; }"
                                       "QToolButton:hover { background: #e4e9f2; border-radius: 3px; }").arg(color));
+#endif
         return button;
     };
 
@@ -117,15 +125,23 @@ UBSoundDialog::UBSoundDialog(QWidget* parent)
     connect(mStop, &QToolButton::clicked, this, &UBSoundDialog::stop);
     connect(mRecord, &QToolButton::clicked, this, &UBSoundDialog::record);
     connect(browse, &QPushButton::clicked, this, &UBSoundDialog::browse);
-    connect(volume, &QSlider::valueChanged, this, [this](int value) { mOutput->setVolume(value / 100.0); });
+    connect(volume, &QSlider::valueChanged, this, [this](int value) {
+        if (mOutput)
+        {
+            mOutput->setVolume(value / 100.0);
+        }
+    });
     connect(buttons, &QDialogButtonBox::accepted, this, [this]() { stop(); accept(); });
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
-    connect(mPlayer, &QMediaPlayer::positionChanged, this, [this](qint64 position) {
-        const qint64 duration = mPlayer->duration();
-        mProgress->setValue(duration > 0 ? int(position * 1000 / duration) : 0);
-    });
-    connect(mPlayer, &QMediaPlayer::playbackStateChanged, this, &UBSoundDialog::updateButtons);
+    if (mPlayer)
+    {
+        connect(mPlayer, &QMediaPlayer::positionChanged, this, [this](qint64 position) {
+            const qint64 duration = mPlayer->duration();
+            mProgress->setValue(duration > 0 ? int(position * 1000 / duration) : 0);
+        });
+        connect(mPlayer, &QMediaPlayer::playbackStateChanged, this, &UBSoundDialog::updateButtons);
+    }
 
     setMinimumWidth(460);
     updateButtons();
@@ -154,13 +170,28 @@ void UBSoundDialog::play()
         return;
     }
 
+    if (!mPlayer)
+    {
+        mPlayer = new QMediaPlayer(this);
+        mOutput = new QAudioOutput(this);
+        mPlayer->setAudioOutput(mOutput);
+        connect(mPlayer, &QMediaPlayer::positionChanged, this, [this](qint64 position) {
+            const qint64 duration = mPlayer->duration();
+            mProgress->setValue(duration > 0 ? int(position * 1000 / duration) : 0);
+        });
+        connect(mPlayer, &QMediaPlayer::playbackStateChanged, this, &UBSoundDialog::updateButtons);
+    }
+
     mPlayer->setSource(QUrl::fromLocalFile(mFile));
     mPlayer->play();
 }
 
 void UBSoundDialog::stop()
 {
-    mPlayer->stop();
+    if (mPlayer)
+    {
+        mPlayer->stop();
+    }
 
 #ifdef Q_OS_ANDROID
     stopAndroidRecording();
@@ -173,9 +204,24 @@ void UBSoundDialog::stop()
 }
 
 #ifdef Q_OS_ANDROID
+static QJniObject androidActivity()
+{
+    QJniObject act = QJniObject::callStaticObjectMethod(
+        "org/qtproject/qt/android/QtNative", "activity", "()Landroid/app/Activity;");
+    if (!act.isValid())
+    {
+        act = QNativeInterface::QAndroidApplication::context();
+    }
+    return act;
+}
+
 static bool androidHasMicPermission()
 {
-    QJniObject activity = QNativeInterface::QAndroidApplication::context();
+    QJniObject activity = androidActivity();
+    if (!activity.isValid())
+    {
+        return false;
+    }
     return QJniObject::callStaticMethod<jboolean>(
         "org/masterboard/app/AudioRecorderHelper",
         "hasPermission",
@@ -190,7 +236,7 @@ void UBSoundDialog::startAndroidRecording()
     const QString folder = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
     mRecordingFile = folder + "/MasterBoard_" + QDateTime::currentDateTime().toString("yyyyMMdd_HHmmss") + ".wav";
 
-    QJniObject activity = QNativeInterface::QAndroidApplication::context();
+    QJniObject activity = androidActivity();
     QJniObject jPath = QJniObject::fromString(mRecordingFile);
     const jboolean started = QJniObject::callStaticMethod<jboolean>(
         "org/masterboard/app/AudioRecorderHelper",
@@ -271,7 +317,7 @@ void UBSoundDialog::record()
 #ifdef Q_OS_ANDROID
     if (!androidHasMicPermission())
     {
-        QJniObject activity = QNativeInterface::QAndroidApplication::context();
+        QJniObject activity = androidActivity();
         QJniObject::callStaticMethod<void>(
             "org/masterboard/app/AudioRecorderHelper",
             "requestPermission",
@@ -384,7 +430,7 @@ void UBSoundDialog::updateButtons()
 #else
     const bool recording = mRecorder && mRecorder->recorderState() == QMediaRecorder::RecordingState;
 #endif
-    const bool playing = mPlayer->playbackState() == QMediaPlayer::PlayingState;
+    const bool playing = mPlayer && mPlayer->playbackState() == QMediaPlayer::PlayingState;
 
     mPlay->setEnabled(!mFile.isEmpty() && !recording && !playing);
     mStop->setEnabled(recording || playing);

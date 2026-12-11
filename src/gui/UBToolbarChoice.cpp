@@ -437,6 +437,9 @@ void UBToolbarChoice::openOrderWindow(QWidget* parent)
         applied = true;
     });
 
+#ifdef Q_OS_ANDROID
+    dialog.showMaximized();
+#endif
     if (dialog.exec() == QDialog::Accepted)
     {
         applyLists();
@@ -469,20 +472,28 @@ void UBToolbarChoice::fillToolsMenu(QMenu* menu)
         }
     }
 
+#ifndef Q_OS_ANDROID
     // Not in the palettes: also at the top right of the window.
     menu->addSeparator();
     menu->addAction(UBApplication::mainWindow->actionMultiScreen);
     menu->addAction(UBApplication::mainWindow->actionPodcast);
+#endif
 }
 
 void UBToolbarChoice::fillCustomizeMenu(QMenu* menu)
 {
     menu->clear();
 
+#ifdef Q_OS_ANDROID
+    const QList<QPair<Palette, QString>> sections = {
+        { Palette::Board, tr("Board / PDF") },
+    };
+#else
     const QList<QPair<Palette, QString>> sections = {
         { Palette::Desktop, tr("Desktop") },
         { Palette::Board, tr("Board / PDF") },
     };
+#endif
 
     for (const auto& section : sections)
     {
@@ -492,6 +503,15 @@ void UBToolbarChoice::fillCustomizeMenu(QMenu* menu)
 
         for (QAction* tool : orderedActions(palette))
         {
+#ifdef Q_OS_ANDROID
+            // Plain checkable actions render cleanly as touch cards in AndroidMenuPopup.
+            QAction* toggle = sub->addAction(tool->icon(), labelOf(tool));
+            toggle->setCheckable(true);
+            toggle->setChecked(isShown(palette, tool));
+            QObject::connect(toggle, &QAction::toggled, sub, [palette, tool](bool shown) {
+                setShown(palette, tool, shown);
+            });
+#else
             // The box at the left shows whether the button is shown, its
             // icon at the right which button it is.
             auto row = new ToolRow(tool, isShown(palette, tool), sub);
@@ -500,17 +520,24 @@ void UBToolbarChoice::fillCustomizeMenu(QMenu* menu)
             auto item = new QWidgetAction(sub);
             item->setDefaultWidget(row);
             sub->addAction(item);
+#endif
         }
     }
 
     // The order of the buttons, in a window.
     menu->addSeparator();
     QAction* move = menu->addAction(tr("Move items..."));
-    QObject::connect(move, &QAction::triggered, menu, [menu]() { openOrderWindow(menu->parentWidget() ? menu->parentWidget()->window() : nullptr); });
+    QObject::connect(move, &QAction::triggered, menu, [menu]() {
+        QWidget* win = menu->parentWidget() ? menu->parentWidget()->window() : UBApplication::mainWindow;
+        openOrderWindow(win);
+    });
 
     // The colors, the opacity and the corners of the palettes.
     QAction* style = menu->addAction(tr("Bar style..."));
-    QObject::connect(style, &QAction::triggered, menu, [menu]() { UBBarStyle::openWindow(menu->parentWidget() ? menu->parentWidget()->window() : nullptr); });
+    QObject::connect(style, &QAction::triggered, menu, [menu]() {
+        QWidget* win = menu->parentWidget() ? menu->parentWidget()->window() : UBApplication::mainWindow;
+        UBBarStyle::openWindow(win);
+    });
 
     // The dark mode, also at the top right.
     menu->addAction(UBMainMenu::darkModeAction());

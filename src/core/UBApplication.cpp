@@ -73,6 +73,10 @@
 
 #include "UBDisplayManager.h"
 #include "gui/UBMainMenu.h"
+#ifdef Q_OS_ANDROID
+#include <QDialog>
+#include "gui/UBAndroidStartScreen.h"
+#endif
 
 #include <QDir>
 #include <QFileInfo>
@@ -377,6 +381,21 @@ int UBApplication::exec(const QString& pFileToImport)
 
     QPixmapCache::setCacheLimit(1024 * 100);
 
+#ifdef Q_OS_ANDROID
+    int androidStartChoice = 0;
+    QString androidStartFile;
+    if (pFileToImport.isEmpty())
+    {
+        UBAndroidStartScreen hub(nullptr);
+        hub.showFullScreen();
+        if (hub.exec() == QDialog::Accepted)
+        {
+            androidStartChoice = static_cast<int>(hub.choice());
+            androidStartFile = hub.selectedFilePath();
+        }
+    }
+#endif
+
     displayManager = new UBDisplayManager(staticMemoryCleaner);
 
     if (UBSettings::settings()->appRunInWindow->get().toBool()) {
@@ -485,11 +504,11 @@ int UBApplication::exec(const QString& pFileToImport)
     }
 
 #ifdef Q_OS_ANDROID
-    if (pFileToImport.isEmpty())
-    {
-        mainMenu->showAndroidStartScreen();
-    }
     applicationController->showBoard();
+    if (pFileToImport.isEmpty() && androidStartChoice != 0)
+    {
+        mainMenu->applyAndroidStartChoice(androidStartChoice, androidStartFile);
+    }
 #elif defined(UB_NO_DESKTOP_MODE)
     if (UBSettings::settings()->appStartMode->get().toInt() == 2)
         applicationController->showDocument();
@@ -796,6 +815,30 @@ bool UBApplication::eventFilter(QObject *obj, QEvent *event)
     }
 
 #ifdef Q_OS_ANDROID
+    else if (event->type() == QEvent::Show)
+    {
+        if (QDialog *dlg = qobject_cast<QDialog *>(obj))
+        {
+            if (QScreen *screen = QGuiApplication::primaryScreen())
+            {
+                const QRect avail = screen->availableGeometry();
+                if (!dlg->isFullScreen() && !dlg->isMaximized() && avail.isValid())
+                {
+                    if (dlg->width() > avail.width() - 32 || dlg->height() > avail.height() - 32)
+                    {
+                        dlg->setGeometry(avail);
+                    }
+                    else
+                    {
+                        dlg->move(avail.center() - QPoint(dlg->width() / 2, dlg->height() / 2));
+                    }
+                }
+            }
+            dlg->raise();
+            dlg->activateWindow();
+            dlg->update(dlg->rect());
+        }
+    }
     else if (event->type() == QEvent::UpdateRequest)
     {
         if (QWidget *w = qobject_cast<QWidget *>(obj))

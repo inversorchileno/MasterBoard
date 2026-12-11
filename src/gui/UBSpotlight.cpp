@@ -38,14 +38,18 @@
 #endif
 
 UBSpotlight::UBSpotlight(QWidget* parent)
+#ifdef Q_OS_ANDROID
+    : QWidget(parent)
+#else
     : QWidget(parent, Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint
                       | Qt::WindowTransparentForInput | Qt::WindowDoesNotAcceptFocus | Qt::X11BypassWindowManagerHint)
+#endif
 {
     setAttribute(Qt::WA_TranslucentBackground);
     setAttribute(Qt::WA_ShowWithoutActivating);
     setAttribute(Qt::WA_TransparentForMouseEvents);
 
-    mTimer.setInterval(16);
+    mTimer.setInterval(33);
     connect(&mTimer, &QTimer::timeout, this, &UBSpotlight::followPointer);
 }
 
@@ -57,6 +61,29 @@ void UBSpotlight::setActive(bool active)
         hide();
         return;
     }
+
+#ifdef Q_OS_ANDROID
+    if (UBApplication::boardController && UBApplication::boardController->controlView())
+    {
+        UBBoardView* view = UBApplication::boardController->controlView();
+        if (parentWidget() != view)
+        {
+            setParent(view);
+            setAttribute(Qt::WA_TranslucentBackground);
+            setAttribute(Qt::WA_TransparentForMouseEvents);
+        }
+        setGeometry(view->viewport()->geometry());
+        mPointer = mapFromGlobal(QCursor::pos());
+        if (!rect().contains(mPointer))
+        {
+            mPointer = rect().center();
+        }
+        show();
+        raise();
+        mTimer.start();
+        return;
+    }
+#endif
 
     QScreen* screen = QGuiApplication::screenAt(QCursor::pos());
 
@@ -82,6 +109,25 @@ void UBSpotlight::setActive(bool active)
 void UBSpotlight::followPointer()
 {
     const QPoint global = QCursor::pos();
+#ifdef Q_OS_ANDROID
+    if (UBApplication::boardController && UBApplication::boardController->controlView())
+    {
+        UBBoardView* view = UBApplication::boardController->controlView();
+        const QRect target = view->viewport()->geometry();
+        if (geometry() != target)
+        {
+            setGeometry(target);
+        }
+        const QPoint pointer = mapFromGlobal(global);
+        const bool magnifier = UBSettings::settings()->spotlightMode->get().toInt() == 1;
+        if (rect().contains(pointer) && (pointer != mPointer || magnifier))
+        {
+            mPointer = pointer;
+            update();
+        }
+        return;
+    }
+#endif
 
     // To the screen of the pointer.
     if (!geometry().contains(global))
@@ -111,14 +157,19 @@ QPixmap UBSpotlight::pictureUnder(const QRect& area) const
     if (UBApplication::boardController && UBApplication::boardController->controlView())
     {
         UBBoardView* view = UBApplication::boardController->controlView();
-        const QPoint globalTopLeft = area.topLeft() + geometry().topLeft();
-        const QPoint viewTopLeft = view->viewport()->mapFromGlobal(globalTopLeft);
-        const QRect viewRect(viewTopLeft, area.size());
-        QPixmap pixmap(area.size());
-        pixmap.fill(Qt::white);
-        QPainter p(&pixmap);
-        view->render(&p, QRectF(QPointF(0, 0), area.size()), viewRect);
-        return pixmap;
+        if (view->scene())
+        {
+            const QPoint vpTopLeft = view->viewport()->mapFromGlobal(mapToGlobal(area.topLeft()));
+            const QPoint vpBottomRight = view->viewport()->mapFromGlobal(mapToGlobal(area.bottomRight()));
+            const QRectF sceneRect = view->mapToScene(QRect(vpTopLeft, vpBottomRight)).boundingRect();
+            QPixmap pixmap(area.size());
+            pixmap.fill(Qt::white);
+            QPainter p(&pixmap);
+            p.setRenderHint(QPainter::Antialiasing);
+            p.setRenderHint(QPainter::SmoothPixmapTransform);
+            view->scene()->render(&p, QRectF(QPointF(0, 0), area.size()), sceneRect);
+            return pixmap;
+        }
     }
     return QPixmap();
 #else

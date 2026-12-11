@@ -110,6 +110,34 @@ namespace
         return QIcon(pixmap);
     }
 
+    QIcon penOnlyIcon(bool enabled)
+    {
+        QPixmap pixmap(36, 36);
+        pixmap.fill(Qt::transparent);
+        QPainter painter(&pixmap);
+        painter.setRenderHint(QPainter::Antialiasing);
+
+        painter.save();
+        painter.translate(18, 18);
+        painter.rotate(-45);
+        const QColor penColor = enabled ? QColor("#60a5fa") : QColor("#9ca3af");
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(penColor);
+        painter.drawRoundedRect(QRectF(-10, -3.5, 19, 7), 2, 2);
+        QPolygonF tip;
+        tip << QPointF(9, -3.5) << QPointF(15, 0) << QPointF(9, 3.5);
+        painter.setBrush(enabled ? QColor("#e0f2fe") : QColor("#d1d5db"));
+        painter.drawPolygon(tip);
+        painter.restore();
+
+        if (!enabled)
+        {
+            painter.setPen(QPen(QColor("#ef4444"), 3.2, Qt::SolidLine, Qt::RoundCap));
+            painter.drawLine(QPointF(6, 6), QPointF(30, 30));
+        }
+        return QIcon(pixmap);
+    }
+
     /**
      * @brief Floating 2-column touch menu for Android tablets (Alternative 2):
      * categories on the left sidebar, large touch-friendly action cards on the right.
@@ -283,11 +311,24 @@ namespace
                 {
                     connect(card, &QPushButton::clicked, this, [this, sub]() { showMenu(sub, true); });
                 }
+                else if (action->isCheckable())
+                {
+                    connect(card, &QPushButton::clicked, this, [action, card]() {
+                        action->trigger();
+                        card->setChecked(action->isChecked());
+                    });
+                }
                 else
                 {
                     connect(card, &QPushButton::clicked, this, [this, action]() {
                         hide();
-                        action->trigger();
+                        QPointer<QAction> act(action);
+                        QTimer::singleShot(0, this, [act]() {
+                            if (act)
+                            {
+                                act->trigger();
+                            }
+                        });
                     });
                 }
 
@@ -311,26 +352,21 @@ namespace
     };
 }
 
-void UBMainMenu::showAndroidStartScreen()
+void UBMainMenu::applyAndroidStartChoice(int choice, const QString& filePath)
 {
-    UBAndroidStartScreen hub(nullptr);
-    hub.showFullScreen();
-    if (hub.exec() == QDialog::Accepted)
+    switch (static_cast<UBAndroidStartScreen::Choice>(choice))
     {
-        switch (hub.choice())
-        {
-            case UBAndroidStartScreen::Choice::NewProject:
-                mDocumentTabs->bindNewProjectFile(hub.selectedFilePath());
-                break;
-            case UBAndroidStartScreen::Choice::OpenProject:
-                mDocumentTabs->openFile(hub.selectedFilePath());
-                break;
-            case UBAndroidStartScreen::Choice::OpenPdf:
-                QTimer::singleShot(0, this, [this]() { openFiles(); });
-                break;
-            case UBAndroidStartScreen::Choice::None:
-                break;
-        }
+        case UBAndroidStartScreen::Choice::NewProject:
+            mDocumentTabs->bindNewProjectFile(filePath);
+            break;
+        case UBAndroidStartScreen::Choice::OpenProject:
+            mDocumentTabs->openFile(filePath);
+            break;
+        case UBAndroidStartScreen::Choice::OpenPdf:
+            QTimer::singleShot(100, this, [this]() { openFiles(); });
+            break;
+        case UBAndroidStartScreen::Choice::None:
+            break;
     }
 }
 #endif
@@ -609,7 +645,9 @@ void UBMainMenu::createMenus()
     mMainWindow->addAction(readAction);
     connect(readAction, &QAction::triggered, readAloud, &UBReadAloud::readOrStop);
 
+#ifndef Q_OS_ANDROID
     editMenu->addAction(mMainWindow->actionHideApplication);
+#endif
     editMenu->addAction(mMainWindow->actionSleep);
     editMenu->addSeparator();
 
@@ -656,7 +694,13 @@ void UBMainMenu::createMenus()
     mMainWindow->actionCheckUpdate->setText(tr("Update"));
     mMainWindow->actionCheckUpdate->setToolTip(tr("Download and install the latest version from GitHub"));
     mMainWindow->actionCheckUpdate->setVisible(true);
+#ifdef Q_OS_ANDROID
+    connect(mMainWindow->actionCheckUpdate, &QAction::triggered, this, []() {
+        QDesktopServices::openUrl(QUrl("https://github.com/inversorchileno/MasterBoard/releases/tag/android-preview"));
+    });
+#else
     connect(mMainWindow->actionCheckUpdate, &QAction::triggered, mUpdater, &UBGitHubUpdater::checkForUpdate);
+#endif
 
     aboutMenu->addAction(mMainWindow->actionCheckUpdate);
 
@@ -674,14 +718,20 @@ void UBMainMenu::createMenus()
         "QMenuBar::item:selected { background: #4a4a4a; }"));
 
 #ifdef Q_OS_ANDROID
-    const QList<QMenu*> androidMenus = { homeMenu, modeMenu, editMenu, toolsMenu, customizeMenu, aboutMenu };
+    modeMenu->menuAction()->setVisible(false);
+    const QList<QMenu*> androidMenus = { homeMenu, editMenu, toolsMenu, customizeMenu, aboutMenu };
     for (QMenu* m : androidMenus)
     {
         m->menuAction()->setVisible(false);
     }
 
+    auto leftCorner = new QWidget(menuBar);
+    auto leftLayout = new QHBoxLayout(leftCorner);
+    leftLayout->setContentsMargins(4, 0, 4, 0);
+    leftLayout->setSpacing(4);
+
     auto menuPopup = new AndroidMenuPopup(androidMenus, mMainWindow);
-    auto menuBtn = new QToolButton(menuBar);
+    auto menuBtn = new QToolButton(leftCorner);
     menuBtn->setFocusPolicy(Qt::NoFocus);
     menuBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     menuBtn->setIcon(hamburgerIcon());
@@ -689,7 +739,7 @@ void UBMainMenu::createMenus()
     menuBtn->setText(tr("Menu"));
     menuBtn->setStyleSheet(UBTheme::style(
         "QToolButton { background: #3e4652; color: #ffffff; border: none; border-radius: 6px;"
-        " padding: 5px 14px; margin: 2px 6px; font-size: 14px; font-weight: 600; }"
+        " padding: 5px 14px; margin: 2px 4px; font-size: 14px; font-weight: 600; }"
         "QToolButton:pressed { background: #2f5fa8; }"));
     auto lastToggle = std::make_shared<QElapsedTimer>();
     connect(menuBtn, &QToolButton::pressed, this, [menuBtn, menuPopup, lastToggle]() {
@@ -707,7 +757,37 @@ void UBMainMenu::createMenus()
             menuPopup->openBelow(menuBtn);
         }
     });
-    menuBar->setCornerWidget(menuBtn, Qt::TopLeftCorner);
+    leftLayout->addWidget(menuBtn);
+
+    // Fixed top-bar mode buttons: Board, Double board, Reading (replaces Mode submenu).
+    const QString modeBtnStyle = UBTheme::style(
+        "QToolButton { background: transparent; color: #e8e8e8; border: 1px solid transparent; border-radius: 6px; padding: 4px 8px; }"
+        "QToolButton:checked { background: #2f5fa8; border-color: #60a5fa; color: #ffffff; }"
+        "QToolButton:pressed { background: #3b485c; }");
+    singleBoardAction->setCheckable(true);
+    singleBoardAction->setChecked(true);
+    auto syncModeChecks = [singleBoardAction, dualBoardAction, readingModeAction]() {
+        const bool isDual = dualBoardAction->isChecked();
+        const bool isReading = readingModeAction->isChecked();
+        const QSignalBlocker blocker(singleBoardAction);
+        singleBoardAction->setChecked(!isDual && !isReading);
+    };
+    connect(dualBoardAction, &QAction::toggled, this, syncModeChecks);
+    connect(readingModeAction, &QAction::toggled, this, syncModeChecks);
+    connect(singleBoardAction, &QAction::triggered, this, syncModeChecks);
+
+    for (QAction* act : { singleBoardAction, dualBoardAction, readingModeAction })
+    {
+        auto btn = new QToolButton(leftCorner);
+        btn->setDefaultAction(act);
+        btn->setFocusPolicy(Qt::NoFocus);
+        btn->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        btn->setIconSize(QSize(22, 22));
+        btn->setStyleSheet(modeBtnStyle);
+        leftLayout->addWidget(btn);
+    }
+
+    menuBar->setCornerWidget(leftCorner, Qt::TopLeftCorner);
 #endif
 }
 
@@ -862,6 +942,12 @@ void UBMainMenu::createCornerButtons()
     mMainWindow->addAction(searchAction);
     // A second press closes the search.
     connect(searchAction, &QAction::triggered, searchBar, [searchBar]() {
+#ifdef Q_OS_ANDROID
+        if (!UBBoardSaver::isFromPdf())
+        {
+            return;
+        }
+#endif
         if (searchBar->isVisible())
         {
             searchBar->hide();
@@ -885,6 +971,12 @@ void UBMainMenu::createCornerButtons()
     outlineAction->setObjectName("actionLbOutline");
     outlineAction->setToolTip(tr("The index of the PDF: a click on a title goes to its page"));
     connect(outlineAction, &QAction::triggered, outlinePanel, [outlinePanel, searchBar]() {
+#ifdef Q_OS_ANDROID
+        if (!UBBoardSaver::isFromPdf())
+        {
+            return;
+        }
+#endif
         // A second press closes the index.
         if (outlinePanel->isVisible())
         {
@@ -977,24 +1069,30 @@ void UBMainMenu::createCornerButtons()
     updateLockText();
 
 #ifdef Q_OS_ANDROID
-    // On Android, replace Multiscreen/Podcast with the Pen-only checkbox across modes.
-    auto penOnlyCheck = new QCheckBox(tr("Pen only"), corner);
-    penOnlyCheck->setToolTip(tr("Draw only with the stylus; one finger moves the page and two fingers zoom"));
-    penOnlyCheck->setChecked(UBSettings::settings()->penOnlyDrawing->get().toBool());
-    penOnlyCheck->setStyleSheet(UBTheme::style(
-        "QCheckBox { color: #e8e8e8; padding: 2px 8px; spacing: 6px; }"
-        "QCheckBox::indicator { width: 16px; height: 16px; }"));
-    connect(penOnlyCheck, &QCheckBox::toggled, this, [](bool on) {
+    // On Android, Pen-only toggle uses a pen icon (active) / crossed-out pen icon (inactive).
+    const bool penOnlyInit = UBSettings::settings()->penOnlyDrawing->get().toBool();
+    auto penOnlyBtn = new QToolButton(corner);
+    penOnlyBtn->setCheckable(true);
+    penOnlyBtn->setChecked(penOnlyInit);
+    penOnlyBtn->setFocusPolicy(Qt::NoFocus);
+    penOnlyBtn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    penOnlyBtn->setIconSize(QSize(20, 20));
+    penOnlyBtn->setIcon(penOnlyIcon(penOnlyInit));
+    penOnlyBtn->setText(tr("Pen only"));
+    penOnlyBtn->setToolTip(tr("Draw only with the stylus; one finger moves the page and two fingers zoom"));
+    penOnlyBtn->setStyleSheet(buttonStyle + UBTheme::style("QToolButton:checked { background: #2f5fa8; border-radius: 5px; }"));
+    connect(penOnlyBtn, &QToolButton::toggled, this, [penOnlyBtn](bool on) {
         UBSettings::settings()->penOnlyDrawing->set(on);
+        penOnlyBtn->setIcon(penOnlyIcon(on));
     });
-    layout->insertWidget(layout->indexOf(lockButton), penOnlyCheck);
+    layout->insertWidget(layout->indexOf(lockButton), penOnlyBtn);
 
     auto darkButton = new QToolButton(corner);
     darkButton->setDefaultAction(darkModeAction());
     darkButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     darkButton->setIconSize(QSize(18, 18));
     darkButton->setStyleSheet(buttonStyle + UBTheme::style("QToolButton:checked { background: #4a4a4a; }"));
-    layout->insertWidget(layout->indexOf(penOnlyCheck), darkButton);
+    layout->insertWidget(layout->indexOf(penOnlyBtn), darkButton);
 #else
     // The podcast and the screens, left of the lock: not in the palettes.
     for (QAction* action : { mMainWindow->actionMultiScreen, mMainWindow->actionPodcast })

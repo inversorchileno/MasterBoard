@@ -766,6 +766,11 @@ void UBPreferencesController::show()
     init();
     takeSnapshot();
 
+#ifdef Q_OS_ANDROID
+    mPreferencesWindow->showMaximized();
+    mPreferencesWindow->raise();
+    mPreferencesWindow->activateWindow();
+#endif
     mPreferencesWindow->exec();
 }
 

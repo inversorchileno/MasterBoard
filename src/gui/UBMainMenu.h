@@ -59,8 +59,8 @@ public:
     static QAction* darkModeAction();
 
 #ifdef Q_OS_ANDROID
-    /** @brief Shows the full-screen Start Hub before revealing the board. */
-    void showAndroidStartScreen();
+    /** @brief Applies the choice picked on the pre-launch Start Hub. */
+    void applyAndroidStartChoice(int choice, const QString& filePath);
 #endif
 
 private:

@@ -169,7 +169,32 @@ void UBBackgroundPalette::init()
     mTabs = new UBSegmentedChoice({ tr("Page"), tr("Templates") }, this);
     mTabs->setChoice(0);
     connect(mTabs, &UBSegmentedChoice::choiceChanged, this, [this](int tab) { showTemplates(tab == 1); });
+#ifdef Q_OS_ANDROID
+    auto headerRow = new QHBoxLayout();
+    headerRow->setContentsMargins(0, 0, 0, 0);
+    headerRow->addWidget(mTabs, 1);
+    auto closeBtn = new QToolButton(this);
+    closeBtn->setText(QStringLiteral("\u00D7"));
+    closeBtn->setToolTip(tr("Close"));
+    closeBtn->setFocusPolicy(Qt::NoFocus);
+    closeBtn->setFixedSize(38, 38);
+    closeBtn->setStyleSheet(
+        "QToolButton { background: #dc2626; color: #ffffff; border: none; border-radius: 19px;"
+        " font-size: 24px; font-weight: bold; padding: 0px; }"
+        "QToolButton:pressed { background: #b91c1c; }");
+    connect(closeBtn, &QToolButton::clicked, this, [this]() {
+        hide();
+        if (UBApplication::mainWindow && UBApplication::mainWindow->actionBackgrounds)
+        {
+            UBApplication::mainWindow->actionBackgrounds->setChecked(false);
+        }
+    });
+    headerRow->addSpacing(10);
+    headerRow->addWidget(closeBtn, 0, Qt::AlignRight | Qt::AlignVCenter);
+    mVLayout->addLayout(headerRow);
+#else
     mVLayout->addWidget(mTabs);
+#endif
     mVLayout->addLayout(mColorLayout);
 
     // The patterns and the grid size, in a box of their own: their buttons
@@ -445,7 +470,16 @@ void UBBackgroundPalette::showTemplates(bool shown)
 {
     mPatterns->setVisible(!shown);
     mTemplates->setVisible(shown);
-    adjustSize();
+    if (mVLayout)
+    {
+        mVLayout->activate();
+    }
+    adjustSizeAndPosition();
+    update();
+    if (QWidget* w = window())
+    {
+        w->update(w->rect());
+    }
 }
 
 void UBBackgroundPalette::addAction(QAction* action)

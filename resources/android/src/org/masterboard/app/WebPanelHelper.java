@@ -123,10 +123,11 @@ public final class WebPanelHelper {
         });
         header.addView(reloadBtn);
 
-        Button closeBtn = makeHeaderButton(activity, "✕");
+        Button closeBtn = makeHeaderButton(activity, "\u00D7");
         closeBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                CookieManager.getInstance().flush();
                 sPanel.setVisibility(View.GONE);
             }
         });
@@ -154,7 +155,13 @@ public final class WebPanelHelper {
         ws.setUseWideViewPort(true);
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(sWebView, true);
-        sWebView.setWebViewClient(new WebViewClient());
+        sWebView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                CookieManager.getInstance().flush();
+            }
+        });
         sWebView.setWebChromeClient(new WebChromeClient());
 
         sPanel.addView(sWebView, new LinearLayout.LayoutParams(

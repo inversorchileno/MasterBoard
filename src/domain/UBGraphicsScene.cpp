@@ -3716,7 +3716,7 @@ void UBGraphicsScene::drawBackground(QPainter *painter, const QRectF &rect)
 
     painter->fillRect (rect, QBrush (backgroundColor ()));
 
-    if (mZoomFactor > 0.5)
+    if (mZoomFactor > 0.1)
     {
         QColor bgCrossColor;
 
@@ -3726,12 +3726,14 @@ void UBGraphicsScene::drawBackground(QPainter *painter, const QRectF &rect)
             bgCrossColor = QColor(UBSettings::settings()->boardCrossColorLightBackground->get().toString());
         if (mZoomFactor < 0.7)
         {
-            int alpha = 255 * mZoomFactor / 2;
-            bgCrossColor.setAlpha (alpha); // fade the crossing on small zooms
+            int alpha = qMax(140, int(bgCrossColor.alpha() * qMax(0.65, mZoomFactor)));
+            bgCrossColor.setAlpha(alpha);
         }
 
         qreal gridSize = backgroundGridSize();
-        painter->setPen (bgCrossColor);
+        QPen gridPen(bgCrossColor, 0);
+        gridPen.setCosmetic(true);
+        painter->setPen(gridPen);
 
         if (mPageBackground == UBPageBackground::crossed)
         {

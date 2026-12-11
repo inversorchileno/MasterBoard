@@ -62,6 +62,10 @@ UBStylusPalette::UBStylusPalette(QWidget *parent, Qt::Orientation orient)
     // The order of the desktop palette, with the line among the shapes and
     // the hand just above the note. Zooming is done in the zoom box. The tool that
     // interacts with the items is left out: the selector does the same.
+#ifdef Q_OS_ANDROID
+    UBApplication::mainWindow->actionText->setIcon(QIcon(":/images/toolbar/keyboard.svg"));
+    actions << UBApplication::mainWindow->actionText;
+#endif
     actions << UBApplication::mainWindow->actionPen;
     actions << UBApplication::mainWindow->actionEraser;
     actions << UBApplication::mainWindow->actionMarker;
@@ -79,7 +83,9 @@ UBStylusPalette::UBStylusPalette(QWidget *parent, Qt::Orientation orient)
     actions << UBApplication::mainWindow->actionAttachment;
     actions << UBApplication::mainWindow->actionSound;
     actions << UBApplication::mainWindow->actionUnderline;
+#ifndef Q_OS_ANDROID
     actions << UBApplication::mainWindow->actionText;
+#endif
     // Only on the board: reading and dictation.
     actions << UBApplication::mainWindow->actionVoice;
     // The line is one of the shapes: no tool of its own in the toolbar.

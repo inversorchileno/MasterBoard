@@ -288,7 +288,9 @@ void UBBoardPaletteManager::setupPalettes()
     mBackgroundsPalette = new UBBackgroundPalette(backgroundsActions, mContainer);
     mBackgroundsPalette->setButtonIconSize(QSize(128, 128));
     mBackgroundsPalette->groupActions();
+#ifndef Q_OS_ANDROID
     mBackgroundsPalette->setClosable(true);
+#endif
     mBackgroundsPalette->setAutoClose(false);
     mBackgroundsPalette->adjustSizeAndPosition();
     mBackgroundsPalette->hide();

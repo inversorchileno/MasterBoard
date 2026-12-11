@@ -1030,7 +1030,11 @@ static QPainterPath wavePath(const QRectF& box)
 QIcon penStyleIcon(int strokeType, const QColor& color)
 {
     // Drawn at twice the size, sharp on high resolution screens.
+#ifdef Q_OS_ANDROID
+    const QSize size(34, 34);
+#else
     const QSize size(48, 28);
+#endif
     const qreal ratio = 2;
     QPixmap pixmap(size * ratio);
     pixmap.setDevicePixelRatio(ratio);
@@ -1044,11 +1048,18 @@ QIcon penStyleIcon(int strokeType, const QColor& color)
     QPainter painter(&pixmap);
     painter.setRenderHint(QPainter::Antialiasing);
 
+#ifdef Q_OS_ANDROID
+    // Upright vertical pen (tip pointing up) so it fills the toolbar tile height.
+    painter.translate(17, 17);
+    painter.rotate(90);
+    painter.scale(0.76, 1.35);
+#else
     // The pen lies across the icon, its tip down at the left. Along x, the
     // tip is at -20 and the end at +22; across, the body is 9 high.
     painter.translate(24, 14);
     painter.rotate(-22);
     painter.scale(1.1, 1.25);
+#endif
     painter.setPen(QPen(outline, 0.7));
 
     auto polygon = [&painter](const QColor& fill, std::initializer_list<QPointF> points) {

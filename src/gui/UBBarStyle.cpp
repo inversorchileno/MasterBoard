@@ -670,6 +670,9 @@ void UBBarStyle::openWindow(QWidget* parent)
         repaintPalettes();
     });
 
+#ifdef Q_OS_ANDROID
+    dialog.showMaximized();
+#endif
     if (dialog.exec() == QDialog::Accepted)
     {
         settings->save();
