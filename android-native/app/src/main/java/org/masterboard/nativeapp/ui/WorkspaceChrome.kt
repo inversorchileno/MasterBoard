@@ -408,3 +408,293 @@ private fun TwoColCards(items: List<Pair<String, () -> Unit>>) {
         }
     }
 }
+
+@Composable
+fun WorkspaceTopBars(
+    darkChrome: Boolean,
+    appMode: org.masterboard.nativeapp.model.AppMode,
+    docs: List<org.masterboard.nativeapp.model.BoardDocument>,
+    activeDocIdx: Int,
+    statusNotice: String?,
+    penOnly: Boolean,
+    canvasLocked: Boolean,
+    toolbarHidden: Boolean,
+    showPdfOutline: Boolean,
+    showPdfSearch: Boolean,
+    undoEnabled: Boolean,
+    redoEnabled: Boolean,
+    activeTool: ToolKind,
+    optValues: ToolOptionsValues,
+    optCallbacks: ToolOptionsCallbacks,
+    showEraseMenu: Boolean,
+    onToggleMainMenu: () -> Unit,
+    onSelectMode: (org.masterboard.nativeapp.model.AppMode) -> Unit,
+    onSave: () -> Unit,
+    onToggleDark: () -> Unit,
+    onTogglePenOnly: () -> Unit,
+    onToggleLock: () -> Unit,
+    onToggleOutline: () -> Unit,
+    onToggleSearch: () -> Unit,
+    onToggleToolbarHidden: () -> Unit,
+    onSelectDoc: (Int) -> Unit,
+    onCloseDoc: (Int) -> Unit,
+    onNewBoard: () -> Unit,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+    onAddPage: () -> Unit,
+    onDeletePage: () -> Unit,
+    onPrevPage: () -> Unit,
+    onNextPage: () -> Unit,
+    onRotateLeft: () -> Unit,
+    onRotateRight: () -> Unit,
+    onToggleTemplateStyle: () -> Unit,
+    onEraseMenuChange: (Boolean) -> Unit,
+    onClearAll: () -> Unit,
+    onClearAnnotations: () -> Unit,
+    onClearBackground: () -> Unit
+) {
+    val activeDoc = docs.getOrElse(activeDocIdx) { docs.first() }
+    val topBarBg = if (darkChrome) Color(0xFF323232) else Color(0xFFE8ECF2)
+    val optionsBarBg = if (darkChrome) Color(0xFF20242B) else Color(0xFFF4F6F9)
+    val chromeFg = if (darkChrome) Color(0xFFF1F5F9) else Color(0xFF111827)
+    val accentBlue = Color(0xFF2F5FA8)
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        // 1. Fixed Top Menu Bar (#323232)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+                .background(topBarBg)
+                .padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .height(34.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(Color(0xFF3E4652))
+                    .clickable(onClick = onToggleMainMenu)
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text("☰", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("Menú", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+
+            TopModeBtn(R.drawable.ic_tb_board, "Pizarra", appMode == org.masterboard.nativeapp.model.AppMode.BOARD, chromeFg) {
+                onSelectMode(org.masterboard.nativeapp.model.AppMode.BOARD)
+            }
+            TopModeBtn(R.drawable.ic_tb_dual_board, "Doble", appMode == org.masterboard.nativeapp.model.AppMode.DUAL_BOARD, chromeFg) {
+                onSelectMode(org.masterboard.nativeapp.model.AppMode.DUAL_BOARD)
+            }
+            TopModeBtn(R.drawable.ic_tb_reading, "Lectura", false, chromeFg) {
+                onSelectMode(org.masterboard.nativeapp.model.AppMode.READING)
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            if (statusNotice != null) {
+                Text(statusNotice, color = Color(0xFF8FE3A0), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(end = 6.dp))
+            }
+
+            Box(
+                modifier = Modifier.size(34.dp).clip(RoundedCornerShape(7.dp)).clickable(onClick = onSave),
+                contentAlignment = Alignment.Center
+            ) { Text("💾", fontSize = 16.sp) }
+
+            Row(
+                modifier = Modifier.height(32.dp).clip(RoundedCornerShape(7.dp)).clickable(onClick = onToggleDark).padding(horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(if (darkChrome) "🌙" else "☀️", fontSize = 14.sp)
+                Text("Modo oscuro", color = chromeFg, fontSize = 11.sp)
+            }
+
+            Row(
+                modifier = Modifier
+                    .height(32.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(if (penOnly) accentBlue else Color.Transparent)
+                    .border(1.dp, if (penOnly) Color(0xFF60A5FA) else Color(0xFF4B5563), RoundedCornerShape(7.dp))
+                    .clickable(onClick = onTogglePenOnly)
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(if (penOnly) "✏️" else "🚫", fontSize = 13.sp)
+                Text("Solo lápiz", color = if (penOnly) Color.White else chromeFg, fontSize = 11.sp)
+            }
+
+            Row(
+                modifier = Modifier
+                    .height(32.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(if (canvasLocked) Color(0xFFDC2626) else Color.Transparent)
+                    .clickable(onClick = onToggleLock)
+                    .padding(horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Image(painter = painterResource(if (canvasLocked) R.drawable.ic_tb_lock_closed else R.drawable.ic_tb_lock_open), contentDescription = null, modifier = Modifier.size(18.dp))
+                Text(
+                    if (activeDoc.isPdf) (if (canvasLocked) "Desbloq. PDF" else "Bloquear PDF")
+                    else (if (canvasLocked) "Desbloq." else "Bloquear"),
+                    color = if (canvasLocked) Color.White else chromeFg, fontSize = 11.sp
+                )
+            }
+
+            Box(
+                modifier = Modifier.size(34.dp).clip(RoundedCornerShape(7.dp))
+                    .background(if (showPdfOutline && activeDoc.isPdf) accentBlue else Color.Transparent)
+                    .clickable(enabled = activeDoc.isPdf, onClick = onToggleOutline),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(painter = painterResource(R.drawable.ic_tb_outline), contentDescription = "Índice", modifier = Modifier.size(19.dp), alpha = if (activeDoc.isPdf) 1f else 0.35f)
+            }
+
+            Box(
+                modifier = Modifier.size(34.dp).clip(RoundedCornerShape(7.dp))
+                    .background(if (showPdfSearch && activeDoc.isPdf) accentBlue else Color.Transparent)
+                    .clickable(enabled = activeDoc.isPdf, onClick = onToggleSearch),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(painter = painterResource(R.drawable.ic_tb_search), contentDescription = "Buscar", modifier = Modifier.size(19.dp), alpha = if (activeDoc.isPdf) 1f else 0.35f)
+            }
+
+            Box(
+                modifier = Modifier.size(34.dp).clip(RoundedCornerShape(7.dp)).clickable(onClick = onToggleToolbarHidden),
+                contentAlignment = Alignment.Center
+            ) { Text(if (toolbarHidden) "▼" else "▲", color = chromeFg, fontSize = 12.sp) }
+        }
+
+        // 2. Dedicated Document Tabs Bar (#20242B, yellow active tab)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(30.dp)
+                .background(Color(0xFF20242B))
+                .border(0.5.dp, Color(0xFF3A4250))
+                .padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(
+                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                docs.forEachIndexed { idx, doc ->
+                    val selected = idx == activeDocIdx
+                    Row(
+                        modifier = Modifier
+                            .height(24.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(if (selected) Color(0xFFF6D77A) else Color(0xFF323842))
+                            .clickable { onSelectDoc(idx) }
+                            .padding(horizontal = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = (if (doc.isPdf) "PDF · " else "") + doc.name + (if (doc.isModified) " *" else ""),
+                            color = if (selected) Color(0xFF111111) else Color(0xFFD8D8D8),
+                            fontSize = 11.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (docs.size > 1) {
+                            Icon(
+                                Icons.Default.Close, contentDescription = "Cerrar",
+                                tint = if (selected) Color(0xFF111111) else Color(0xFF9CA3AF),
+                                modifier = Modifier.size(13.dp).clickable { onCloseDoc(idx) }
+                            )
+                        }
+                    }
+                }
+                Box(
+                    modifier = Modifier.size(24.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF323842)).clickable(onClick = onNewBoard),
+                    contentAlignment = Alignment.Center
+                ) { Text("+", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+            }
+        }
+
+        // 3. Fixed Board Tool Options Bar (Uniform 72dp height)
+        if (!toolbarHidden) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(72.dp)
+                    .background(optionsBarBg)
+                    .border(0.5.dp, Color(0xFF3A4250))
+                    .padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                TopOptBtn(R.drawable.ic_tb_undo, "Deshacer", undoEnabled, onUndo)
+                TopOptBtn(R.drawable.ic_tb_redo, "Rehacer", redoEnabled, onRedo)
+                Box(Modifier.width(1.dp).height(44.dp).background(Color(0xFF3A4250)))
+
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    MasterToolOptionsBody(tool = activeTool, v = optValues, cb = optCallbacks, isPopup = false, fg = chromeFg)
+                }
+
+                Box(Modifier.width(1.dp).height(44.dp).background(Color(0xFF3A4250)))
+
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    TopMiniBtn(R.drawable.ic_tb_add_page, "Agregar pág", true, onAddPage)
+                    TopMiniBtn(R.drawable.ic_tb_delete_page, "Borrar pág", activeDoc.pages.size > 1, onDeletePage)
+                }
+                TopOptBtn(R.drawable.ic_tb_prev_page, "Anterior", activeDoc.currentPageIndex > 0, onPrevPage)
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("${activeDoc.currentPageIndex + 1} / ${activeDoc.pages.size}", color = chromeFg, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TopMiniBtn(R.drawable.ic_tb_rotate_left, "Rotar -90°", true, onRotateLeft)
+                        TopMiniBtn(R.drawable.ic_tb_rotate_right, "Rotar +90°", true, onRotateRight)
+                    }
+                }
+                TopOptBtn(R.drawable.ic_tb_next_page, "Siguiente", activeDoc.currentPageIndex < activeDoc.pages.lastIndex, onNextPage)
+                Box(Modifier.width(1.dp).height(44.dp).background(Color(0xFF3A4250)))
+                TopOptBtn(R.drawable.ic_tb_bg, "Estilo plantilla", true, onToggleTemplateStyle)
+                Box {
+                    TopOptBtn(R.drawable.ic_tb_clear, "Borrar", true) { onEraseMenuChange(true) }
+                    androidx.compose.material3.DropdownMenu(expanded = showEraseMenu, onDismissRequest = { onEraseMenuChange(false) }) {
+                        androidx.compose.material3.DropdownMenuItem(text = { Text("Limpiar página completa") }, onClick = { onEraseMenuChange(false); onClearAll() })
+                        androidx.compose.material3.DropdownMenuItem(text = { Text("Borrar solo anotaciones") }, onClick = { onEraseMenuChange(false); onClearAnnotations() })
+                        androidx.compose.material3.DropdownMenuItem(text = { Text("Borrar fondo / plantilla") }, onClick = { onEraseMenuChange(false); onClearBackground() })
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopModeBtn(drawableRes: Int, label: String, selected: Boolean, fg: Color, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.height(34.dp).clip(RoundedCornerShape(7.dp))
+            .background(if (selected) Color(0xFF2F5FA8) else Color.Transparent)
+            .clickable(onClick = onClick).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Image(painter = painterResource(drawableRes), contentDescription = label, modifier = Modifier.size(20.dp))
+        Text(label, color = if (selected) Color.White else fg, fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal)
+    }
+}
+
+@Composable
+private fun TopOptBtn(drawableRes: Int, desc: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(modifier = Modifier.size(38.dp).clip(RoundedCornerShape(8.dp)).clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
+        Image(painter = painterResource(drawableRes), contentDescription = desc, modifier = Modifier.size(26.dp), alpha = if (enabled) 1f else 0.35f)
+    }
+}
+
+@Composable
+private fun TopMiniBtn(drawableRes: Int, desc: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(modifier = Modifier.size(26.dp).clip(RoundedCornerShape(6.dp)).clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
+        Image(painter = painterResource(drawableRes), contentDescription = desc, modifier = Modifier.size(19.dp), alpha = if (enabled) 1f else 0.35f)
+    }
+}

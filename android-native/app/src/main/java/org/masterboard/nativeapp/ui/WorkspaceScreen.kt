@@ -79,6 +79,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -647,299 +649,94 @@ fun WorkspaceScreen(
 
     Box(modifier = Modifier.fillMaxSize().background(if (darkChrome) Color(0xFF181A1F) else Color(0xFFE2E8F0))) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // ── 1. FIXED TOP MENU BAR (#323232, hidden in Reading Mode) ──────
+            // ── 1-3. FIXED TOP MENU BAR + TABS BAR + 72dp TOOL OPTIONS BAR ──
             if (appMode != AppMode.READING) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(44.dp)
-                        .background(topBarBg)
-                        .padding(horizontal = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .height(34.dp)
-                            .clip(RoundedCornerShape(7.dp))
-                            .background(Color(0xFF3E4652))
-                            .clickable {
-                                showCustomizeVisibility = false
-                                showMainMenu = !showMainMenu
+                Box(modifier = Modifier.fillMaxWidth().zIndex(10f)) {
+                    WorkspaceTopBars(
+                        darkChrome = darkChrome,
+                        appMode = appMode,
+                        docs = docs,
+                        activeDocIdx = activeDocIdx,
+                        statusNotice = statusNotice,
+                        penOnly = penOnly,
+                        canvasLocked = canvasLocked,
+                        toolbarHidden = toolbarHidden,
+                        showPdfOutline = showPdfOutline,
+                        showPdfSearch = showPdfSearch,
+                        undoEnabled = undoStack.isNotEmpty(),
+                        redoEnabled = redoStack.isNotEmpty(),
+                        activeTool = activeTool,
+                        optValues = optValues,
+                        optCallbacks = optCallbacks,
+                        showEraseMenu = showEraseMenu,
+                        onToggleMainMenu = { showCustomizeVisibility = false; showMainMenu = !showMainMenu },
+                        onSelectMode = { mode ->
+                            if (mode == AppMode.READING) {
+                                readingTone = ReadingTone.SEPIA
+                                activeTool = ToolKind.HAND
                             }
-                            .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(Icons.Default.Menu, contentDescription = "Menú", tint = Color.White, modifier = Modifier.size(18.dp))
-                        Text("Menú", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    }
-
-                    ModeDrawableButton(R.drawable.ic_tb_board, "Pizarra", appMode == AppMode.BOARD, chromeFg) { appMode = AppMode.BOARD }
-                    ModeDrawableButton(R.drawable.ic_tb_dual_board, "Doble", appMode == AppMode.DUAL_BOARD, chromeFg) { appMode = AppMode.DUAL_BOARD }
-                    ModeDrawableButton(R.drawable.ic_tb_reading, "Lectura", false, chromeFg) {
-                        readingTone = ReadingTone.SEPIA
-                        activeTool = ToolKind.HAND
-                        appMode = AppMode.READING
-                    }
-
-                    Spacer(Modifier.weight(1f))
-
-                    if (statusNotice != null) {
-                        Text(statusNotice!!, color = Color(0xFF8FE3A0), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(end = 6.dp))
-                    }
-
-                    TopBarSmallButton(onClick = { saveCurrentDocument(false) }, bg = Color.Transparent) {
-                        Icon(Icons.Default.Save, contentDescription = "Guardar", tint = chromeFg, modifier = Modifier.size(18.dp))
-                    }
-
-                    // Dark Mode
-                    Row(
-                        modifier = Modifier
-                            .height(32.dp)
-                            .clip(RoundedCornerShape(7.dp))
-                            .clickable { darkChrome = !darkChrome; prefsStore.darkMode = darkChrome }
-                            .padding(horizontal = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(if (darkChrome) Icons.Default.DarkMode else Icons.Default.LightMode, contentDescription = null, tint = Color(0xFFF6D77A), modifier = Modifier.size(17.dp))
-                        Text("Modo oscuro", color = chromeFg, fontSize = 11.sp)
-                    }
-
-                    // Pen-Only status icon (no checkbox)
-                    Row(
-                        modifier = Modifier
-                            .height(32.dp)
-                            .clip(RoundedCornerShape(7.dp))
-                            .background(if (penOnly) accentBlue else Color.Transparent)
-                            .border(1.dp, if (penOnly) Color(0xFF60A5FA) else Color(0xFF4B5563), RoundedCornerShape(7.dp))
-                            .clickable {
-                                penOnly = !penOnly
-                                prefsStore.penOnly = penOnly
-                                showNotice(if (penOnly) "Solo lápiz activado" else "Solo lápiz desactivado")
+                            appMode = mode
+                        },
+                        onSave = { saveCurrentDocument(false) },
+                        onToggleDark = { darkChrome = !darkChrome; prefsStore.darkMode = darkChrome },
+                        onTogglePenOnly = {
+                            penOnly = !penOnly
+                            prefsStore.penOnly = penOnly
+                            showNotice(if (penOnly) "Solo lápiz activado" else "Solo lápiz desactivado")
+                        },
+                        onToggleLock = { canvasLocked = !canvasLocked },
+                        onToggleOutline = { if (activeDoc.isPdf) showPdfOutline = !showPdfOutline },
+                        onToggleSearch = { if (activeDoc.isPdf) showPdfSearch = !showPdfSearch },
+                        onToggleToolbarHidden = { toolbarHidden = !toolbarHidden },
+                        onSelectDoc = { activeDocIdx = it },
+                        onCloseDoc = { idx ->
+                            docs.removeAt(idx)
+                            if (activeDocIdx >= docs.size) activeDocIdx = docs.lastIndex
+                        },
+                        onNewBoard = { newBoardName = ""; showNewBoardDialog = true },
+                        onUndo = { performUndo() },
+                        onRedo = { performRedo() },
+                        onAddPage = {
+                            updateActiveDoc { doc ->
+                                doc.copy(pages = doc.pages + BoardPage(index = doc.pages.size), currentPageIndex = doc.pages.size, isModified = true)
                             }
-                            .padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        PenOnlyStatusIcon(penOnly = penOnly, tint = if (penOnly) Color.White else chromeFg)
-                        Text("Solo lápiz", color = if (penOnly) Color.White else chromeFg, fontSize = 11.sp)
-                    }
-
-                    // Lock canvas / Lock PDF (dynamic label!)
-                    Row(
-                        modifier = Modifier
-                            .height(32.dp)
-                            .clip(RoundedCornerShape(7.dp))
-                            .background(if (canvasLocked) Color(0xFFDC2626) else Color.Transparent)
-                            .clickable { canvasLocked = !canvasLocked }
-                            .padding(horizontal = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Image(
-                            painter = painterResource(if (canvasLocked) R.drawable.ic_tb_lock_closed else R.drawable.ic_tb_lock_open),
-                            contentDescription = "Bloquear",
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            if (activeDoc.isPdf) (if (canvasLocked) "Desbloq. PDF" else "Bloquear PDF")
-                            else (if (canvasLocked) "Desbloq." else "Bloquear"),
-                            color = if (canvasLocked) Color.White else chromeFg,
-                            fontSize = 11.sp
-                        )
-                    }
-
-                    // Index (PDF only)
-                    TopBarSmallButton(onClick = { if (activeDoc.isPdf) showPdfOutline = !showPdfOutline }, bg = if (showPdfOutline && activeDoc.isPdf) accentBlue else Color.Transparent, enabled = activeDoc.isPdf) {
-                        Image(painter = painterResource(R.drawable.ic_tb_outline), contentDescription = "Índice", modifier = Modifier.size(19.dp), alpha = if (activeDoc.isPdf) 1f else 0.35f)
-                    }
-
-                    // Search (PDF only)
-                    TopBarSmallButton(onClick = { if (activeDoc.isPdf) showPdfSearch = !showPdfSearch }, bg = if (showPdfSearch && activeDoc.isPdf) accentBlue else Color.Transparent, enabled = activeDoc.isPdf) {
-                        Image(painter = painterResource(R.drawable.ic_tb_search), contentDescription = "Buscar", modifier = Modifier.size(19.dp), alpha = if (activeDoc.isPdf) 1f else 0.35f)
-                    }
-
-                    // Collapse / expand board toolbar
-                    TopBarSmallButton(onClick = { toolbarHidden = !toolbarHidden }, bg = Color.Transparent) {
-                        Text(if (toolbarHidden) "▼" else "▲", color = chromeFg, fontSize = 12.sp)
-                    }
-                }
-
-                // ── 2. DEDICATED DOCUMENT TABS BAR (#20242B, yellow active tab) ──
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(30.dp)
-                        .background(Color(0xFF20242B))
-                        .border(0.5.dp, Color(0xFF3A4250))
-                        .padding(horizontal = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        docs.forEachIndexed { idx, doc ->
-                            val selected = idx == activeDocIdx
-                            Row(
-                                modifier = Modifier
-                                    .height(24.dp)
-                                    .clip(RoundedCornerShape(5.dp))
-                                    .background(if (selected) Color(0xFFF6D77A) else Color(0xFF323842))
-                                    .clickable { activeDocIdx = idx }
-                                    .padding(horizontal = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = (if (doc.isPdf) "PDF · " else "") + doc.name + (if (doc.isModified) " *" else ""),
-                                    color = if (selected) Color(0xFF111111) else Color(0xFFD8D8D8),
-                                    fontSize = 11.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.widthIn(min = 80.dp, max = 220.dp)
-                                )
-                                if (docs.size > 1) {
-                                    Icon(
-                                        Icons.Default.Close,
-                                        contentDescription = "Cerrar",
-                                        tint = if (selected) Color(0xFF111111) else Color(0xFF9CA3AF),
-                                        modifier = Modifier.size(13.dp).clickable {
-                                            docs.removeAt(idx)
-                                            if (activeDocIdx >= docs.size) activeDocIdx = docs.lastIndex
-                                        }
-                                    )
-                                }
+                        },
+                        onDeletePage = {
+                            updateActiveDoc { doc ->
+                                val list = doc.pages.toMutableList()
+                                list.removeAt(doc.currentPageIndex)
+                                val re = list.mapIndexed { i, p -> p.copy(index = i) }
+                                doc.copy(pages = re, currentPageIndex = doc.currentPageIndex.coerceAtMost(re.lastIndex), isModified = true)
                             }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(RoundedCornerShape(5.dp))
-                                .background(Color(0xFF323842))
-                                .clickable { newBoardName = ""; showNewBoardDialog = true },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = "Nueva pizarra", tint = Color.White, modifier = Modifier.size(16.dp))
-                        }
-                    }
-                }
-
-                // ── 3. FIXED BOARD TOOL OPTIONS BAR (UNIFORM 72dp HEIGHT) ────
-                if (!toolbarHidden) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(72.dp)
-                            .background(optionsBarBg)
-                            .border(0.5.dp, Color(0xFF3A4250))
-                            .padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        // Undo / Redo
-                        OptionDrawableButton(R.drawable.ic_tb_undo, "Deshacer", enabled = undoStack.isNotEmpty()) { performUndo() }
-                        OptionDrawableButton(R.drawable.ic_tb_redo, "Rehacer", enabled = redoStack.isNotEmpty()) { performRedo() }
-
-                        Box(Modifier.width(1.dp).height(44.dp).background(Color(0xFF3A4250)))
-
-                        // Contextual Tool Options Bar (EXACT 22-tool options!)
-                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                            MasterToolOptionsBody(tool = activeTool, v = optValues, cb = optCallbacks, isPopup = false, fg = chromeFg)
-                        }
-
-                        Box(Modifier.width(1.dp).height(44.dp).background(Color(0xFF3A4250)))
-
-                        // Exact UBPageButtons (Add page / Delete page stacked)
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            MiniIconBtn(R.drawable.ic_tb_add_page, "Agregar pág", true) {
-                                updateActiveDoc { doc ->
-                                    doc.copy(pages = doc.pages + BoardPage(index = doc.pages.size), currentPageIndex = doc.pages.size, isModified = true)
-                                }
-                            }
-                            MiniIconBtn(R.drawable.ic_tb_delete_page, "Borrar pág", activeDoc.pages.size > 1) {
-                                updateActiveDoc { doc ->
-                                    val list = doc.pages.toMutableList()
-                                    list.removeAt(doc.currentPageIndex)
-                                    val re = list.mapIndexed { i, p -> p.copy(index = i) }
-                                    doc.copy(pages = re, currentPageIndex = doc.currentPageIndex.coerceAtMost(re.lastIndex), isModified = true)
-                                }
-                            }
-                        }
-
-                        // Previous page
-                        OptionDrawableButton(R.drawable.ic_tb_prev_page, "Anterior", enabled = activeDoc.currentPageIndex > 0) {
-                            updateActiveDoc { it.copy(currentPageIndex = (it.currentPageIndex - 1).coerceAtLeast(0)) }
-                        }
-
-                        // Exact UBPageIndicator (Page N / Total + Rotate Left / Rotate Right)
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("${activeDoc.currentPageIndex + 1} / ${activeDoc.pages.size}", color = chromeFg, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                MiniIconBtn(R.drawable.ic_tb_rotate_left, "Rotar -90°", true) {
-                                    updateActivePage(recordUndo = false) { it.copy(rotationDeg = (it.rotationDeg - 90 + 360) % 360) }
-                                    showNotice("Página rotada -90°")
-                                }
-                                MiniIconBtn(R.drawable.ic_tb_rotate_right, "Rotar +90°", true) {
-                                    updateActivePage(recordUndo = false) { it.copy(rotationDeg = (it.rotationDeg + 90) % 360) }
-                                    showNotice("Página rotada +90°")
-                                }
-                            }
-                        }
-
-                        // Next page
-                        OptionDrawableButton(R.drawable.ic_tb_next_page, "Siguiente", enabled = activeDoc.currentPageIndex < activeDoc.pages.lastIndex) {
-                            updateActiveDoc { it.copy(currentPageIndex = (it.currentPageIndex + 1).coerceAtMost(it.pages.lastIndex)) }
-                        }
-
-                        Box(Modifier.width(1.dp).height(44.dp).background(Color(0xFF3A4250)))
-
-                        // Backgrounds / Templates
-                        OptionDrawableButton(R.drawable.ic_tb_bg, "Estilo plantilla") {
-                            showTemplateStyle = !showTemplateStyle
-                        }
-
-                        // Erase menu (Clear page / Erase annotations / Erase background)
-                        Box {
-                            OptionDrawableButton(R.drawable.ic_tb_clear, "Borrar") { showEraseMenu = true }
-                            DropdownMenu(expanded = showEraseMenu, onDismissRequest = { showEraseMenu = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("Limpiar página completa") },
-                                    onClick = {
-                                        showEraseMenu = false
-                                        updateActivePage {
-                                            it.copy(
-                                                strokes = emptyList(), shapes = emptyList(), texts = emptyList(),
-                                                notes = emptyList(), stamps = emptyList(), emojis = emptyList(),
-                                                comments = emptyList(), audios = emptyList(), attachments = emptyList()
-                                            )
-                                        }
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Borrar solo anotaciones (trazos y formas)") },
-                                    onClick = {
-                                        showEraseMenu = false
-                                        updateActivePage { it.copy(strokes = emptyList(), shapes = emptyList()) }
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Borrar fondo / plantilla") },
-                                    onClick = {
-                                        showEraseMenu = false
-                                        updateActivePage(recordUndo = false) {
-                                            it.copy(background = PageBackground.PLAIN, template = TemplateKind.NONE, backgroundColor = AColor.WHITE)
-                                        }
-                                    }
+                        },
+                        onPrevPage = { updateActiveDoc { it.copy(currentPageIndex = (it.currentPageIndex - 1).coerceAtLeast(0)) } },
+                        onNextPage = { updateActiveDoc { it.copy(currentPageIndex = (it.currentPageIndex + 1).coerceAtMost(it.pages.lastIndex)) } },
+                        onRotateLeft = {
+                            updateActivePage(recordUndo = false) { it.copy(rotationDeg = (it.rotationDeg - 90 + 360) % 360) }
+                            showNotice("Página rotada -90°")
+                        },
+                        onRotateRight = {
+                            updateActivePage(recordUndo = false) { it.copy(rotationDeg = (it.rotationDeg + 90) % 360) }
+                            showNotice("Página rotada +90°")
+                        },
+                        onToggleTemplateStyle = { showTemplateStyle = !showTemplateStyle },
+                        onEraseMenuChange = { showEraseMenu = it },
+                        onClearAll = {
+                            updateActivePage {
+                                it.copy(
+                                    strokes = emptyList(), shapes = emptyList(), texts = emptyList(),
+                                    notes = emptyList(), stamps = emptyList(), emojis = emptyList(),
+                                    comments = emptyList(), audios = emptyList(), attachments = emptyList()
                                 )
                             }
+                        },
+                        onClearAnnotations = { updateActivePage { it.copy(strokes = emptyList(), shapes = emptyList()) } },
+                        onClearBackground = {
+                            updateActivePage(recordUndo = false) {
+                                it.copy(background = PageBackground.PLAIN, template = TemplateKind.NONE, backgroundColor = AColor.WHITE)
+                            }
                         }
-                    }
+                    )
                 }
             }
 
@@ -947,7 +744,7 @@ fun WorkspaceScreen(
             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                     AndroidView(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().clipToBounds(),
                         factory = { ctx -> GpuBoardView(ctx).also { boardViewRef = it } },
                         update = { view ->
                             view.page = activePage
@@ -965,6 +762,8 @@ fun WorkspaceScreen(
                             view.laserEffect = laserEffect
                             view.laserWidth = laserWidth
                             view.laserAlpha = laserAlpha
+                            view.laserWaitSec = laserWaitSec
+                            view.laserFadeSec = laserFadeSec
                             view.selectorMode = selectorMode
                             view.stampRemoveMode = stampRemoveMode
                             view.shapeKind = shapeKind

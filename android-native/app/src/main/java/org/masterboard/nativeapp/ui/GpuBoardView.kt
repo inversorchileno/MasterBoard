@@ -60,6 +60,8 @@ class GpuBoardView(context: Context) : View(context) {
     var laserEffect: org.masterboard.nativeapp.model.LaserEffect = org.masterboard.nativeapp.model.LaserEffect.STANDARD
     var laserWidth: Float = 6f
     var laserAlpha: Float = 1f
+    var laserWaitSec: Float = 1.0f
+    var laserFadeSec: Float = 1.5f
     var selectorMode: org.masterboard.nativeapp.model.SelectorMode = org.masterboard.nativeapp.model.SelectorMode.ARROW
     var stampRemoveMode: Boolean = false
     var shapeKind: ShapeKind = ShapeKind.RECTANGLE
@@ -82,6 +84,10 @@ class GpuBoardView(context: Context) : View(context) {
     var spotlightActive: Boolean = false
         set(value) {
             field = value
+            if (value && (pointerScreenX < 0f || pointerScreenY < 0f) && width > 0 && height > 0) {
+                pointerScreenX = width * 0.5f
+                pointerScreenY = height * 0.5f
+            }
             invalidate()
         }
     var spotlightMode: SpotlightMode = SpotlightMode.SPOTLIGHT
@@ -144,11 +150,24 @@ class GpuBoardView(context: Context) : View(context) {
     var onMeasureCalibrated: ((Float) -> Unit)? = null
     var onMeasureResultChanged: ((String?) -> Unit)? = null
 
+    private data class LaserTrail(
+        val points: MutableList<PointF>,
+        val color: Int,
+        val width: Float,
+        val alpha: Float,
+        val mode: org.masterboard.nativeapp.model.LaserMode,
+        val effect: org.masterboard.nativeapp.model.LaserEffect,
+        val waitMs: Long,
+        val fadeMs: Long,
+        var releasedAtMs: Long = 0L // 0 = still actively drawing
+    )
+
     // Active drawing state
     private var activeStrokePoints = mutableListOf<StrokePoint>()
     private var isDrawingStroke = false
     private var activeShape: ShapeItem? = null
-    private var laserPoints = mutableListOf<PointF>()
+    private val laserTrails = mutableListOf<LaserTrail>()
+    private var activeLaserTrail: LaserTrail? = null
     private var isPanning = false
     private var lastTouchX = 0f
     private var lastTouchY = 0f
@@ -256,6 +275,16 @@ class GpuBoardView(context: Context) : View(context) {
         return PointF(px * zoom + panX, py * zoom + panY)
     }
 
+    override fun onHoverEvent(event: MotionEvent): Boolean {
+        if (spotlightActive || activeTool == ToolKind.SPOTLIGHT) {
+            pointerScreenX = event.x
+            pointerScreenY = event.y
+            invalidate()
+            return true
+        }
+        return super.onHoverEvent(event)
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         scaleDetector.onTouchEvent(event)
         pointerScreenX = event.x
@@ -270,7 +299,6 @@ class GpuBoardView(context: Context) : View(context) {
             activeStrokePoints.clear()
             activeShape = null
             if (event.actionMasked == MotionEvent.ACTION_MOVE && event.pointerCount >= 2) {
-                // Two-finger pan alongside pinch zoom
                 val cx = (event.getX(0) + event.getX(1)) * 0.5f
                 val cy = (event.getY(0) + event.getY(1)) * 0.5f
                 if (isPanning) {
@@ -292,12 +320,10 @@ class GpuBoardView(context: Context) : View(context) {
         val isStylus = toolType == MotionEvent.TOOL_TYPE_STYLUS || toolType == MotionEvent.TOOL_TYPE_ERASER
         val isEraserTip = toolType == MotionEvent.TOOL_TYPE_ERASER
 
-        // Measure mode has priority over normal drawing
         if (activeTool == ToolKind.MEASURE && measureMode != MeasureMode.NONE) {
             return handleMeasureTouch(event)
         }
 
-        // In Pen-only mode, single finger always pans the board while S-Pen draws!
         val shouldPan = activeTool == ToolKind.HAND ||
             (penOnly && !isStylus && activeTool != ToolKind.LASER && activeTool != ToolKind.SPOTLIGHT)
 
@@ -325,22 +351,49 @@ class GpuBoardView(context: Context) : View(context) {
             return true
         }
 
-        // Laser pointer works even when canvas is locked
+        // Laser pointer works even when canvas is locked, with real Wait + Fade timers
         if (activeTool == ToolKind.LASER) {
+            val pt = screenToPage(event.x, event.y)
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    laserPoints.clear()
-                    laserPoints.add(screenToPage(event.x, event.y))
+                    val trail = LaserTrail(
+                        points = mutableListOf(PointF(pt.x, pt.y)),
+                        color = laserColor,
+                        width = laserWidth,
+                        alpha = laserAlpha,
+                        mode = laserMode,
+                        effect = laserEffect,
+                        waitMs = (laserWaitSec * 1000f).toLong().coerceAtLeast(0L),
+                        fadeMs = (laserFadeSec * 1000f).toLong().coerceAtLeast(100L),
+                        releasedAtMs = 0L
+                    )
+                    activeLaserTrail = trail
+                    laserTrails.add(trail)
                     invalidate()
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    laserPoints.add(screenToPage(event.x, event.y))
-                    if (laserPoints.size > 24) laserPoints.removeAt(0)
-                    invalidate()
+                    val trail = activeLaserTrail
+                    if (trail != null) {
+                        if (trail.mode == org.masterboard.nativeapp.model.LaserMode.POINT) {
+                            trail.points.clear()
+                            trail.points.add(PointF(pt.x, pt.y))
+                        } else {
+                            for (h in 0 until event.historySize) {
+                                val hp = screenToPage(event.getHistoricalX(0, h), event.getHistoricalY(0, h))
+                                trail.points.add(PointF(hp.x, hp.y))
+                            }
+                            trail.points.add(PointF(pt.x, pt.y))
+                            if (trail.mode == org.masterboard.nativeapp.model.LaserMode.FOLLOW && trail.points.size > 28) {
+                                while (trail.points.size > 28) trail.points.removeAt(0)
+                            }
+                        }
+                        invalidate()
+                    }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    laserPoints.clear()
-                    invalidate()
+                    activeLaserTrail?.releasedAtMs = android.os.SystemClock.uptimeMillis()
+                    activeLaserTrail = null
+                    postInvalidateOnAnimation()
                 }
             }
             return true
@@ -359,7 +412,6 @@ class GpuBoardView(context: Context) : View(context) {
         val pt = screenToPage(event.x, event.y)
 
         if (event.actionMasked == MotionEvent.ACTION_UP) {
-            // Tapping an existing audio pill plays it directly in any non-drawing or hand/selector mode
             val hitAudio = page.audios.firstOrNull { au ->
                 pt.x in au.x..(au.x + 170f) && pt.y in au.y..(au.y + 44f)
             }
@@ -390,17 +442,25 @@ class GpuBoardView(context: Context) : View(context) {
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                         if (isDrawingStroke && activeStrokePoints.isNotEmpty()) {
-                            val isHl = effectiveTool == ToolKind.MARKER || effectiveTool == ToolKind.HIGHLIGHT
-                            val stroke = StrokeItem(
-                                points = activeStrokePoints.toList(),
-                                color = penColor,
-                                width = if (isHl) maxOf(penWidth, 16f) else penWidth,
-                                alpha = if (effectiveTool == ToolKind.HIGHLIGHT) penAlpha.coerceAtMost(0.55f) else penAlpha,
-                                style = if (isHl) PenStyle.MARKER else penStyle,
-                                isHighlighter = isHl,
-                                chiselTip = effectiveTool == ToolKind.MARKER && markerChiselTip
-                            )
-                            onStrokeCommitted?.invoke(stroke)
+                            val recognized = if (effectiveTool == ToolKind.PEN && recognizeShapes) {
+                                tryRecognizeShape(activeStrokePoints)
+                            } else null
+
+                            if (recognized != null) {
+                                onShapeCommitted?.invoke(recognized)
+                            } else {
+                                val isHl = effectiveTool == ToolKind.MARKER || effectiveTool == ToolKind.HIGHLIGHT
+                                val stroke = StrokeItem(
+                                    points = activeStrokePoints.toList(),
+                                    color = penColor,
+                                    width = if (isHl) maxOf(penWidth, 16f) else penWidth,
+                                    alpha = if (effectiveTool == ToolKind.HIGHLIGHT) penAlpha.coerceAtMost(0.55f) else penAlpha,
+                                    style = if (isHl) PenStyle.MARKER else penStyle,
+                                    isHighlighter = isHl,
+                                    chiselTip = effectiveTool == ToolKind.MARKER && markerChiselTip
+                                )
+                                onStrokeCommitted?.invoke(stroke)
+                            }
                         }
                         isDrawingStroke = false
                         activeStrokePoints.clear()
@@ -726,20 +786,77 @@ class GpuBoardView(context: Context) : View(context) {
         }
     }
 
+    private fun tryRecognizeShape(pts: List<StrokePoint>): ShapeItem? {
+        if (pts.size < 6) return null
+        val first = pts.first()
+        val last = pts.last()
+        val directDist = hypot((last.x - first.x).toDouble(), (last.y - first.y).toDouble())
+        var pathLen = 0.0
+        for (i in 1 until pts.size) {
+            pathLen += hypot((pts[i].x - pts[i - 1].x).toDouble(), (pts[i].y - pts[i - 1].y).toDouble())
+        }
+        if (pathLen < 24.0) return null
+
+        // Nearly straight line
+        if (directDist / pathLen > 0.92) {
+            return ShapeItem(
+                kind = ShapeKind.LINE,
+                startX = first.x, startY = first.y, endX = last.x, endY = last.y,
+                strokeColor = penColor, strokeWidth = penWidth, alpha = penAlpha
+            )
+        }
+
+        // Closed loop -> Ellipse or Rectangle
+        val minX = pts.minOf { it.x }
+        val maxX = pts.maxOf { it.x }
+        val minY = pts.minOf { it.y }
+        val maxY = pts.maxOf { it.y }
+        val w = (maxX - minX).coerceAtLeast(1f)
+        val h = (maxY - minY).coerceAtLeast(1f)
+        val diag = hypot(w.toDouble(), h.toDouble())
+        if (directDist < diag * 0.25 && diag > 36.0) {
+            val cx = (minX + maxX) * 0.5f
+            val cy = (minY + maxY) * 0.5f
+            val rx = w * 0.5f
+            val ry = h * 0.5f
+            val avgErr = pts.map {
+                val dx = (it.x - cx) / rx
+                val dy = (it.y - cy) / ry
+                abs(hypot(dx.toDouble(), dy.toDouble()) - 1.0)
+            }.average()
+            val kind = if (avgErr < 0.22) ShapeKind.ELLIPSE else ShapeKind.RECTANGLE
+            return ShapeItem(
+                kind = kind,
+                startX = minX, startY = minY, endX = maxX, endY = maxY,
+                strokeColor = penColor, strokeWidth = penWidth, alpha = penAlpha
+            )
+        }
+        return null
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
 
-        // Outer backdrop
+        // CRITICAL: Clip strictly to this View's bounds and use drawRect (NEVER canvas.drawColor!)
+        // so the top menu bar, tabs bar, and tool options bar above this view are NEVER painted over!
+        canvas.save()
+        canvas.clipRect(0f, 0f, width.toFloat(), height.toFloat())
+
         val outerBg = when (readingTone) {
             ReadingTone.SEPIA -> 0xFFEDE2CC.toInt()
             ReadingTone.DARK -> 0xFF101318.toInt()
             ReadingTone.NORMAL -> 0xFF282E38.toInt()
         }
-        canvas.drawColor(outerBg)
+        overlayPaint.style = Paint.Style.FILL
+        overlayPaint.color = outerBg
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), overlayPaint)
 
         canvas.save()
         canvas.translate(panX, panY)
         canvas.scale(zoom, zoom)
+        if (page.rotationDeg != 0) {
+            canvas.rotate(page.rotationDeg.toFloat(), page.width * 0.5f, page.height * 0.5f)
+        }
 
         // Page sheet
         pageRect.set(0f, 0f, page.width, page.height)
@@ -830,38 +947,109 @@ class GpuBoardView(context: Context) : View(context) {
             canvas.drawPath(lp, border)
         }
 
-        // Laser pointer (Trail / Point / Follow + Standard / White burn / Rainbow)
-        if (laserPoints.isNotEmpty()) {
-            val maxA = (laserAlpha.coerceIn(0.1f, 1f) * 255).roundToInt()
-            val w = (laserWidth.coerceIn(1f, 64f)) / zoom
-            val lp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = w
-                strokeCap = Paint.Cap.ROUND
-            }
-            if (laserMode != org.masterboard.nativeapp.model.LaserMode.POINT) {
-                for (i in 1 until laserPoints.size) {
-                    val frac = i.toFloat() / laserPoints.size
-                    lp.color = if (laserEffect == org.masterboard.nativeapp.model.LaserEffect.RAINBOW) {
-                        Color.HSVToColor(floatArrayOf((i * 18f) % 360f, 1f, 1f))
-                    } else laserColor
-                    lp.alpha = (maxA * frac).roundToInt().coerceIn(20, 255)
-                    canvas.drawLine(laserPoints[i - 1].x, laserPoints[i - 1].y, laserPoints[i].x, laserPoints[i].y, lp)
-                    if (laserEffect == org.masterboard.nativeapp.model.LaserEffect.WHITE_BURN) {
-                        val core = Paint(lp).apply { color = Color.WHITE; strokeWidth = w * 0.4f }
-                        canvas.drawLine(laserPoints[i - 1].x, laserPoints[i - 1].y, laserPoints[i].x, laserPoints[i].y, core)
+        // Smooth continuous Laser trails with real Wait + Fade animation (NO dots!)
+        if (laserTrails.isNotEmpty()) {
+            val now = android.os.SystemClock.uptimeMillis()
+            var needsNextFrame = false
+            val iter = laserTrails.iterator()
+            while (iter.hasNext()) {
+                val trail = iter.next()
+                val fadeFactor = if (trail.releasedAtMs == 0L) {
+                    1f
+                } else {
+                    val elapsed = now - trail.releasedAtMs
+                    if (elapsed < trail.waitMs) {
+                        needsNextFrame = true
+                        1f
+                    } else {
+                        val fadeElapsed = elapsed - trail.waitMs
+                        if (fadeElapsed >= trail.fadeMs) {
+                            iter.remove()
+                            continue
+                        }
+                        needsNextFrame = true
+                        (1f - fadeElapsed.toFloat() / trail.fadeMs.toFloat()).coerceIn(0f, 1f)
                     }
                 }
+
+                if (trail.points.isEmpty()) continue
+                val maxA = (trail.alpha.coerceIn(0.1f, 1f) * fadeFactor * 255f).roundToInt().coerceIn(0, 255)
+                val w = (trail.width.coerceIn(1f, 64f)) / zoom
+
+                if (trail.mode != org.masterboard.nativeapp.model.LaserMode.POINT && trail.points.size >= 2) {
+                    // Build ONE smooth continuous quadratic Path (eliminates all segment-junction dots!)
+                    val smoothPath = Path().apply {
+                        moveTo(trail.points[0].x, trail.points[0].y)
+                        for (i in 1 until trail.points.size) {
+                            val prev = trail.points[i - 1]
+                            val cur = trail.points[i]
+                            quadTo(prev.x, prev.y, (prev.x + cur.x) * 0.5f, (prev.y + cur.y) * 0.5f)
+                        }
+                        lineTo(trail.points.last().x, trail.points.last().y)
+                    }
+
+                    val outerGlow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        style = Paint.Style.STROKE
+                        strokeCap = Paint.Cap.ROUND
+                        strokeJoin = Paint.Join.ROUND
+                        strokeWidth = w * 1.9f
+                        color = trail.color
+                        alpha = (maxA * 0.35f).roundToInt()
+                    }
+                    val mainLine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        style = Paint.Style.STROKE
+                        strokeCap = Paint.Cap.ROUND
+                        strokeJoin = Paint.Join.ROUND
+                        strokeWidth = w
+                        color = trail.color
+                        alpha = maxA
+                    }
+                    if (trail.effect == org.masterboard.nativeapp.model.LaserEffect.RAINBOW) {
+                        val firstPt = trail.points.first()
+                        val lastPt = trail.points.last()
+                        val dx = if (abs(lastPt.x - firstPt.x) < 1f) 100f else lastPt.x - firstPt.x
+                        val dy = if (abs(lastPt.y - firstPt.y) < 1f) 100f else lastPt.y - firstPt.y
+                        mainLine.shader = android.graphics.LinearGradient(
+                            firstPt.x, firstPt.y, firstPt.x + dx, firstPt.y + dy,
+                            intArrayOf(0xFFFF2828.toInt(), 0xFFFF9A1F.toInt(), 0xFFFFEE1F.toInt(), 0xFF2BFF2B.toInt(), 0xFF2F54FF.toInt(), 0xFF9A46F0.toInt()),
+                            null, android.graphics.Shader.TileMode.MIRROR
+                        )
+                    } else {
+                        canvas.drawPath(smoothPath, outerGlow)
+                    }
+                    canvas.drawPath(smoothPath, mainLine)
+
+                    if (trail.effect == org.masterboard.nativeapp.model.LaserEffect.WHITE_BURN) {
+                        val core = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            style = Paint.Style.STROKE
+                            strokeCap = Paint.Cap.ROUND
+                            strokeJoin = Paint.Join.ROUND
+                            strokeWidth = w * 0.42f
+                            color = Color.WHITE
+                            alpha = maxA
+                        }
+                        canvas.drawPath(smoothPath, core)
+                    }
+                }
+
+                // Glowing tip dot (only while actively drawing OR in Point mode)
+                if (trail.releasedAtMs == 0L || trail.mode == org.masterboard.nativeapp.model.LaserMode.POINT) {
+                    val tip = trail.points.last()
+                    val tipGlow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        style = Paint.Style.FILL
+                        color = trail.color
+                        alpha = (maxA * 0.45f).roundToInt()
+                    }
+                    val tipCore = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        style = Paint.Style.FILL
+                        color = if (trail.effect == org.masterboard.nativeapp.model.LaserEffect.WHITE_BURN) Color.WHITE else trail.color
+                        alpha = maxA
+                    }
+                    canvas.drawCircle(tip.x, tip.y, (w * 1.6f).coerceAtLeast(10f / zoom), tipGlow)
+                    canvas.drawCircle(tip.x, tip.y, (w * 0.85f).coerceAtLeast(5f / zoom), tipCore)
+                }
             }
-            val tip = laserPoints.last()
-            lp.style = Paint.Style.FILL
-            lp.color = laserColor
-            lp.alpha = maxA
-            canvas.drawCircle(tip.x, tip.y, (w * 1.4f).coerceAtLeast(8f / zoom), lp)
-            if (laserEffect == org.masterboard.nativeapp.model.LaserEffect.WHITE_BURN) {
-                lp.color = Color.WHITE
-                canvas.drawCircle(tip.x, tip.y, (w * 0.65f).coerceAtLeast(4f / zoom), lp)
-            }
+            if (needsNextFrame) postInvalidateOnAnimation()
         }
 
         // Measure overlay (lines + draggable vertices)
@@ -918,28 +1106,36 @@ class GpuBoardView(context: Context) : View(context) {
             }
         }
 
-        // Spotlight / Magnifier drawn purely inside this View (never blocks top/side toolbars!)
-        if (spotlightActive && pointerScreenX >= 0f && pointerScreenY >= 0f) {
+        // Spotlight / Magnifier drawn purely inside this View (defaults to center immediately when turned on!)
+        if (spotlightActive && width > 0 && height > 0) {
+            val sx = if (pointerScreenX >= 0f) pointerScreenX else width * 0.5f
+            val sy = if (pointerScreenY >= 0f) pointerScreenY else height * 0.5f
+
             if (spotlightMode == SpotlightMode.SPOTLIGHT) {
                 val shade = Path().apply {
                     addRect(0f, 0f, width.toFloat(), height.toFloat(), Path.Direction.CW)
-                    addCircle(pointerScreenX, pointerScreenY, spotlightRadiusPx, Path.Direction.CCW)
+                    addCircle(sx, sy, spotlightRadiusPx, Path.Direction.CCW)
                 }
                 overlayPaint.style = Paint.Style.FILL
                 val alphaByte = (spotlightDarkness.coerceIn(0.1f, 0.95f) * 255).roundToInt()
                 overlayPaint.color = Color.argb(alphaByte, 0, 0, 0)
                 canvas.drawPath(shade, overlayPaint)
             } else {
-                val lens = Path().apply {
-                    addCircle(pointerScreenX, pointerScreenY, spotlightRadiusPx, Path.Direction.CW)
-                }
+                val lens = Path().apply { addCircle(sx, sy, spotlightRadiusPx, Path.Direction.CW) }
                 canvas.save()
                 canvas.clipPath(lens)
-                canvas.drawColor(outerBg)
-                val magZoom = zoom * magnifierZoom.coerceIn(1.5f, 6.0f)
-                val pageCenter = screenToPage(pointerScreenX, pointerScreenY)
-                canvas.translate(pointerScreenX - pageCenter.x * magZoom, pointerScreenY - pageCenter.y * magZoom)
+                overlayPaint.style = Paint.Style.FILL
+                overlayPaint.color = outerBg
+                canvas.drawRect(sx - spotlightRadiusPx, sy - spotlightRadiusPx, sx + spotlightRadiusPx, sy + spotlightRadiusPx, overlayPaint)
+
+                val magFactor = magnifierZoom.coerceIn(1.5f, 6.0f)
+                val magZoom = zoom * magFactor
+                val pageCenter = screenToPage(sx, sy)
+                canvas.translate(sx - pageCenter.x * magZoom, sy - pageCenter.y * magZoom)
                 canvas.scale(magZoom, magZoom)
+                if (page.rotationDeg != 0) {
+                    canvas.rotate(page.rotationDeg.toFloat(), page.width * 0.5f, page.height * 0.5f)
+                }
                 overlayPaint.color = page.backgroundColor
                 canvas.drawRect(pageRect, overlayPaint)
                 pdfBitmap?.let { canvas.drawBitmap(it, null, pageRect, null) }
@@ -947,14 +1143,21 @@ class GpuBoardView(context: Context) : View(context) {
                 UbzRepository.drawPageContent(canvas, page, showComments)
                 canvas.restore()
 
-                val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.WHITE
-                    style = Paint.Style.STROKE
-                    strokeWidth = 4f
-                }
-                canvas.drawCircle(pointerScreenX, pointerScreenY, spotlightRadiusPx, ring)
+                val outerRing = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xAA000000.toInt(); style = Paint.Style.STROKE; strokeWidth = 7f }
+                val innerRing = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 3.5f }
+                canvas.drawCircle(sx, sy, spotlightRadiusPx, outerRing)
+                canvas.drawCircle(sx, sy, spotlightRadiusPx, innerRing)
+
+                // Crisp zoom badge at bottom of magnifier lens
+                val badgeBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xDD20242B.toInt() }
+                val badgeTxt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = 24f; isFakeBoldText = true; textAlign = Paint.Align.CENTER }
+                val by = sy + spotlightRadiusPx - 14f
+                canvas.drawRoundRect(sx - 44f, by - 22f, sx + 44f, by + 12f, 12f, 12f, badgeBg)
+                canvas.drawText("${(magFactor * 100f).roundToInt()}%", sx, by + 3f, badgeTxt)
             }
         }
+
+        canvas.restore() // end view clipRect
     }
 
     fun renderPageBitmap(): Bitmap {

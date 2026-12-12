@@ -236,7 +236,7 @@ private fun ToolSpecificControls(
     fg: Color
 ) {
     when (tool) {
-        // 1. PEN (5 pen styles, Size 1..50, 13 colors, Opacity 0..100, Recognize shapes)
+        // 1. PEN (5 distinct original pen icons from penStyleIcon(), Size 1..50, 13 colors, Opacity 0..100, Recognize shapes)
         ToolKind.PEN -> {
             if (isPopup) StrokePreviewBox(color = v.penColor, width = v.penWidth, alpha = v.penAlpha)
             GroupContainer(isPopup) {
@@ -244,16 +244,17 @@ private fun ToolSpecificControls(
                     val sel = v.penStyle == st
                     Column(
                         modifier = Modifier
-                            .height(54.dp)
+                            .height(58.dp)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(if (sel) Color(0xFF2F5FA8) else Color(0xFF2A303A))
+                            .background(if (sel) Color(0xFF3D4452) else Color(0xFF2C313A))
+                            .border(if (sel) 1.5.dp else 1.dp, if (sel) Color(0xFFF0F0F0) else Color(0xFF3A404B), RoundedCornerShape(8.dp))
                             .clickable { cb.onPenStyle(st) }
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                            .padding(horizontal = 7.dp, vertical = 3.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        VerticalPenIcon(color = Color(v.penColor), style = st)
-                        Text(st.labelEs.substringBefore(" "), color = Color.White, fontSize = 10.sp, maxLines = 1)
+                        OriginalPenStyleIcon(color = Color(v.penColor), style = st, sizeDp = 32.dp)
+                        Text(st.labelEs.substringBefore(" "), color = Color.White, fontSize = 9.sp, maxLines = 1)
                     }
                 }
             }
@@ -266,11 +267,25 @@ private fun ToolSpecificControls(
             }
         }
 
-        // 2. ERASER (Whole / Partial, Size 1..50, Erase all annotations — ZERO COLORS!)
+        // 2. ERASER (Whole / Partial visual icons, Size 1..50, Erase all annotations — ZERO COLORS!)
         ToolKind.ERASER -> {
             GroupContainer(isPopup) {
                 EraserMode.entries.forEach { m ->
-                    OptPill(m.labelEs, v.eraserMode == m) { cb.onEraserMode(m) }
+                    val sel = v.eraserMode == m
+                    Row(
+                        modifier = Modifier
+                            .height(38.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (sel) Color(0xFF3D4452) else Color(0xFF2C313A))
+                            .border(if (sel) 1.5.dp else 1.dp, if (sel) Color(0xFFF0F0F0) else Color(0xFF3A404B), RoundedCornerShape(8.dp))
+                            .clickable { cb.onEraserMode(m) }
+                            .padding(horizontal = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        EraserModeIcon(m)
+                        Text(m.labelEs, color = Color.White, fontSize = 11.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal)
+                    }
                 }
             }
             CompactSliderBlock("Tamaño", "${v.penWidth.roundToInt()} pt", v.penWidth, 1f..50f, cb.onPenWidth, fg, isPopup)
@@ -289,26 +304,62 @@ private fun ToolSpecificControls(
             CompactSliderBlock("Opacidad", "${(v.penAlpha * 100).roundToInt()}%", v.penAlpha, 0.1f..1f, cb.onPenAlpha, fg, isPopup)
         }
 
-        // 4. LASER POINTER (Mode Trail/Point/Follow, Size 0.5..64, 9 colors, Effect Standard/WhiteBurn/Rainbow, Opacity, Wait, Fade)
+        // 4. LASER POINTER (Mode Trail/Point/Follow icons, Size 0.5..64, 9 colors, Effect Standard/WhiteBurn/Rainbow icons, Opacity, Wait, Fade)
         ToolKind.LASER -> {
             GroupContainer(isPopup) {
-                LaserMode.entries.forEach { m -> OptPill(m.labelEs, v.laserMode == m) { cb.onLaserMode(m) } }
+                LaserMode.entries.forEach { m ->
+                    val sel = v.laserMode == m
+                    Row(
+                        modifier = Modifier
+                            .height(38.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (sel) Color(0xFF3D4452) else Color(0xFF2C313A))
+                            .border(if (sel) 1.5.dp else 1.dp, if (sel) Color(0xFFF0F0F0) else Color(0xFF3A404B), RoundedCornerShape(8.dp))
+                            .clickable { cb.onLaserMode(m) }
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        LaserModeIcon(m, Color(v.laserColor))
+                        Text(m.labelEs, color = Color.White, fontSize = 11.sp)
+                    }
+                }
             }
             CompactSliderBlock("Tamaño", "${v.laserWidth.roundToInt()} pt", v.laserWidth, 1f..64f, cb.onLaserWidth, fg, isPopup)
             ThreeRowColorGrid(LASER_COLORS, v.laserColor, offerNone = false, onSelect = cb.onLaserColor, isPopup = isPopup)
             GroupContainer(isPopup) {
-                LaserEffect.entries.forEach { ef -> OptPill(ef.labelEs, v.laserEffect == ef) { cb.onLaserEffect(ef) } }
+                LaserEffect.entries.forEach { ef ->
+                    val sel = v.laserEffect == ef
+                    Row(
+                        modifier = Modifier
+                            .height(38.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (sel) Color(0xFF3D4452) else Color(0xFF2C313A))
+                            .border(if (sel) 1.5.dp else 1.dp, if (sel) Color(0xFFF0F0F0) else Color(0xFF3A404B), RoundedCornerShape(8.dp))
+                            .clickable { cb.onLaserEffect(ef) }
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        LaserEffectIcon(ef, Color(v.laserColor))
+                        Text(ef.labelEs, color = Color.White, fontSize = 11.sp)
+                    }
+                }
             }
             CompactSliderBlock("Opacidad", "${(v.laserAlpha * 100).roundToInt()}%", v.laserAlpha, 0.1f..1f, cb.onLaserAlpha, fg, isPopup)
             CompactSliderBlock("Espera", String.format("%.1f s", v.laserWaitSec), v.laserWaitSec, 0f..5f, cb.onLaserWait, fg, isPopup)
             CompactSliderBlock("Desvanecer", String.format("%.1f s", v.laserFadeSec), v.laserFadeSec, 0.1f..10f, cb.onLaserFade, fg, isPopup)
         }
 
-        // 5. SPOTLIGHT / MAGNIFIER (Foco / Lupa switch, Radius 40..400, Darkness OR Zoom — ZERO COLORS!)
+        // 5. SPOTLIGHT / MAGNIFIER (Real original spotlight.svg & magnifier.svg icons, Radius 40..400, Darkness OR Zoom — ZERO COLORS!)
         ToolKind.SPOTLIGHT -> {
             GroupContainer(isPopup) {
-                OptPill("Foco", v.spotlightActive && v.spotlightMode == SpotlightMode.SPOTLIGHT) { cb.onToggleSpotlight(SpotlightMode.SPOTLIGHT) }
-                OptPill("Lupa", v.spotlightActive && v.spotlightMode == SpotlightMode.MAGNIFIER) { cb.onToggleSpotlight(SpotlightMode.MAGNIFIER) }
+                MeasureIconPill(R.drawable.ic_tool_spotlight, "Foco", v.spotlightActive && v.spotlightMode == SpotlightMode.SPOTLIGHT) {
+                    cb.onToggleSpotlight(SpotlightMode.SPOTLIGHT)
+                }
+                MeasureIconPill(R.drawable.ic_tool_magnifier, "Lupa", v.spotlightActive && v.spotlightMode == SpotlightMode.MAGNIFIER) {
+                    cb.onToggleSpotlight(SpotlightMode.MAGNIFIER)
+                }
             }
             CompactSliderBlock("Radio", "${v.spotlightRadius.roundToInt()} px", v.spotlightRadius, 40f..400f, cb.onSpotlightRadius, fg, isPopup)
             if (v.spotlightMode == SpotlightMode.SPOTLIGHT) {
@@ -329,10 +380,26 @@ private fun ToolSpecificControls(
             CompactSliderBlock("Opacidad", "${(v.penAlpha * 100).roundToInt()}%", v.penAlpha, 0.1f..1f, cb.onPenAlpha, fg, isPopup)
         }
 
-        // 7. SELECTOR (Arrow / Lasso, Red Delete button, Hint — ZERO COLORS!)
+        // 7. SELECTOR (Arrow / Lasso visual icons, Red Delete button, Hint — ZERO COLORS!)
         ToolKind.SELECTOR -> {
             GroupContainer(isPopup) {
-                SelectorMode.entries.forEach { sm -> OptPill(sm.labelEs, v.selectorMode == sm) { cb.onSelectorMode(sm) } }
+                SelectorMode.entries.forEach { sm ->
+                    val sel = v.selectorMode == sm
+                    Row(
+                        modifier = Modifier
+                            .height(38.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (sel) Color(0xFF3D4452) else Color(0xFF2C313A))
+                            .border(if (sel) 1.5.dp else 1.dp, if (sel) Color(0xFFF0F0F0) else Color(0xFF3A404B), RoundedCornerShape(8.dp))
+                            .clickable { cb.onSelectorMode(sm) }
+                            .padding(horizontal = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        SelectorModeIcon(sm)
+                        Text(sm.labelEs, color = Color.White, fontSize = 11.sp)
+                    }
+                }
             }
             Row(
                 modifier = Modifier
@@ -540,7 +607,7 @@ private fun ToolSpecificControls(
             }
         }
 
-        // 18. ARROW (Tapered, Opacity, 13 colors, Size 1..50, 5 Dash styles, 6 Start endings, 6 End endings)
+        // 18. ARROW (Tapered, Opacity, 13 colors, Size 1..50, visual Dash styles, visual Start & End endings)
         ToolKind.ARROW -> {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(checked = v.arrowTapered, onCheckedChange = cb.onArrowTapered)
@@ -549,41 +616,56 @@ private fun ToolSpecificControls(
             CompactSliderBlock("Opacidad", "${(v.penAlpha * 100).roundToInt()}%", v.penAlpha, 0.1f..1f, cb.onPenAlpha, fg, isPopup)
             ThreeRowColorGrid(STANDARD_COLORS, v.penColor, offerNone = false, onSelect = cb.onPenColor, isPopup = isPopup)
             CompactSliderBlock("Grosor", "${v.penWidth.roundToInt()} pt", v.penWidth, 1f..50f, cb.onPenWidth, fg, isPopup)
-            EnumDropdownPill("Línea", v.shapeDashStyle.labelEs, DashStyle.entries.map { it.labelEs }) { idx ->
-                cb.onShapeDashStyle(DashStyle.entries[idx])
-            }
-            EnumDropdownPill("Inicio", v.arrowStartEnding.labelEs, LineEnding.entries.map { it.labelEs }) { idx ->
-                cb.onArrowStartEnding(LineEnding.entries[idx])
-            }
-            EnumDropdownPill("Fin", v.arrowEndEnding.labelEs, LineEnding.entries.map { it.labelEs }) { idx ->
-                cb.onArrowEndEnding(LineEnding.entries[idx])
-            }
+            VisualDashPicker(v.shapeDashStyle, cb.onShapeDashStyle)
+            VisualEndingPicker("Inicio", v.arrowStartEnding, isStart = true, onSelect = cb.onArrowStartEnding)
+            VisualEndingPicker("Fin", v.arrowEndEnding, isStart = false, onSelect = cb.onArrowEndEnding)
         }
 
-        // 19. SHAPES (ALL 20 shapes, Border/Fill target, 13 colors + None for Fill, Size 1..50, 5 Dash styles, Straight/Cloud border, Opacity)
+        // 19. SHAPES (Exact visual 3-row 20-shape grid matching UBShapeChoice, Border/Fill, 13 colors + None, Size, visual Dash & Border edge, Opacity)
         ToolKind.SHAPE -> {
             var colorTargetIsFill by remember { mutableStateOf(false) }
-            var showShapesMenu by remember { mutableStateOf(false) }
+            val shapes = ShapeKind.entries
             if (isPopup) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    ShapeKind.entries.forEach { sk ->
-                        OptPill(sk.labelEs, v.shapeKind == sk) { cb.onShapeKind(sk) }
+                    shapes.forEach { sk ->
+                        val sel = v.shapeKind == sk
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(if (sel) Color(0xFF3D4452) else Color(0xFF2C313A))
+                                .border(if (sel) 1.5.dp else 1.dp, if (sel) Color(0xFFF0F0F0) else Color(0xFF3A404B), RoundedCornerShape(6.dp))
+                                .clickable { cb.onShapeKind(sk) },
+                            contentAlignment = Alignment.Center
+                        ) { ShapeOutlineIcon(sk, Modifier.size(20.dp)) }
                     }
                 }
             } else {
-                Box {
-                    OptPill("Forma: ${v.shapeKind.labelEs} ▾", true) { showShapesMenu = true }
-                    DropdownMenu(expanded = showShapesMenu, onDismissRequest = { showShapesMenu = false }) {
-                        ShapeKind.entries.forEach { sk ->
-                            DropdownMenuItem(
-                                text = { Text(sk.labelEs, fontWeight = if (v.shapeKind == sk) FontWeight.Bold else FontWeight.Normal) },
-                                onClick = { cb.onShapeKind(sk); showShapesMenu = false }
-                            )
+                // Exact UBShapeChoice 3-row x 7-column visual shape grid right in the top options bar!
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    for (r in 0 until 3) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            for (c in 0 until 7) {
+                                val idx = r * 7 + c
+                                if (idx < shapes.size) {
+                                    val sk = shapes[idx]
+                                    val sel = v.shapeKind == sk
+                                    Box(
+                                        modifier = Modifier
+                                            .size(21.dp)
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(if (sel) Color(0xFF3D4452) else Color(0xFF2C313A))
+                                            .border(if (sel) 1.5.dp else 0.5.dp, if (sel) Color(0xFFF0F0F0) else Color(0xFF3A404B), RoundedCornerShape(4.dp))
+                                            .clickable { cb.onShapeKind(sk) },
+                                        contentAlignment = Alignment.Center
+                                    ) { ShapeOutlineIcon(sk, Modifier.size(15.dp)) }
+                                }
+                            }
                         }
                     }
                 }
             }
-            GroupContainer(isPopup) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 OptPill("Borde", !colorTargetIsFill) { colorTargetIsFill = false }
                 OptPill("Relleno", colorTargetIsFill) { colorTargetIsFill = true }
             }
@@ -595,11 +677,21 @@ private fun ToolSpecificControls(
                 isPopup = isPopup
             )
             CompactSliderBlock("Grosor", "${v.penWidth.roundToInt()} pt", v.penWidth, 1f..50f, cb.onPenWidth, fg, isPopup)
-            EnumDropdownPill("Guion", v.shapeDashStyle.labelEs, DashStyle.entries.map { it.labelEs }) { idx ->
-                cb.onShapeDashStyle(DashStyle.entries[idx])
-            }
+            VisualDashPicker(v.shapeDashStyle, cb.onShapeDashStyle)
             GroupContainer(isPopup) {
-                BorderEdgeStyle.entries.forEach { bs -> OptPill(bs.labelEs, v.shapeBorderStyle == bs) { cb.onShapeBorderStyle(bs) } }
+                BorderEdgeStyle.entries.forEach { bs ->
+                    val sel = v.shapeBorderStyle == bs
+                    Box(
+                        modifier = Modifier
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(if (sel) Color(0xFF3D4452) else Color(0xFF2C313A))
+                            .border(if (sel) 1.5.dp else 1.dp, if (sel) Color(0xFFF0F0F0) else Color(0xFF3A404B), RoundedCornerShape(7.dp))
+                            .clickable { cb.onShapeBorderStyle(bs) }
+                            .padding(horizontal = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) { BorderEdgeIcon(bs) }
+                }
             }
             CompactSliderBlock("Opacidad", "${(v.penAlpha * 100).roundToInt()}%", v.penAlpha, 0.1f..1f, cb.onPenAlpha, fg, isPopup)
         }
@@ -818,25 +910,70 @@ private fun StrokePreviewBox(color: Int, width: Float, alpha: Float) {
 }
 
 @Composable
-fun VerticalPenIcon(color: Color, style: PenStyle) {
-    Canvas(modifier = Modifier.size(width = 16.dp, height = 24.dp)) {
-        val w = size.width
-        val h = size.height
-        val tipPath = Path().apply {
-            moveTo(w * 0.5f, 1f)
-            lineTo(w * 0.82f, h * 0.34f)
-            lineTo(w * 0.18f, h * 0.34f)
-            close()
+private fun VisualDashPicker(current: DashStyle, onSelect: (DashStyle) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            modifier = Modifier
+                .height(34.dp)
+                .clip(RoundedCornerShape(7.dp))
+                .background(Color(0xFF2C313A))
+                .border(1.dp, Color(0xFF3A404B), RoundedCornerShape(7.dp))
+                .clickable { expanded = true }
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            DashStyleIcon(current)
+            Text("▾", color = Color(0xFFCBD5E1), fontSize = 11.sp)
         }
-        drawPath(tipPath, color = Color(0xFFE2E8F0))
-        val bodyColor = if (color == Color.White) Color(0xFFCBD5E1) else color
-        drawRect(
-            color = bodyColor,
-            topLeft = Offset(w * 0.18f, h * 0.34f),
-            size = Size(w * 0.64f, h * 0.62f)
-        )
-        if (style == PenStyle.FOUNTAIN || style == PenStyle.CALLIGRAPHY) {
-            drawLine(Color.White, Offset(w * 0.5f, 2f), Offset(w * 0.5f, h * 0.3f), strokeWidth = 1.4f)
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DashStyle.entries.forEach { ds ->
+                DropdownMenuItem(
+                    text = {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            DashStyleIcon(ds)
+                            Text(ds.labelEs, fontSize = 12.sp)
+                        }
+                    },
+                    onClick = { onSelect(ds); expanded = false }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun VisualEndingPicker(label: String, current: LineEnding, isStart: Boolean, onSelect: (LineEnding) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            modifier = Modifier
+                .height(34.dp)
+                .clip(RoundedCornerShape(7.dp))
+                .background(Color(0xFF2C313A))
+                .border(1.dp, Color(0xFF3A404B), RoundedCornerShape(7.dp))
+                .clickable { expanded = true }
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(label, color = Color(0xFF94A3B8), fontSize = 10.sp)
+            LineEndingIcon(current, isStart = isStart)
+            Text("▾", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            LineEnding.entries.forEach { le ->
+                DropdownMenuItem(
+                    text = {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LineEndingIcon(le, isStart = isStart)
+                            Text(le.labelEs, fontSize = 12.sp)
+                        }
+                    },
+                    onClick = { onSelect(le); expanded = false }
+                )
+            }
         }
     }
 }
