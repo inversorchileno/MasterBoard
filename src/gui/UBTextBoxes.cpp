@@ -107,7 +107,10 @@ UBGraphicsTextItem* UBTextBoxes::create()
     const QPointF center = view->mapToScene(view->viewport()->rect().center());
     UBGraphicsTextItem* textBox = scene->addTextHtml("", center - QPointF(width / 2, 0));
 
-    UBDrawingController::drawingController()->setStylusTool(UBStylusTool::Selector);
+    if (UBDrawingController::drawingController()->stylusTool() != UBStylusTool::Text)
+    {
+        UBDrawingController::drawingController()->setStylusTool(UBStylusTool::Selector);
+    }
     textBox->setTextWidth(width);
     giveCursor(textBox);
     return textBox;

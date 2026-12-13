@@ -1500,11 +1500,11 @@ void UBBoardView::mousePressEvent (QMouseEvent *event)
             if (dynamic_cast<UBGraphicsTextItem*>(getMovingItem()))
             {
                 mIsCreatingTextZone = false;
-                UBDrawingController::drawingController()->setStylusTool(UBStylusTool::Selector);
                 QGraphicsView::mousePressEvent (event);
             }
             else
             {
+                setMovingItem(nullptr);
                 scene()->deselectAllItems();
 
                 if (!mRubberBand)
@@ -1940,44 +1940,30 @@ void UBBoardView::mouseReleaseEvent (QMouseEvent *event)
         if (graphicsItem)
             graphicsItem->Delegate()->commitUndoStep();
 
-        if (mWidgetMoved)
+        // A click starts a box of the usual width. Dragging chooses its width.
+        if (mIsCreatingTextZone && mRubberBand && scene() && event->button() == Qt::LeftButton)
         {
-            mWidgetMoved = false;
-            setMovingItem(NULL);
-            if (scene () && mRubberBand && mIsCreatingTextZone) {
-                QRect rubberRect = mRubberBand->geometry ();
+            const QRect rect = mRubberBand->geometry();
+            const bool dragged = (event->pos() - mMouseDownPos).manhattanLength() >= QApplication::startDragDistance();
+            const QPoint origin = dragged ? rect.topLeft() : mMouseDownPos;
+            UBGraphicsTextItem* textItem = scene()->addTextHtml("", mapToScene(origin));
+            textItem->setTextInteractionFlags(Qt::TextEditorInteraction);
+            textItem->setSelected(true);
 
-                UBGraphicsTextItem* textItem = scene()->addTextHtml ("", mapToScene (rubberRect.topLeft ()));
-                event->accept ();
-
-                UBDrawingController::drawingController ()->setStylusTool (UBStylusTool::Selector);
-
-                textItem->setTextInteractionFlags(Qt::TextEditorInteraction);
-                textItem->setSelected(true);
-
-                UBGraphicsTextItemDelegate * textItemDelegate = dynamic_cast<UBGraphicsTextItemDelegate*>(textItem->Delegate());
-
-                if (textItemDelegate)
-                {
-                    if (rubberRect.width() == 0)
-                    {
-                        textItem->setTextWidth(scene()->nominalSize().width() / mController->currentZoom() / 4.);
-                    }
-                    else if (rubberRect.width() <= (textItemDelegate->titleBarWidth() * mController->currentZoom()))
-                    {
-                        textItem->setTextWidth(textItemDelegate->titleBarWidth());
-                    }
-                    else // rubberRect.width() > (textItemDelegate->titleBarWidth() * mController->currentZoom())
-                    {
-                        textItem->setTextWidth(mapToScene(rubberRect).boundingRect().width());
-                    }
-                }
-                else
-                {
-                    textItem->setTextWidth(scene()->nominalSize().width() / mController->currentZoom() / 4.);
-                }
-                textItem->setFocus();
+            auto delegate = dynamic_cast<UBGraphicsTextItemDelegate*>(textItem->Delegate());
+            if (dragged && rect.width() > 0 && delegate)
+            {
+                const qreal width = mapToScene(rect).boundingRect().width();
+                textItem->setTextWidth(qMax<qreal>(width, delegate->titleBarWidth()));
             }
+            else
+            {
+                textItem->setTextWidth(scene()->nominalSize().width() / mController->currentZoom() / 4.);
+            }
+
+            textItem->setFocus();
+            event->accept();
+            bReleaseIsNeed = false;
         }
         else if (getMovingItem() && (!isCppTool(getMovingItem()) || UBGraphicsCurtainItem::Type == getMovingItem()->type()))
         {
@@ -2017,6 +2003,8 @@ void UBBoardView::mouseReleaseEvent (QMouseEvent *event)
         else
             bReleaseIsNeed = true;
 
+        mIsCreatingTextZone = false;
+        mWidgetMoved = false;
         if (bReleaseIsNeed)
         {
             QGraphicsView::mouseReleaseEvent (event);
