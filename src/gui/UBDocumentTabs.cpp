@@ -25,14 +25,19 @@
 
 #include <algorithm>
 
+#include <QAction>
+#include <QApplication>
 #include <QCoreApplication>
+#include <QDesktopServices>
 #include <QDir>
 #include <QFileInfo>
 #include <QHBoxLayout>
+#include <QMenu>
 #include <QMessageBox>
 #include <QTabBar>
 #include <QToolButton>
 #include <QUndoStack>
+#include <QUrl>
 
 #include "board/UBBoardController.h"
 #include "board/UBBoardSaver.h"
@@ -86,6 +91,24 @@ UBDocumentTabs::UBDocumentTabs(QWidget* parent)
     layout->addWidget(mTabBar, 0, Qt::AlignTop);
     layout->addWidget(newButton);
     layout->addStretch(1);
+
+    mTabBar->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(mTabBar, &QWidget::customContextMenuRequested, this, [this](const QPoint& pos) {
+        const int index = mTabBar->tabAt(pos);
+        if (index < 0 || index >= mDocuments.size())
+        {
+            return;
+        }
+
+        const QString file = mDocuments.at(index).documentFile;
+        QMenu menu(this);
+        QAction* location = menu.addAction(tr("Open file location"));
+        location->setEnabled(!file.isEmpty() && QFileInfo(file).absoluteDir().exists());
+        if (menu.exec(mTabBar->mapToGlobal(pos)) == location)
+        {
+            QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(file).absolutePath()));
+        }
+    });
 
     connect(mTabBar, &QTabBar::tabBarClicked, this, &UBDocumentTabs::onTabClicked);
     connect(mTabBar, &QTabBar::tabCloseRequested, this, &UBDocumentTabs::closeTab);
@@ -491,6 +514,11 @@ void UBDocumentTabs::onTabMoved(int from, int to)
 
 void UBDocumentTabs::onTabClicked(int index)
 {
+    if (QApplication::mouseButtons().testFlag(Qt::RightButton))
+    {
+        return;
+    }
+
     if (index >= 0 && index < mDocuments.size() && mShowHandler && mShowHandler(mDocuments.at(index).document))
     {
         mTabBar->setCurrentIndex(currentIndex());
