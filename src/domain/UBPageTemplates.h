@@ -24,6 +24,7 @@
 
 #include <QByteArray>
 #include <QDate>
+#include <optional>
 #include <QList>
 #include <QRectF>
 #include <QSizeF>
@@ -97,6 +98,9 @@ public:
 
     /** @brief Whether this SVG picture is a template made by svg(). */
     static bool isTemplate(const QByteArray& svg);
+
+    /** @brief The dated template in a saved SVG, including pages made in a different language. */
+    static std::optional<Template> datedTemplate(const QByteArray& svg);
 
 private:
     QString word(const char* english) const;

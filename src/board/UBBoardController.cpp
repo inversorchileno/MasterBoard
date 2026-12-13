@@ -2006,6 +2006,17 @@ void UBBoardController::changeBackground(bool isDark, UBPageBackground pageBackg
     }
 }
 
+void UBBoardController::updateDatedTemplate(const QDate& date)
+{
+    if (auto* background = pageTemplateOf(mActiveScene))
+    {
+        if (const auto kind = UBPageTemplates::datedTemplate(background->fileData()))
+        {
+            applyPageTemplate(*kind, date);
+        }
+    }
+}
+
 void UBBoardController::applyPageTemplate(UBPageTemplates::Template pageTemplate, const QDate& date)
 {
     if (!mActiveScene)

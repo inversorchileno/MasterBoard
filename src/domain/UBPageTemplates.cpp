@@ -28,6 +28,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QSvgGenerator>
+#include <QXmlStreamReader>
 #include <QtMath>
 
 #include <cmath>
@@ -42,6 +43,8 @@ namespace
 
     // Written in the description of the SVG, to know a template behind a page.
     const char* const sTemplateMark = "LibertyBoard page template";
+
+    const QStringList sLanguages = { "en", "es", "de", "fr", "zh", "ja" };
 
     struct Words
     {
@@ -131,8 +134,7 @@ QList<UBPageTemplates::Template> UBPageTemplates::all()
 UBPageTemplates::UBPageTemplates(const QString& language)
 {
     const QString code = language.left(2).toLower();
-    const QStringList known = { "es", "de", "fr", "zh", "ja" };
-    mLanguage = known.contains(code) ? code : QStringLiteral("en");
+    mLanguage = sLanguages.contains(code) ? code : QStringLiteral("en");
 }
 
 void UBPageTemplates::setWeekStartsOnSunday(bool sunday)
@@ -889,6 +891,41 @@ QByteArray UBPageTemplates::svg(Template pageTemplate, const QSizeF& pageSize, c
     painter.end();
 
     return buffer.data();
+}
+
+std::optional<UBPageTemplates::Template> UBPageTemplates::datedTemplate(const QByteArray& svg)
+{
+    if (!isTemplate(svg))
+    {
+        return std::nullopt;
+    }
+
+    // QSvgGenerator stores the localized template name in the root title.
+    QXmlStreamReader reader(svg);
+    if (reader.readNextStartElement() && reader.name() == QStringLiteral("svg"))
+    {
+        while (reader.readNextStartElement())
+        {
+            if (reader.name() == QStringLiteral("title"))
+            {
+                const QString title = reader.readElementText();
+                for (const QString& language : sLanguages)
+                {
+                    const UBPageTemplates templates(language);
+                    for (Template kind : all())
+                    {
+                        if (isDated(kind) && templates.name(kind) == title)
+                        {
+                            return kind;
+                        }
+                    }
+                }
+                break;
+            }
+            reader.skipCurrentElement();
+        }
+    }
+    return std::nullopt;
 }
 
 bool UBPageTemplates::isTemplate(const QByteArray& svg)

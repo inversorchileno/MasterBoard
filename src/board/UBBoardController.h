@@ -239,6 +239,7 @@ class UBBoardController : public UBDocumentContainer
          * of a PDF or with a picture behind keeps it: the template goes on a
          * new page after it.
          */
+        void updateDatedTemplate(const QDate& date);
         void applyPageTemplate(UBPageTemplates::Template pageTemplate, const QDate& date);
         void setToolCursor(int tool);
         void showMessage(const QString& message, bool showSpinningWheel = false);

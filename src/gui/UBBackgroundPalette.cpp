@@ -268,6 +268,11 @@ QWidget* UBBackgroundPalette::createTemplates()
     auto dateLabel = new QLabel(tr("Date of the calendars"), templates);
     mTemplateDate = new QDateEdit(QDate::currentDate(), templates);
     mTemplateDate->setCalendarPopup(true);
+    mTemplateDate->setKeyboardTracking(false);
+    connect(mTemplateDate, &QDateEdit::dateChanged, this, [this](const QDate& date) {
+        drawTemplatePictures();
+        UBApplication::boardController->updateDatedTemplate(date);
+    });
     mTemplateDate->setDisplayFormat("dd/MM/yyyy");
     mTemplateDate->setToolTip(tr("The calendars and planners are made for this day, its week, its month or its year"));
     // Monday first, as in most of the world; Sunday for those who use it.
@@ -277,6 +282,7 @@ QWidget* UBBackgroundPalette::createTemplates()
     connect(mSundayFirst, &QCheckBox::toggled, this, [this](bool sunday) {
         UBSettings::settings()->weekStartsOnSunday->set(sunday);
         drawTemplatePictures();
+        UBApplication::boardController->updateDatedTemplate(mTemplateDate->date());
     });
 
     dateRow->addWidget(dateLabel);
@@ -337,7 +343,7 @@ void UBBackgroundPalette::drawTemplatePictures()
         picture.setDevicePixelRatio(ratio);
         picture.fill(Qt::white);
         QPainter painter(&picture);
-        pageTemplates.draw(&painter, QRectF(QPointF(0, 0), thumbnail), it.key(), QDate::currentDate());
+        pageTemplates.draw(&painter, QRectF(QPointF(0, 0), thumbnail), it.key(), mTemplateDate->date());
         painter.end();
         it.value()->setIcon(QIcon(picture));
     }
