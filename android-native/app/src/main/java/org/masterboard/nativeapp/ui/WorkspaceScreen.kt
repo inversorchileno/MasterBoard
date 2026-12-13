@@ -255,7 +255,7 @@ fun WorkspaceScreen(
     var measureResultText by remember { mutableStateOf<String?>(null) }
 
     // Selection & Undo/Redo
-    var selectedStrokeIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedStrokeIds by remember(activeDoc.id,activeDoc.currentPageIndex) { mutableStateOf<Set<String>>(emptySet()) }
     val undoStack = remember(activeDoc.id, activeDoc.currentPageIndex) { mutableStateListOf<UndoSnapshot>() }
     val redoStack = remember(activeDoc.id, activeDoc.currentPageIndex) { mutableStateListOf<UndoSnapshot>() }
 
@@ -273,14 +273,38 @@ fun WorkspaceScreen(
     var showAboutDialog by remember { mutableStateOf(false) }
     var showAudioDialog by remember { mutableStateOf(false) }
     var pendingAudioPoint by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+    var aiAction by remember { mutableStateOf("") }
+    var aiRequest by remember { mutableStateOf("") }
+    var aiFile by remember { mutableStateOf<android.net.Uri?>(null) }
     var activeWebPanel by remember { mutableStateOf<WebPanelKind?>(null) }
     var showPdfOutline by remember { mutableStateOf(false) }
     var showPdfSearch by remember { mutableStateOf(false) }
-    var pdfSearchQuery by remember { mutableStateOf("") }
+    val pdf = remember(activeDoc.pdfUri) { activeDoc.pdfUri?.let { org.masterboard.nativeapp.data.PdfContent(context,it) } }
+    var loaded by remember(pdf,activePage.pdfPageIndex) { mutableStateOf(activePage.pdfPageIndex==null) }
+    val lines by androidx.compose.runtime.produceState<List<org.masterboard.nativeapp.data.PdfLine>>(emptyList(),pdf,activePage.pdfPageIndex) {
+        value=emptyList()
+        val index=activePage.pdfPageIndex
+        if(pdf!=null && index!=null) value=runCatching { pdf.lines(index,activePage.width,activePage.height) }.getOrDefault(emptyList())
+        loaded=true
+    }
+    val bookmarks by androidx.compose.runtime.produceState<List<org.masterboard.nativeapp.data.PageLink>?>(null,pdf,activeDoc.pages.map { it.pdfPageIndex }) {
+        value=null
+        if(pdf!=null) value=runCatching { pdf.outline(activeDoc) }.getOrNull()
+    }
+    var thumbnails by remember { mutableStateOf(false) }
+    var voiceText by remember(activeDoc.id,activeDoc.currentPageIndex,readSource) { mutableStateOf("") }
+    var resumeText by remember(activeDoc.id,activeDoc.currentPageIndex,readSource) { mutableStateOf("") }
+    var spoken by remember { mutableStateOf("") }
+    var advance by remember { mutableStateOf(false) }
+    var speakingId by remember { mutableStateOf("") }
+    var audioMark by remember(activeDoc.id,activeDoc.currentPageIndex) { mutableStateOf<AudioMarkItem?>(null) }
+    var askDelete by remember(activeDoc.id,activeDoc.currentPageIndex) { mutableStateOf(false) }
+    DisposableEffect(activeDoc.id,activeDoc.currentPageIndex,activeTool) { onDispose { audioEngine.stopPlayback() } }
+
     var showNewBoardDialog by remember { mutableStateOf(false) }
     var newBoardName by remember { mutableStateOf("") }
     var editing by remember(activeDoc.id,activeDoc.currentPageIndex,activeTool) { mutableStateOf<TextItem?>(null) }
-    var existingNote by remember { mutableStateOf<NoteItem?>(null) }
+    var existingNote by remember(activeDoc.id,activeDoc.currentPageIndex,activeTool) { mutableStateOf<NoteItem?>(null) }
     var existingComment by remember { mutableStateOf<CommentItem?>(null) }
     val flash = remember { androidx.compose.animation.core.Animatable(0f) }
     var pendingNotePoint by remember { mutableStateOf<Pair<Float, Float>?>(null) }
@@ -346,9 +370,18 @@ fun WorkspaceScreen(
     DisposableEffect(Unit) {
         val engine = TextToSpeech(context) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                ttsEngine?.language = Locale("es", "CL")
+                val engine=ttsEngine
+                if(engine!=null && engine.setLanguage(Locale("es","CL"))<0) engine.language=Locale("es","ES")
             }
         }
+        engine.setOnUtteranceProgressListener(object:android.speech.tts.UtteranceProgressListener(){
+            override fun onStart(id:String) {}
+            override fun onDone(id:String) { scope.launch { if(id==speakingId){ isSpeaking=false;resumeText="";advance=true } } }
+            override fun onError(id:String) { scope.launch { if(id==speakingId){isSpeaking=false;showNotice("Revisa la voz en español del dispositivo")} } }
+            override fun onRangeStart(id:String,start:Int,end:Int,frame:Int) {
+                scope.launch { if(id.substringBefore(":")==speakingId) resumeText=spoken.drop(start+3000*(id.substringAfter(":","").toIntOrNull() ?: ((spoken.length-1)/3000))) }
+            }
+        })
         ttsEngine = engine
         onDispose {
             engine.stop()
@@ -387,6 +420,20 @@ fun WorkspaceScreen(
         if (initial.isNotEmpty()) updateActivePage { it.copy(texts=it.texts+editing!!) }
     }
 
+    fun editCurrent(next:TextItem) {
+        editing=next
+        updateActivePage { p -> p.copy(texts=p.texts.filterNot { it.id==next.id } + next) }
+    }
+    fun insertText(value:String) {
+        val item=editing
+        if(item==null) startText(activePage.width*.25f,activePage.height*.3f,value)
+        else editCurrent(item.copy(text=item.text+value))
+    }
+    var tableItem by remember { mutableStateOf<TextItem?>(null) }
+    var tableDialog by remember { mutableStateOf(false) }
+    val dictate=rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { result ->
+        result.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { insertText(it) }
+    }
     fun performUndo() {
         editing = null
         val snap = undoStack.removeLastOrNull() ?: return
@@ -445,27 +492,59 @@ fun WorkspaceScreen(
         showNotice(if (ok) "Captura guardada en Imágenes / Screenshots" else "No se pudo guardar la captura")
     }
 
+    fun stopReadingAloud() {
+        speakingId=""
+        ttsEngine?.stop()
+        resumeText=""
+        isSpeaking=false
+    }
+    LaunchedEffect(activeDoc.id,activeDoc.currentPageIndex,readSource) { stopReadingAloud() }
     fun readPageAloud() {
-        val combined = buildString {
-            activePage.texts.forEach { append(it.text).append(". ") }
-            activePage.notes.forEach { append(it.text).append(". ") }
-            activePage.comments.forEach { append(it.text).append(". ") }
+        val combined = resumeText.ifBlank {
+            if(activeTool==ToolKind.VOICE && readSource!=ReadSource.FROM_START && appMode!=AppMode.READING) voiceText
+            else (lines.map { it.text } + activePage.texts.map { it.text } + activePage.notes.map { it.text } + activePage.comments.map { it.text }).joinToString(" ")
         }.trim()
-        if (combined.isBlank()) {
-            showNotice("No hay texto ni notas en esta página para leer")
+        if(combined.isBlank()) {
+            showNotice(if(readSource!=ReadSource.FROM_START) "Toca o arrastra sobre el texto" else "No hay texto legible en esta página")
             return
         }
-        isSpeaking = true
-        ttsEngine?.speak(combined, TextToSpeech.QUEUE_FLUSH, null, "mb_read")
-        showNotice("Leyendo en voz alta...")
+        val engine=ttsEngine ?: return
+        speakingId=java.util.UUID.randomUUID().toString()
+        spoken=combined
+        resumeText=combined
+        isSpeaking=true
+        val chunks=combined.chunked(3000)
+        chunks.forEachIndexed { i,chunk ->
+            if(engine.speak(chunk,if(i==0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD,null,
+                if(i==chunks.lastIndex) speakingId else "$speakingId:$i")==TextToSpeech.ERROR) {
+                stopReadingAloud()
+                showNotice("No se pudo iniciar la voz")
+                return
+            }
+        }
     }
 
-    fun stopReadingAloud() {
-        ttsEngine?.stop()
-        isSpeaking = false
+    var nextVoicePage by remember(activeDoc.id) { mutableIntStateOf(-1) }
+    LaunchedEffect(advance) {
+        if(advance) {
+            advance=false
+            if(activeTool==ToolKind.VOICE && readSource==ReadSource.FROM_START && activeDoc.currentPageIndex<activeDoc.pages.lastIndex) {
+                nextVoicePage=activeDoc.currentPageIndex+1
+                updateActiveDoc { it.copy(currentPageIndex=nextVoicePage) }
+            }
+        }
     }
-
+    LaunchedEffect(activeDoc.currentPageIndex,loaded,nextVoicePage) {
+        if(loaded && nextVoicePage==activeDoc.currentPageIndex) {
+            nextVoicePage=-1
+            readPageAloud()
+        }
+    }
     fun selectTool(tool: ToolKind) {
+        if(tool!=ToolKind.VOICE) { nextVoicePage=-1;stopReadingAloud() }
+
+        audioMark=null
+        audioEngine.stopPlayback()
         if (tool == ToolKind.SCREENSHOT) {
             captureToSystemScreenshots()
             return
@@ -498,6 +577,7 @@ fun WorkspaceScreen(
             if (tool != ToolKind.MEASURE) measureMode = MeasureMode.NONE
             else if (measureMode == MeasureMode.NONE) measureMode = MeasureMode.CALIBRATE
             if (tool == ToolKind.MARKER && penWidth < 20f) penWidth = 30f
+            if (tool==ToolKind.UNDERLINE && penWidth>10f) penWidth=3f
             if (tool == ToolKind.PEN && penWidth > 20f) penWidth = 4f
         }
     }
@@ -523,7 +603,7 @@ fun WorkspaceScreen(
 
     val optCallbacks = ToolOptionsCallbacks(
         onPenStyle = { penStyle = it },
-        onPenColor = { penColor = it },
+        onPenColor = { value -> penColor=value; if(activeTool==ToolKind.TEXT) editing?.let { editCurrent(it.copy(color=value)) } },
         onPenWidth = { penWidth = it },
         onPenAlpha = { penAlpha = it },
         onRecognizeShapes = { recognizeShapes = it; if (it) handwriting = false },
@@ -573,11 +653,16 @@ fun WorkspaceScreen(
         onDeleteSelected = {
             if (selectedStrokeIds.isNotEmpty()) {
                 val ids = selectedStrokeIds
-                updateActivePage { p -> p.copy(strokes = p.strokes.filterNot { it.id in ids }) }
+                updateActivePage { p -> p.copy(strokes = p.strokes.filterNot { it.id in ids },texts=p.texts.filterNot { it.id in ids }) }
                 selectedStrokeIds = emptySet()
             }
         },
-        onNoteColor = { noteColor = it },
+        onNoteColor = { color ->
+            noteColor=color
+            existingNote?.let { old -> if(activePage.notes.any { it.id==old.id }) updateActivePage { p ->
+                p.copy(notes=p.notes.map { if(it.id==old.id) it.copy(backgroundColor=color) else it })
+            } }
+        },
         onStampRemoveMode = { stampRemoveMode = it },
         onSelectStamp = { customStampPath = null; selectedStampIdx = it },
         onPickCustomStampPng = { customStampPicker.launch(arrayOf("image/*")) },
@@ -599,24 +684,38 @@ fun WorkspaceScreen(
             pendingAudioPoint = (activePage.width * 0.5f) to (activePage.height * 0.5f)
             showAudioDialog = true
         },
-        onTextFontFamily = { textFontFamily = it },
-        onTextSize = { textSizeSp = it },
-        onTextBold = { textBold = it },
-        onTextItalic = { textItalic = it },
+        onTextFontFamily = { value -> textFontFamily=value; if(activeTool==ToolKind.TEXT) editing?.let { editCurrent(it.copy(fontFamily=value)) } },
+        onTextSize = { value -> textSizeSp=value; if(activeTool==ToolKind.TEXT) editing?.let { editCurrent(it.copy(fontSizeSp=value)) } },
+        onTextBold = { value -> textBold=value; if(activeTool==ToolKind.TEXT) editing?.let { editCurrent(it.copy(bold=value)) } },
+        onTextItalic = { value -> textItalic=value; if(activeTool==ToolKind.TEXT) editing?.let { editCurrent(it.copy(italic=value)) } },
         onInsertTextSnippet = { snippet ->
-            dialogTextInput = snippet
-            startText(activePage.width*.35f,activePage.height*.35f,dialogTextInput)
+            if(snippet.contains("|")) { tableItem=null;tableDialog=true }
+            else {
+                val current=editing
+                if(current==null) insertText(snippet)
+                else {
+                    val rows=current.text.lines()
+                    val numbered=snippet.startsWith("1.")
+                    val clean=Regex("""^(☐ |☑ |• |[0-9]+\. )""")
+                    val remove=rows.first().startsWith(snippet)
+                    editCurrent(current.copy(text=rows.mapIndexed { i,line ->
+                        (if(remove) "" else if(numbered) "${i+1}. " else snippet)+line.replaceFirst(clean,"")
+                    }.joinToString("\n")))
+                }
+            }
         },
         onStartDictation = {
-            showNotice("Toca el micrófono del teclado al insertar texto para dictar")
-            dialogTextInput = ""
-            startText(activePage.width*.35f,activePage.height*.35f,dialogTextInput)
+            val intent=android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,"es-CL")
+            runCatching { dictate.launch(intent) }.onFailure { showNotice("Instala un servicio de reconocimiento de voz") }
         },
         onReadSource = { readSource = it },
-        onVoicePlay = { readPageAloud() },
-        onVoicePause = { stopReadingAloud(); showNotice("Lectura pausada") },
-        onVoiceStop = { stopReadingAloud(); showNotice("Lectura detenida") },
+        onVoicePlay = { if(!loaded) nextVoicePage=activeDoc.currentPageIndex else readPageAloud() },
+        onVoicePause = { speakingId="";ttsEngine?.stop();isSpeaking=false; showNotice("Lectura pausada") },
+        onVoiceStop = { nextVoicePage=-1;stopReadingAloud(); showNotice("Lectura detenida") },
         onVoiceNextPage = {
+            nextVoicePage=activeDoc.currentPageIndex+1
             stopReadingAloud()
             if (activeDoc.currentPageIndex < activeDoc.pages.lastIndex) {
                 updateActiveDoc { it.copy(currentPageIndex = it.currentPageIndex + 1) }
@@ -630,11 +729,11 @@ fun WorkspaceScreen(
         onArrowEndEnding = { arrowEndEnding = it },
         onArrowTapered = { arrowTapered = it },
         onAiAction = { act ->
-            activeWebPanel = WebPanelKind.AI
-            showNotice("IA: $act")
+            aiAction=act
+            showFloatingOptions=false
         },
         onMeasureMode = { measureMode = it },
-        onMeasureUnit = { measureUnit = it }
+        onMeasureUnit = { measureUnit = it;measurePpu=0f;measureMode=MeasureMode.CALIBRATE }
     )
 
     LaunchedEffect(inkBatch, inkReady, handwriting) {
@@ -724,8 +823,20 @@ fun WorkspaceScreen(
         }
     }
 
+    val deletion=androidx.compose.runtime.rememberUpdatedState {
+        if(activeTool==ToolKind.SELECTOR && selectedStrokeIds.isNotEmpty() && !showMainMenu && !canvasLocked) {
+            optCallbacks.onDeleteSelected()
+            true
+        } else false
+    }
+    DisposableEffect(context) {
+        val activity=context as? org.masterboard.nativeapp.MainActivity
+        activity?.deleteSelection={ deletion.value() }
+        onDispose {activity?.deleteSelection=null}
+    }
     val accentBlue = Color(0xFF2F5FA8)
 
+    androidx.compose.runtime.CompositionLocalProvider(LocalCanvas provides boardViewRef) {
     Box(modifier = Modifier.fillMaxSize().background(colors.panel)) {
         Column(modifier = Modifier.fillMaxSize()) {
             // ── 1-3. FIXED TOP MENU BAR + TABS BAR + 72dp TOOL OPTIONS BAR ──
@@ -742,6 +853,7 @@ fun WorkspaceScreen(
                         canvasLocked = canvasLocked,
                         toolbarHidden = toolbarHidden,
                         showPdfOutline = showPdfOutline,
+                        noIndex = bookmarks?.isEmpty()==true,
                         showPdfSearch = showPdfSearch,
                         onToggleMainMenu = { showCustomizeVisibility = false; showMainMenu = !showMainMenu },
                         onSelectMode = { mode ->
@@ -775,7 +887,23 @@ fun WorkspaceScreen(
 
             val options: @Composable () -> Unit = {
                 if (appMode != AppMode.READING && !toolbarHidden) {
-                    FixedOptions(colors, activeDoc,
+                    val mark=audioMark
+                    if(mark!=null && activePage.audios.any { it.id==mark.id }) {
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
+                            TextButton(onClick={ audioEngine.resumeOrPlay(mark.filePath) }) { Text("▶ Reproducir",color=colors.text) }
+                            TextButton(onClick={ audioEngine.pausePlayback() }) { Text("Ⅱ Pausar",color=colors.text) }
+                            TextButton(onClick={ audioEngine.stopPlayback() }) { Text("■ Detener",color=colors.text) }
+                            TextButton(onClick={ askDelete=true }) { Text("Borrar",color=colors.text) }
+                            TextButton(onClick={ audioEngine.stopPlayback();audioMark=null }) { Text("✕",color=colors.text) }
+                        }
+                        if(askDelete) AlertDialog(onDismissRequest={askDelete=false},title={Text("¿Está seguro de borrar este audio?")},
+                            confirmButton={TextButton(onClick={
+                                audioEngine.stopPlayback()
+                                updateActivePage { p -> p.copy(audios=p.audios.filterNot { it.id==mark.id }) }
+                                audioMark=null
+                                askDelete=false
+                            }) {Text("Sí")}},dismissButton={TextButton(onClick={askDelete=false}){Text("No")}})
+                    } else FixedOptions(colors, activeDoc,
                         undoEnabled = undoStack.isNotEmpty(),
                         redoEnabled = redoStack.isNotEmpty(),
                         activeTool = activeTool,
@@ -830,6 +958,9 @@ fun WorkspaceScreen(
             if (!bottomOptions) options()
             // ── 4. MAIN GPU CANVAS AREA + OPTIONAL AI/GIF WEB PANEL ─────────
             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                if(thumbnails) PageBrowser(activeDoc,pdfRenderer) { index ->
+                    updateActiveDoc { it.copy(currentPageIndex=index,panX=0f,panY=0f) }
+                }
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                     AndroidView(
                         modifier = Modifier.fillMaxSize().clipToBounds(),
@@ -846,6 +977,16 @@ fun WorkspaceScreen(
                             }
                             view.page = editing?.let { item -> activePage.copy(texts=activePage.texts.filterNot { it.id == item.id }) } ?: activePage
                             view.pdfBitmap = primaryPdfBitmap
+                            view.pdfLines=lines
+                            view.measureLabel=measureResultText
+                            view.voicePick=if(readSource==ReadSource.FROM_START) null else { rect ->
+                                val source=lines + activePage.texts.map { org.masterboard.nativeapp.data.PdfLine(it.text,textBounds(it)) }
+                                val nearest=source.minByOrNull { kotlin.math.abs(it.bounds.centerY()-rect.top) }
+                                voiceText=if(readSource==ReadSource.FROM_CLICK) source.dropWhile { it!=nearest }.joinToString(" "){it.text}
+                                    else source.filter { android.graphics.RectF.intersects(rect,it.bounds) || it.bounds.contains(rect.left,rect.top) }.joinToString(" "){it.text}
+                                resumeText=""
+                                readPageAloud()
+                            }
                             view.activeTool = activeTool
                             view.penStyle = penStyle
                             view.penColor = penColor
@@ -903,9 +1044,9 @@ fun WorkspaceScreen(
                                 val target = docs[activeDocIdx].pages.getOrNull(index)
                                 if (image != null) {
                                     scope.launch {
-                                        val file = runCatching { copyWebImage(context,image.source()) }.getOrNull()
+                                        val file = runCatching { image.download(context) }.getOrNull()
                                         val doc = docs.getOrNull(activeDocIdx)
-                                        if (file == null) showNotice("El sitio no permitió copiar la imagen o el formato no es compatible")
+                                        if (file == null) showNotice(if(image.gif) "No se encontró una versión animada. Abre el GIF y vuelve a arrastrarlo." else "El sitio no permitió copiar la imagen")
                                         else if (doc?.id == docId && doc.currentPageIndex == index && doc.currentPage === target) {
                                             updateActivePage { it.copy(stamps=it.stamps + StampItem(
                                                 x=point.x,y=point.y,label="Imagen",size=1.8f,imagePath=file.absolutePath)) }
@@ -919,8 +1060,33 @@ fun WorkspaceScreen(
                                         text=text,color=penColor,fontSizeSp=textSizeSp)) }
                                 }
                             }
-                            view.onTapForText = { x, y -> startText(x,y) }
-                            view.onNote = { n -> existingNote = n; dialogTextInput = n.text; pendingNotePoint = n.x to n.y }
+                            view.commitText={ next -> updateActivePage { p -> p.copy(texts=p.texts.map { if(it.id==next.id) next else it }) } }
+                            view.onTapForText = { x, y ->
+                                val hit=activePage.texts.lastOrNull { textBounds(it).contains(x,y) }
+                                if(hit==null) startText(x,y)
+                                else if(tableRows(hit.text).isNotEmpty()) {
+                                    tableItem=hit
+                                    tableDialog=true
+                                } else if(x-hit.x<hit.fontSizeSp*1.6f && hit.text.contains(Regex("[☐☑]"))) {
+                                    val row=((y-hit.y+hit.fontSizeSp*1.4f)/(hit.fontSizeSp*1.75f)).toInt()
+                                    val value=hit.text.lines().mapIndexed { i,line -> when {
+                                        i!=row -> line
+                                        line.startsWith("☐") -> "☑"+line.drop(1)
+                                        line.startsWith("☑") -> "☐"+line.drop(1)
+                                        else -> line
+                                    } }.joinToString("\n")
+                                    editing=null
+                                    updateActivePage { p -> p.copy(texts=p.texts.map { if(it.id==hit.id) hit.copy(text=value) else it }) }
+                                } else {
+                                    editing=hit
+                                    textFontFamily=hit.fontFamily
+                                    textBold=hit.bold
+                                    textItalic=hit.italic
+                                    textSizeSp=hit.fontSizeSp
+                                    penColor=hit.color
+                                }
+                            }
+                            view.onNote = { n -> existingNote = n; noteColor=n.backgroundColor; dialogTextInput = n.text; pendingNotePoint = n.x to n.y }
                             view.onComment = { n -> existingComment = n; dialogTextInput = n.text; pendingCommentPoint = n.x to n.y }
                             view.onTapForNote = { x, y -> existingNote = null; dialogTextInput = ""; pendingNotePoint = x to y }
                             view.onTapForStamp = { x, y ->
@@ -944,14 +1110,16 @@ fun WorkspaceScreen(
                                     dialogTextInput = ""; dialogUrlInput = ""
                                 }
                             }
-                            view.onPlayAudioFile = { path -> audioEngine.playFile(path); showNotice("Reproduciendo audio...") }
+                            view.onAudio = { mark -> audioEngine.stopPlayback();activeTool=ToolKind.SOUND;audioMark=mark;toolbarHidden=false }
                             view.onSelectionChanged = { ids -> selectedStrokeIds = ids }
                             view.onTransformChanged = { z, px, py -> updateActiveDoc { it.copy(zoom = z, panX = px, panY = py) } }
-                            view.onMeasureCalibrated = { ppu -> measurePpu = ppu; showNotice("Referencia calibrada (1 $measureUnit)") }
+                            view.onMeasureCalibrated = { ppu -> measurePpu = ppu; measureMode=MeasureMode.DISTANCE; showNotice("Referencia calibrada (1 $measureUnit)") }
                             view.onMeasureResultChanged = { text -> measureResultText = text }
                         }
                     )
 
+                    Text(if(thumbnails) "◀" else "▤ ▶",color=Color.White,modifier=Modifier.align(Alignment.TopStart)
+                        .background(Color(0xcc334155)).clickable { thumbnails=!thumbnails }.padding(8.dp))
                     editing?.let { item ->
                         boardViewRef?.let { view ->
                             androidx.compose.runtime.key(item.id) {
@@ -1011,7 +1179,10 @@ fun WorkspaceScreen(
 
                 // Native WebView side panel for IA & GIFs
                 if (activeWebPanel != null) {
-                    NativeWebSidePanel(kind = activeWebPanel!!, onClose = { activeWebPanel = null })
+                    NativeWebSidePanel(kind=activeWebPanel!!,instruction=aiRequest,attachment=aiFile,
+                        paste={ value -> updateActivePage { p -> p.copy(texts=p.texts+TextItem(x=p.width*.12f,y=p.height*.25f,
+                            text=value,color=penColor,fontSizeSp=textSizeSp)) } },
+                        onClose={ activeWebPanel=null;aiFile=null;aiRequest="" })
                 }
             }
             if (bottomOptions) options()
@@ -1033,11 +1204,12 @@ fun WorkspaceScreen(
 
             DockableBar(barStyle, barAlignment, bottomOptions, toolbarHidden, barAutoHiddenCollapsed,
                 onCollapse = { barAutoHiddenCollapsed = true },
-                onDock = { edge ->
-                    barStyle = barStyle.copy(edge = edge)
+                onDock = { edge,x,y ->
+                    barStyle = barStyle.copy(edge = edge,anchorX=x,anchorY=y)
                     prefsStore.saveBarStyle(barStyle)
                 }) {
                 FloatingStylusPalette(
+                    noteColor=noteColor,
                     barStyle = barStyle,
                     barCornerDp = barCornerDp,
                     barInnerColor = barInnerColor,
@@ -1274,13 +1446,20 @@ fun WorkspaceScreen(
         if (showShortcutsDialog) ShortcutsDialog(onDismiss = { showShortcutsDialog = false })
         if (showAboutDialog) AboutMasterBoardDialog(onDismiss = { showAboutDialog = false })
 
+        if(aiAction.isNotEmpty()) AiRequest(aiAction,boardViewRef,lines.joinToString(" "){it.text}+" "+activePage.texts.joinToString(" "){it.text},
+            {aiAction=""}) { prompt,uri ->
+                aiRequest=prompt
+                aiFile=uri
+                activeWebPanel=WebPanelKind.AI
+                aiAction=""
+            }
         if (showAudioDialog) {
             AudioRecorderDialog(
                 engine = audioEngine,
                 onInsertAudio = { path ->
                     val pt = pendingAudioPoint ?: (activePage.width * 0.5f to activePage.height * 0.5f)
                     updateActivePage { p -> p.copy(audios = p.audios + AudioMarkItem(x = pt.first, y = pt.second, filePath = path, label = File(path).nameWithoutExtension)) }
-                    showNotice("Audio insertado (toca para reproducir)")
+                    showNotice("Audio insertado (toca para ver opciones)")
                 },
                 onDismiss = { showAudioDialog = false }
             )
@@ -1311,49 +1490,21 @@ fun WorkspaceScreen(
             )
         }
 
-        if (showPdfOutline && activeDoc.isPdf) {
-            AlertDialog(
-                onDismissRequest = { showPdfOutline = false },
-                containerColor = colors.panel, titleContentColor = colors.text,
-                title = { Text("Índice de páginas (${activeDoc.pages.size})", fontWeight = FontWeight.Bold) },
-                text = {
-                    LazyColumn(modifier = Modifier.width(340.dp).heightIn(max = 360.dp)) {
-                        items(activeDoc.pages) { p ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                                    .background(if (p.index == activeDoc.currentPageIndex) accentBlue else Color.Transparent)
-                                    .clickable { updateActiveDoc { it.copy(currentPageIndex = p.index) }; showPdfOutline = false }
-                                    .padding(10.dp)
-                            ) { Text("Página ${p.index + 1}", color = if (p.index == activeDoc.currentPageIndex) Color.White else colors.text, fontSize = 13.sp) }
-                        }
-                    }
-                },
-                confirmButton = { TextButton(onClick = { showPdfOutline = false }) { Text("Cerrar", color = colors.text) } }
-            )
+        if ((showPdfOutline || showPdfSearch) && pdf!=null) {
+            fun closePdf() { showPdfOutline=false;showPdfSearch=false }
+            PdfLookup(activeDoc,pdf,showPdfOutline,bookmarks,::closePdf) { index ->
+                updateActiveDoc { it.copy(currentPageIndex=index,panX=0f,panY=0f) }
+                closePdf()
+            }
         }
 
-        if (showPdfSearch && activeDoc.isPdf) {
-            AlertDialog(
-                onDismissRequest = { showPdfSearch = false },
-                containerColor = colors.panel, titleContentColor = colors.text,
-                title = { Text("Ir a página / Buscar", fontWeight = FontWeight.Bold) },
-                text = { OutlinedTextField(value = pdfSearchQuery, onValueChange = { pdfSearchQuery = it }, label = { Text("Número de página o texto") }, singleLine = true) },
-                confirmButton = {
-                    Button(onClick = {
-                        val n = pdfSearchQuery.trim().toIntOrNull()
-                        if (n != null && n in 1..activeDoc.pages.size) {
-                            updateActiveDoc { it.copy(currentPageIndex = n - 1) }; showPdfSearch = false
-                        } else {
-                            val idx = activeDoc.pages.indexOfFirst { p -> p.texts.any { it.text.contains(pdfSearchQuery, true) } || p.notes.any { it.text.contains(pdfSearchQuery, true) } }
-                            if (idx >= 0) { updateActiveDoc { it.copy(currentPageIndex = idx) }; showPdfSearch = false }
-                            else showNotice("Sin coincidencias")
-                        }
-                    }, colors = ButtonDefaults.buttonColors(containerColor = accentBlue, contentColor = Color.White)) { Text("Buscar") }
-                },
-                dismissButton = { TextButton(onClick = { showPdfSearch = false }) { Text("Cancelar", color = colors.text) } }
-            )
+        if(tableDialog) TableEditor(tableItem?.text.orEmpty(),{tableDialog=false}) { grid ->
+            val next=tableItem?.copy(text=grid) ?: TextItem(x=activePage.width*.1f,y=activePage.height*.2f,
+                color=penColor,fontFamily="Monospace",fontSizeSp=minOf(textSizeSp,activePage.width*.8f/grid.lineSequence().first().length),text=grid)
+            updateActivePage { p -> p.copy(texts=p.texts.filterNot { it.id==next.id }+next) }
+            editing=null
+            tableDialog=false
         }
-
         if (showNewBoardDialog) {
             AlertDialog(
                 onDismissRequest = { showNewBoardDialog = false },
@@ -1375,20 +1526,24 @@ fun WorkspaceScreen(
 
         if (pendingNotePoint != null) {
             AlertDialog(
-                onDismissRequest = { pendingNotePoint = null },
+                onDismissRequest = { noteColor=existingNote?.backgroundColor ?: noteColor;pendingNotePoint = null },
                 containerColor = colors.panel, titleContentColor = colors.text,
                 title = { Text(if (existingNote == null) "Agregar nota adhesiva" else "Nota adhesiva") },
-                text = { OutlinedTextField(value = dialogTextInput, onValueChange = { dialogTextInput = it }, label = { Text("Nota") }) },
+                text = { Column {
+                    OutlinedTextField(value=dialogTextInput,onValueChange={dialogTextInput=it},label={Text("Nota")})
+                    ThreeRowColorGrid(STANDARD_COLORS,noteColor,false,{noteColor=it},true)
+                } },
                 confirmButton = {
                     Button(onClick = {
                         val pt = pendingNotePoint!!
                         if (dialogTextInput.isNotBlank()) {
-                            updateActivePage { p -> p.copy(notes = existingNote?.let { old -> p.notes.map { if (it.id == old.id) it.copy(text=dialogTextInput) else it } } ?: p.notes + NoteItem(x = pt.first, y = pt.second, text = dialogTextInput, backgroundColor = noteColor)) }
+                            updateActivePage { p -> p.copy(notes = existingNote?.let { old -> p.notes.map { if (it.id == old.id) it.copy(text=dialogTextInput,backgroundColor=noteColor) else it } } ?: p.notes + NoteItem(x = pt.first, y = pt.second, text = dialogTextInput, backgroundColor = noteColor)) }
                         }
+                        existingNote=docs[activeDocIdx].currentPage.notes.lastOrNull { if(existingNote!=null) it.id==existingNote?.id else it.x==pt.first && it.y==pt.second }
                         pendingNotePoint = null
                     }) { Text("Guardar") }
                 },
-                dismissButton = { TextButton(onClick = { pendingNotePoint = null }) { Text("Cancelar") } }
+                dismissButton = { TextButton(onClick = { noteColor=existingNote?.backgroundColor ?: noteColor;pendingNotePoint = null }) { Text("Cancelar") } }
             )
         }
 
@@ -1435,6 +1590,7 @@ fun WorkspaceScreen(
                 dismissButton = { TextButton(onClick = { pendingAttachmentPoint = null }) { Text("Cancelar") } }
             )
         }
+    }
     }
 }
 

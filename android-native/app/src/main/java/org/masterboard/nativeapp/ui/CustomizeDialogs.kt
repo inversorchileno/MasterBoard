@@ -71,7 +71,7 @@ fun toolDrawableRes(tool: ToolKind): Int = when (tool) {
     ToolKind.HIGHLIGHT -> R.drawable.ic_tool_highlight
     ToolKind.SELECTOR -> R.drawable.ic_tool_selector
     ToolKind.HAND -> R.drawable.ic_tool_hand
-    ToolKind.NOTE -> R.drawable.ic_tool_note
+    ToolKind.NOTE -> R.drawable.ic_note_ribbon
     ToolKind.STAMP -> R.drawable.ic_tool_stamp
     ToolKind.EMOJI -> R.drawable.ic_tool_emoji
     ToolKind.COMMENT -> R.drawable.ic_tool_comment
@@ -126,7 +126,8 @@ fun BarStyleDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text("Color interior", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CustomColor(cfg.innerColor) { cfg=cfg.copy(innerColor=it) }
                     BAR_PRESET_COLORS.forEach { col ->
                         Box(
                             modifier = Modifier
@@ -144,7 +145,8 @@ fun BarStyleDialog(
                 }
 
                 Text("Color exterior / borde", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CustomColor(cfg.outerColor) { cfg=cfg.copy(outerColor=it) }
                     BAR_PRESET_COLORS.forEach { col ->
                         Box(
                             modifier = Modifier
@@ -289,7 +291,7 @@ private fun BarControls(initial: BarStyleConfig, onChange: (BarStyleConfig) -> U
         BarEdge.entries.forEach { e ->
             val sel = cfg.edge == e
             Button(
-                onClick = { onChange(cfg.copy(edge = e)) },
+                onClick = { onChange(cfg.copy(edge = e,anchorX=-1f,anchorY=-1f)) },
                 colors = ButtonDefaults.buttonColors(
                     contentColor = Color.White,
                     containerColor = if (sel) Color(0xFF2F5FA8) else Color(0xFF334155)
@@ -495,7 +497,7 @@ fun AboutMasterBoardDialog(onDismiss: () -> Unit) {
                     fontSize = 13.sp
                 )
                 Text(
-                    "Versión Nativa Android (Kotlin + Jetpack Compose + Motor GPU) compatible con los archivos .ubz de Master Board Windows.",
+                    "Versión 3.0 Nativa Android (Kotlin + Jetpack Compose + Motor GPU) compatible con los archivos .ubz de Master Board Windows.",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurface
                 )

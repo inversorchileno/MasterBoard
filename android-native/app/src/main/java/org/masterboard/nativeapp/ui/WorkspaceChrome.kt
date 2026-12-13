@@ -60,6 +60,7 @@ import org.masterboard.nativeapp.model.ToolKind
 
 @Composable
 fun FloatingStylusPalette(
+    noteColor:Int,
     barStyle: BarStyleConfig,
     barCornerDp: Dp,
     barInnerColor: Color,
@@ -115,7 +116,7 @@ fun FloatingStylusPalette(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 visibleTools.forEach { tool ->
-                    PaletteToolTile(dynamicRes(tool), tool.labelEs, activeTool == tool) {
+                    PaletteToolTile(noteColor,dynamicRes(tool), tool.labelEs, activeTool == tool) {
                         onSelectTool(tool)
                     }
                 }
@@ -132,7 +133,7 @@ fun FloatingStylusPalette(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 visibleTools.forEach { tool ->
-                    PaletteToolTile(dynamicRes(tool), tool.labelEs, activeTool == tool) {
+                    PaletteToolTile(noteColor,dynamicRes(tool), tool.labelEs, activeTool == tool) {
                         onSelectTool(tool)
                     }
                 }
@@ -147,7 +148,7 @@ fun FloatingStylusPalette(
 }
 
 @Composable
-private fun PaletteToolTile(drawableRes: Int, label: String, selected: Boolean, onClick: () -> Unit) {
+private fun PaletteToolTile(noteColor:Int,drawableRes: Int, label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(44.dp)
@@ -157,7 +158,22 @@ private fun PaletteToolTile(drawableRes: Int, label: String, selected: Boolean, 
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Image(painter = painterResource(drawableRes), contentDescription = label, modifier = Modifier.size(30.dp))
+        if(drawableRes==R.drawable.ic_note_ribbon) {
+            androidx.compose.foundation.Canvas(Modifier.size(36.dp)) {
+                val path=androidx.compose.ui.graphics.Path().apply {
+                    moveTo(size.width*.28f,size.height*.14f)
+                    lineTo(size.width*.7f,size.height*.14f)
+                    lineTo(size.width*.7f,size.height*.82f)
+                    lineTo(size.width*.49f,size.height*.65f)
+                    lineTo(size.width*.28f,size.height*.82f)
+                    close()
+                }
+                drawPath(path,androidx.compose.ui.graphics.Brush.horizontalGradient(
+                    listOf(Color.White,Color(noteColor),Color(noteColor),Color.Black)))
+                for(f in listOf(.29f,.41f)) drawLine(Color.White,androidx.compose.ui.geometry.Offset(size.width*.37f,size.height*f),
+                    androidx.compose.ui.geometry.Offset(size.width*.59f,size.height*f),size.width*.05f)
+            }
+        } else Image(painter = painterResource(drawableRes), contentDescription = label, modifier = Modifier.size(30.dp))
     }
 }
 
@@ -426,7 +442,34 @@ private fun TwoColCards(colors: WorkspaceColors, items: List<Pair<String, () -> 
                     .background(colors.tile).border(1.dp, Color(0xFF3E4654), RoundedCornerShape(10.dp))
                     .clickable(onClick = action).padding(horizontal = 12.dp),
                 contentAlignment = Alignment.CenterStart
-            ) { Text(label, color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 2) }
+             ) {
+                val icon=when(label.removePrefix("✓ ").substringBefore(" ")) {
+                    "Volver" -> R.drawable.ic_menu_home
+                    "Nueva" -> R.drawable.ic_menu_newdocument
+                    "Abrir" -> R.drawable.ic_menu_open
+                    "Guardar" -> if(label.contains("ubz")) R.drawable.ic_menu_save else R.drawable.ic_menu_export
+                    "Exportar" -> R.drawable.ic_menu_pdf
+                    "Tamaño" -> R.drawable.ic_tb_page_size
+                    "Reglas" -> R.drawable.ic_tool_measure
+                    "Deshacer" -> R.drawable.ic_tb_undo
+                    "Rehacer" -> R.drawable.ic_tb_redo
+                    "Suspender","Modo" -> R.drawable.ic_menu_hide
+                    "Estilo" -> if(label.contains("barra")) R.drawable.ic_menu_color else R.drawable.ic_tb_bg
+                    "Limpiar" -> R.drawable.ic_tb_clear
+                    "Pizarra" -> R.drawable.ic_menu_tools
+                    "Mover" -> R.drawable.ic_tool_hand
+                    "Dirección:" -> R.drawable.ic_menu_display
+                    "Preferencias" -> R.drawable.ic_menu_settings
+                    "Atajos" -> R.drawable.ic_tb_keyboard
+                    "Master" -> R.drawable.ic_tb_github
+                    "Actualizar" -> R.drawable.ic_menu_softwareupdate
+                    else -> R.drawable.ic_launcher
+                }
+                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                    Image(painterResource(icon),null,Modifier.size(28.dp))
+                    Text(label,color=colors.text,fontSize=13.sp,fontWeight=FontWeight.Medium,maxLines=2)
+                }
+            }
         }
     }
 }
@@ -443,6 +486,7 @@ fun WorkspaceTopBars(
     canvasLocked: Boolean,
     toolbarHidden: Boolean,
     showPdfOutline: Boolean,
+    noIndex:Boolean,
     showPdfSearch: Boolean,
     onToggleMainMenu: () -> Unit,
     onSelectMode: (org.masterboard.nativeapp.model.AppMode) -> Unit,
@@ -470,6 +514,7 @@ fun WorkspaceTopBars(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(44.dp)
+                .horizontalScroll(rememberScrollState())
                 .background(topBarBg)
                 .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -554,11 +599,12 @@ fun WorkspaceTopBars(
             Box(
                 modifier = Modifier.size(34.dp).clip(RoundedCornerShape(7.dp))
                     .background(if (showPdfOutline && activeDoc.isPdf) accentBlue else Color.Transparent)
-                    .clickable(enabled = activeDoc.isPdf, onClick = onToggleOutline),
+                    .clickable(enabled = activeDoc.isPdf && !noIndex, onClick = onToggleOutline),
                 contentAlignment = Alignment.Center
             ) {
-                Image(painter = painterResource(R.drawable.ic_tb_outline), contentDescription = "Índice", modifier = Modifier.size(19.dp), alpha = if (activeDoc.isPdf) 1f else 0.35f)
+                Image(painter = painterResource(R.drawable.ic_tb_outline), contentDescription = "Índice", modifier = Modifier.size(19.dp), alpha = if (activeDoc.isPdf && !noIndex) 1f else 0.35f)
             }
+            if(noIndex && activeDoc.isPdf) Text("No disponible en este PDF",fontSize=11.sp,color=chromeFg)
 
             Box(
                 modifier = Modifier.size(34.dp).clip(RoundedCornerShape(7.dp))
@@ -681,20 +727,21 @@ fun FixedOptions(colors: WorkspaceColors, activeDoc: org.masterboard.nativeapp.m
                     TopMiniBtn(R.drawable.ic_tb_add_page, "Agregar pág", true, onAddPage)
                     TopMiniBtn(R.drawable.ic_tb_delete_page, "Borrar pág", activeDoc.pages.size > 1, onDeletePage)
                 }
-                Row(Modifier.width(392.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.width(305.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TopOptBtn(R.drawable.ic_tb_prev_page, "Anterior", activeDoc.currentPageIndex > 0, onPrevPage)
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("${activeDoc.currentPageIndex + 1} / ${activeDoc.pages.size}", color = chromeFg, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TopMiniBtn(R.drawable.ic_tb_rotate_left, "Rotar -90°", true, onRotateLeft)
-                        TopMiniBtn(R.drawable.ic_tb_rotate_right, "Rotar +90°", true, onRotateRight)
+                        Image(painterResource(R.drawable.ic_tb_rotate_left),"Girar a la izquierda",Modifier.size(25.dp).clickable(onClick=onRotateLeft))
+                        Text("Girar",color=chromeFg,fontSize=11.sp)
+                        Image(painterResource(R.drawable.ic_tb_rotate_right),"Girar a la derecha",Modifier.size(25.dp).clickable(onClick=onRotateRight))
                     }
                 }
                 TopOptBtn(R.drawable.ic_tb_next_page, "Siguiente", activeDoc.currentPageIndex < activeDoc.pages.lastIndex, onNextPage)
                 Box(Modifier.width(1.dp).height(44.dp).background(Color(0xFF3A4250)))
                 TopOptBtn(R.drawable.ic_tb_bg, "Estilo plantilla", true, onToggleTemplateStyle)
                 Box {
-                    TopOptBtn(R.drawable.ic_tb_clear, "Limpiar pizarra", true) { onEraseMenuChange(true) }
+                    TopOptBtn(R.drawable.ic_tb_clear, "Limpiar", true) { onEraseMenuChange(true) }
                     androidx.compose.material3.DropdownMenu(expanded = showEraseMenu, onDismissRequest = { onEraseMenuChange(false) }) {
                         androidx.compose.material3.DropdownMenuItem(text = { Text("Limpiar página completa") }, onClick = { onEraseMenuChange(false); onClearAll() })
                         androidx.compose.material3.DropdownMenuItem(text = { Text("Borrar solo anotaciones") }, onClick = { onEraseMenuChange(false); onClearAnnotations() })

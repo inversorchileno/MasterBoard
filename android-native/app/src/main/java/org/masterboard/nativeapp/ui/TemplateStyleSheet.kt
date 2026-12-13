@@ -116,6 +116,7 @@ fun TemplateStyleOverlay(
             // Shared: Page color (visible in both tabs, exact UBBackgroundPalette)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Color de hoja:", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                CustomColor(page.backgroundColor) { color -> onUpdatePage { it.copy(backgroundColor=color) } }
                 PAGE_COLORS.forEach { c ->
                     val sel = page.backgroundColor == c
                     Box(
@@ -174,6 +175,7 @@ fun TemplateStyleOverlay(
                 // Line colors (9) + Line opacity (10% - 100%)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Color líneas:", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
+                    CustomColor(page.gridColor) { color -> onUpdatePage { it.copy(gridColor=color) } }
                     LINE_GRID_COLORS.forEach { lc ->
                         val sel = page.gridColor == lc
                         Box(

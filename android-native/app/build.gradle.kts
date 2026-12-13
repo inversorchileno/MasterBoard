@@ -12,8 +12,8 @@ android {
         applicationId = "org.masterboard.nativeapp"
         minSdk = 29
         targetSdk = 35
-        versionCode = 2
-        versionName = "3.0.0-native-alpha2"
+        versionCode = 3
+        versionName = "3.0"
     }
 
     buildTypes {
@@ -49,6 +49,7 @@ android {
 }
 
 dependencies {
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     implementation("com.google.mlkit:digital-ink-recognition:18.1.0")
     val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
     implementation(composeBom)

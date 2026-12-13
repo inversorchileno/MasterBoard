@@ -57,6 +57,7 @@ class PdfPageRenderer(private val context: Context) {
 
     suspend fun renderPage(uri: Uri, pageIndex: Int, zoom: Float): Bitmap? = withContext(Dispatchers.IO) {
         val bucket = when {
+            zoom == 0f -> 0
             zoom < 0.8f -> 1
             zoom < 1.6f -> 2
             else -> 3
@@ -70,6 +71,7 @@ class PdfPageRenderer(private val context: Context) {
             if (pageIndex !in 0 until r.pageCount) return@withLock null
             r.openPage(pageIndex).use { page ->
                 val scale = when (bucket) {
+                    0 -> 320f / maxOf(page.width,page.height)
                     1 -> 1.2f
                     2 -> 2.0f
                     else -> 2.8f

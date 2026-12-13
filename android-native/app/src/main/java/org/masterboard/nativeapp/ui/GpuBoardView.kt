@@ -34,6 +34,17 @@ import kotlin.math.roundToInt
  * real palm rejection (penOnly mode), pinch-zoom/pan, live shapes, eraser, laser,
  * spotlight/magnifier, selection, and draggable-vertex measurement.
  */
+internal fun textBounds(item:org.masterboard.nativeapp.model.TextItem): RectF {
+    val font=item.fontSizeSp*1.4f
+    val p=Paint().apply {
+        textSize=font
+        typeface=android.graphics.Typeface.create(if(item.fontFamily=="Sans") "sans-serif" else item.fontFamily.lowercase(),(if(item.bold) 1 else 0)+(if(item.italic) 2 else 0))
+    }
+    val rows=item.text.lines()
+    return RectF(item.x,item.y-font,item.x+rows.maxOf { p.measureText(it) }.coerceAtLeast(font),
+        item.y+(rows.size-1)*font*1.25f+p.descent())
+}
+
 class GpuBoardView(context: Context) : View(context) {
 
     var page: BoardPage = BoardPage()
@@ -49,6 +60,7 @@ class GpuBoardView(context: Context) : View(context) {
         }
 
     var activeTool: ToolKind = ToolKind.PEN
+        set(value) { if(field!=value) { erasePoint=null;previewText=null;grabbedText=null;readRect=null };field=value }
     var penStyle: PenStyle = PenStyle.BALLPOINT
     var penColor: Int = 0xFF000000.toInt()
     var penWidth: Float = 5f
@@ -176,7 +188,7 @@ class GpuBoardView(context: Context) : View(context) {
 
     private fun drawMedia(canvas: Canvas, stamp: org.masterboard.nativeapp.model.StampItem): Boolean {
         val path = stamp.imagePath ?: return false
-        if (!java.io.File(path).name.startsWith("drop_")) return false
+        if (!java.io.File(path).name.startsWith("drop_") && !java.io.File(path).name.startsWith("custom_stamp_")) return false
         val drawable = media.getOrPut(path) {
             runCatching {
                 android.graphics.ImageDecoder.decodeDrawable(android.graphics.ImageDecoder.createSource(java.io.File(path))) { decoder, info, _ ->
@@ -203,7 +215,11 @@ class GpuBoardView(context: Context) : View(context) {
     var onTapForComment: ((Float, Float) -> Unit)? = null
     var onTapForAudio: ((Float, Float) -> Unit)? = null
     var onTapForAttachment: ((Float, Float) -> Unit)? = null
-    var onPlayAudioFile: ((String) -> Unit)? = null
+    var onAudio: ((org.masterboard.nativeapp.model.AudioMarkItem) -> Unit)? = null
+    var commitText:((org.masterboard.nativeapp.model.TextItem)->Unit)?=null
+    private var grabbedText:org.masterboard.nativeapp.model.TextItem?=null
+    private var previewText:org.masterboard.nativeapp.model.TextItem?=null
+    private var resizeText=false
     var onSelectionChanged: ((Set<String>) -> Unit)? = null
     var onTransformChanged: ((Float, Float, Float) -> Unit)? = null
     var onMeasureCalibrated: ((Float) -> Unit)? = null
@@ -422,6 +438,11 @@ class GpuBoardView(context: Context) : View(context) {
     }
 
     override fun onHoverEvent(event: MotionEvent): Boolean {
+        if(activeTool==ToolKind.ERASER && eraserMode==org.masterboard.nativeapp.model.EraserMode.PARTIAL) {
+            erasePoint=if(event.actionMasked==MotionEvent.ACTION_HOVER_EXIT) null else screenToPage(event.x,event.y)
+            invalidate()
+            return true
+        }
         if (spotlightActive || activeTool == ToolKind.SPOTLIGHT) {
             pointerScreenX = event.x
             pointerScreenY = event.y
@@ -434,13 +455,31 @@ class GpuBoardView(context: Context) : View(context) {
     var usePenPressure = true
     var highlightFitText = false
     private var erasing = false
+    var pdfLines:List<org.masterboard.nativeapp.data.PdfLine> = emptyList()
+    var voicePick:((RectF)->Unit)? = null
+    private var readRect:RectF? = null
+    private var erasePoint:PointF? = null
+    var measureLabel:String? = null
+    private fun underline(pt:PointF):Float {
+        val line = pdfLines.map { it.bounds }.filter {
+            pt.x in (it.left-40)..(it.right+40) && kotlin.math.abs(pt.y-it.centerY()) < it.height()*.95f
+        }.minByOrNull { kotlin.math.abs(pt.y-it.centerY()) }
+        val pad = maxOf(3f,penWidth)*.5f + 1f
+        if(line!=null) return line.bottom + pad
+        if(pdfBitmap!=null) {
+            alignHighlight(pt,true)
+            return highlightY + highlightWidth*.5f + pad
+        }
+        return pt.y
+    }
+
     private var highlightY = 0f
     private var highlightWidth = 0f
 
-    private fun alignHighlight(pt: PointF) {
+    private fun alignHighlight(pt: PointF,force:Boolean=false) {
         highlightY = pt.y
         highlightWidth = maxOf(16f, penWidth)
-        if (!highlightFitText) return
+        if (!highlightFitText && !force) return
         for (text in page.texts.asReversed()) {
             val size = text.fontSizeSp * 1.4f
             val row = ((pt.y - text.y + size * .8f) / (size * 1.25f)).toInt()
@@ -498,6 +537,10 @@ class GpuBoardView(context: Context) : View(context) {
             activeShape = null
             isPanning = false
         }
+        if(event.actionMasked==MotionEvent.ACTION_UP || event.actionMasked==MotionEvent.ACTION_CANCEL) {
+            erasePoint=null
+            invalidate()
+        }
         val isEraserTip = isStylus && erasing
         if (!isStylus) scaleDetector.onTouchEvent(event)
         fun pressure(raw: Float) = if (usePenPressure && isStylus) raw.coerceIn(.12f,1f) else .5f
@@ -543,6 +586,11 @@ class GpuBoardView(context: Context) : View(context) {
             kotlin.math.hypot(event.x-tapStart.x,event.y-tapStart.y) <= android.view.ViewConfiguration.get(context).scaledTouchSlop) {
             val p = screenToPage(event.x,event.y)
             val browse = activeTool == ToolKind.HAND || activeTool == ToolKind.SELECTOR
+            if(browse || activeTool==ToolKind.SOUND) {
+                page.audios.lastOrNull { p.x in it.x..(it.x+170f) && p.y in it.y..(it.y+44f) }?.let {
+                    isPanning=false;selectionRect=null;grabbedText=null;previewText=null;onAudio?.invoke(it);return true
+                }
+            }
             if (browse || activeTool == ToolKind.NOTE) {
                 page.notes.lastOrNull { p.x in it.x-6f..it.x+48f && p.y in it.y-6f..it.y+48f }?.let {
                     isPanning = false; selectionRect = null; onNote?.invoke(it); return true
@@ -639,16 +687,16 @@ class GpuBoardView(context: Context) : View(context) {
         val effectiveTool = if (isEraserTip) ToolKind.ERASER else activeTool
         val pt = screenToPage(event.x, event.y)
 
-        if (!isEraserTip && event.actionMasked == MotionEvent.ACTION_UP) {
-            val hitAudio = page.audios.firstOrNull { au ->
-                pt.x in au.x..(au.x + 170f) && pt.y in au.y..(au.y + 44f)
+        if(effectiveTool==ToolKind.VOICE && voicePick!=null) {
+            when(event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> readRect=RectF(pt.x,pt.y,pt.x,pt.y)
+                MotionEvent.ACTION_MOVE -> readRect?.apply { right=pt.x; bottom=pt.y }
+                MotionEvent.ACTION_UP -> { readRect?.let { it.sort(); voicePick?.invoke(it) }; readRect=null }
+                MotionEvent.ACTION_CANCEL -> readRect=null
             }
-            if (hitAudio != null && (activeTool == ToolKind.HAND || activeTool == ToolKind.SELECTOR || activeTool == ToolKind.SOUND)) {
-                onPlayAudioFile?.invoke(hitAudio.filePath)
-                return true
-            }
+            invalidate()
+            return true
         }
-
         when (effectiveTool) {
             ToolKind.PEN, ToolKind.MARKER, ToolKind.HIGHLIGHT -> {
                 when (event.actionMasked) {
@@ -692,6 +740,10 @@ class GpuBoardView(context: Context) : View(context) {
 
             ToolKind.ERASER -> {
                 if (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_MOVE) {
+                    if (eraserMode==org.masterboard.nativeapp.model.EraserMode.PARTIAL) {
+                        erasePoint=pt
+                        invalidate()
+                    }
                     val radius = (penWidth * 3f).coerceAtLeast(18f) / zoom
                     if (eraserMode == org.masterboard.nativeapp.model.EraserMode.WHOLE) {
                         val hitIds = page.strokes.filter { s ->
@@ -740,12 +792,13 @@ class GpuBoardView(context: Context) : View(context) {
                 }
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
+                        val y=if(effectiveTool==ToolKind.UNDERLINE) underline(pt) else pt.y
                         activeShape = ShapeItem(
                             kind = kind,
                             startX = pt.x,
-                            startY = pt.y,
+                            startY = y,
                             endX = pt.x,
-                            endY = pt.y,
+                            endY = y,
                             strokeColor = penColor,
                             strokeWidth = if (effectiveTool == ToolKind.UNDERLINE) maxOf(penWidth, 3f) else penWidth,
                             fillColor = if (effectiveTool == ToolKind.SHAPE) shapeFillColor else Color.TRANSPARENT,
@@ -765,6 +818,7 @@ class GpuBoardView(context: Context) : View(context) {
                         invalidate()
                     }
                     MotionEvent.ACTION_UP -> {
+                        if(effectiveTool==ToolKind.UNDERLINE) activeShape=activeShape?.copy(endX=pt.x)
                         activeShape?.let { shape ->
                             if (hypot((shape.endX - shape.startX).toDouble(), (shape.endY - shape.startY).toDouble()) > 6.0) {
                                 onShapeCommitted?.invoke(shape)
@@ -822,6 +876,34 @@ class GpuBoardView(context: Context) : View(context) {
             }
 
             ToolKind.SELECTOR -> {
+                if(event.actionMasked==MotionEvent.ACTION_DOWN) {
+                    val handle=page.texts.lastOrNull { t ->
+                        val box=textBounds(t)
+                        t.id in selectedStrokeIds && kotlin.math.hypot(pt.x-box.right,pt.y-box.bottom)<34/zoom
+                    }
+                    resizeText=handle!=null
+                    grabbedText=handle ?: page.texts.lastOrNull { textBounds(it).contains(pt.x,pt.y) }
+                    grabbedText?.let { onSelectionChanged?.invoke(setOf(it.id)) }
+                }
+                grabbedText?.let { original ->
+                    val start=screenToPage(tapStart.x,tapStart.y)
+                    when(event.actionMasked) {
+                        MotionEvent.ACTION_MOVE -> {
+                            val box=textBounds(original)
+                            val ratio=kotlin.math.hypot(pt.x-box.left,pt.y-box.top)/kotlin.math.hypot(box.width(),box.height())
+                            val size=(original.fontSizeSp*ratio).coerceIn(4f,400f)
+                            previewText=if(resizeText) original.copy(fontSizeSp=size,y=box.top+size*1.4f)
+                                else original.copy(x=original.x+pt.x-start.x,y=original.y+pt.y-start.y)
+                        }
+                        MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL -> {
+                            if(event.actionMasked==MotionEvent.ACTION_UP) previewText?.let { commitText?.invoke(it) }
+                            grabbedText=null
+                            previewText=null
+                        }
+                    }
+                    invalidate()
+                    return true
+                }
                 if (selectorMode == org.masterboard.nativeapp.model.SelectorMode.LASSO) {
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
@@ -843,7 +925,7 @@ class GpuBoardView(context: Context) : View(context) {
                                 val hits = page.strokes.filter { s ->
                                     s.points.any { bounds.contains(it.x, it.y) }
                                 }.map { it.id }.toSet()
-                                onSelectionChanged?.invoke(hits)
+                                onSelectionChanged?.invoke(hits+page.texts.filter { RectF.intersects(bounds,textBounds(it)) }.map { it.id })
                             }
                             lassoPoints.clear()
                             invalidate()
@@ -874,7 +956,7 @@ class GpuBoardView(context: Context) : View(context) {
                             val selected = page.strokes.filter { s ->
                                 s.points.any { norm.contains(it.x, it.y) }
                             }.map { it.id }.toSet()
-                            onSelectionChanged?.invoke(selected)
+                            onSelectionChanged?.invoke(selected+page.texts.filter { RectF.intersects(norm,textBounds(it)) }.map { it.id })
                         }
                         selectionRect = null
                         invalidate()
@@ -910,6 +992,7 @@ class GpuBoardView(context: Context) : View(context) {
                     }
                     if (grabbedMeasureVertex < 0) {
                         measurePoints.add(pt)
+                        grabbedMeasureVertex=measurePoints.lastIndex
                     }
                 }
                 updateMeasureReadout()
@@ -1102,8 +1185,25 @@ class GpuBoardView(context: Context) : View(context) {
         }
 
         // Committed strokes, shapes, texts, notes, stamps, emojis, comments, audios, attachments
-        UbzRepository.drawPageContent(canvas, page, showComments, ::drawMedia)
+        val visiblePage=previewText?.let { item -> page.copy(texts=page.texts.map { if(it.id==item.id) item else it }) } ?: page
+        UbzRepository.drawPageContent(canvas, visiblePage, showComments, ::drawMedia)
+        if(activeTool==ToolKind.SELECTOR) visiblePage.texts.filter { it.id in selectedStrokeIds }.forEach {
+            val rect=textBounds(it)
+            val border=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=0xff2385ff.toInt();style=Paint.Style.STROKE;strokeWidth=3f/zoom }
+            canvas.drawRect(rect,border)
+            border.style=Paint.Style.FILL
+            canvas.drawCircle(rect.right,rect.bottom,13f/zoom,border)
+        }
 
+        erasePoint?.takeIf { eraserMode==org.masterboard.nativeapp.model.EraserMode.PARTIAL }?.let {
+            val ring=Paint(Paint.ANTI_ALIAS_FLAG).apply { style=Paint.Style.STROKE; strokeWidth=4f/zoom; color=Color.WHITE }
+            val radius=maxOf(penWidth*3f,18f)/zoom
+            canvas.drawCircle(it.x,it.y,radius,ring)
+            ring.color=Color.DKGRAY
+            ring.strokeWidth=2f/zoom
+            canvas.drawCircle(it.x,it.y,radius,ring)
+        }
+        readRect?.let { canvas.drawRect(it,Paint().apply {color=0x553b82f6}) }
         // Highlight selected strokes
         if (selectedStrokeIds.isNotEmpty()) {
             val selPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1292,6 +1392,19 @@ class GpuBoardView(context: Context) : View(context) {
             if ((measureMode == MeasureMode.PERIMETER || measureMode == MeasureMode.AREA) && measurePoints.size >= 3) {
                 canvas.drawLine(measurePoints.last().x, measurePoints.last().y, measurePoints.first().x, measurePoints.first().y, mLine)
             }
+            val end=measurePoints.last()
+            val mid=measureMode==MeasureMode.CALIBRATE || measureMode==MeasureMode.DISTANCE
+            val x=if(mid) (measurePoints.first().x+end.x)/2 else end.x
+            val y=if(mid) (measurePoints.first().y+end.y)/2 else end.y
+            val unit=mapOf("cm" to "centímetro","mm" to "milímetro","km" to "kilómetro","m" to "metro")[measureUnit]
+            val label=if(measureMode==MeasureMode.CALIBRATE) "Dibuja 1 $unit" else measureLabel
+            if(label!=null) {
+                val p=Paint(Paint.ANTI_ALIAS_FLAG).apply {textSize=32f/zoom;textAlign=Paint.Align.CENTER;color=Color.WHITE;style=Paint.Style.STROKE;strokeWidth=6f/zoom}
+                canvas.drawText(label,x,y-22f/zoom,p)
+                p.style=Paint.Style.FILL
+                p.color=Color.BLACK
+                canvas.drawText(label,x,y-22f/zoom,p)
+            }
             for (p in measurePoints) {
                 canvas.drawCircle(p.x, p.y, 9f / zoom, mVertex)
             }
@@ -1363,7 +1476,15 @@ class GpuBoardView(context: Context) : View(context) {
                 canvas.drawRect(pageRect, overlayPaint)
                 pdfBitmap?.let { canvas.drawBitmap(it, null, pageRect, null) }
                     ?: UbzRepository.drawPageBackground(canvas, page, magZoom)
-                UbzRepository.drawPageContent(canvas, page, showComments, ::drawMedia)
+                val visiblePage=previewText?.let { item -> page.copy(texts=page.texts.map { if(it.id==item.id) item else it }) } ?: page
+        UbzRepository.drawPageContent(canvas, visiblePage, showComments, ::drawMedia)
+        if(activeTool==ToolKind.SELECTOR) visiblePage.texts.filter { it.id in selectedStrokeIds }.forEach {
+            val rect=textBounds(it)
+            val border=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=0xff2385ff.toInt();style=Paint.Style.STROKE;strokeWidth=3f/zoom }
+            canvas.drawRect(rect,border)
+            border.style=Paint.Style.FILL
+            canvas.drawCircle(rect.right,rect.bottom,13f/zoom,border)
+        }
                 if (invertPage) canvas.drawRect(pageRect, darkCanvasPaint)
                 canvas.restore()
 

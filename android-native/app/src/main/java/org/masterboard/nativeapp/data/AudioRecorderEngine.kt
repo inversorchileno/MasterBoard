@@ -99,6 +99,10 @@ class AudioRecorderEngine(private val context: Context) {
                 wav.setLength(0)
                 writeWavHeader(wav, rate, 1, 16, 0)
                 val buf = ByteArray(bufferBytes)
+                val wave=FloatArray(768)
+                var cursor=0
+                var peak=0
+                var count=0
                 while (_isRecording.value) {
                     val read = recorder.read(buf, 0, buf.size)
                     if (read > 0) {
@@ -109,9 +113,17 @@ class AudioRecorderEngine(private val context: Context) {
                         while (i + 1 < read) {
                             val sample = (buf[i].toInt() and 0xFF) or (buf[i + 1].toInt() shl 8)
                             val a = abs(sample)
+                            if(a>abs(peak)) peak=sample
+                            if(++count>=rate/400) {
+                                wave[cursor]=Math.copySign(sqrt(abs(peak)/32768f),peak.toFloat())
+                                cursor=(cursor+1)%wave.size
+                                count=0
+                                peak=0
+                            }
                             if (a > maxAbs) maxAbs = a
                             i += 2
                         }
+                        samples.value=FloatArray(wave.size){wave[(cursor+it)%wave.size]}
                         _level.value = min(1f, sqrt(maxAbs / 32768.0).toFloat() * 1.4f)
                         _elapsedSec.value = (dataBytes / (rate * 2L)).toInt()
                     } else if (read < 0) {
@@ -144,6 +156,17 @@ class AudioRecorderEngine(private val context: Context) {
         return lastRecordedPath?.takeIf { File(it).exists() && File(it).length() > 44 }
     }
 
+    val samples=kotlinx.coroutines.flow.MutableStateFlow(FloatArray(768))
+    private var paused=false
+    fun pausePlayback() {
+        mediaPlayer?.takeIf { it.isPlaying }?.pause() ?: return
+        paused=true
+        _isPlaying.value=false
+    }
+    fun resumeOrPlay(path:String) {
+        if(!paused) playFile(path)
+        else { mediaPlayer?.start();paused=false;_isPlaying.value=true }
+    }
     fun playFile(path: String) {
         stopRecording()
         stopPlayback()
@@ -162,6 +185,7 @@ class AudioRecorderEngine(private val context: Context) {
     }
 
     fun stopPlayback() {
+        paused=false
         runCatching {
             mediaPlayer?.stop()
             mediaPlayer?.release()

@@ -29,7 +29,25 @@ internal fun InlineWriting(view: GpuBoardView, item: TextItem, zoom: Float, onEd
         fontWeight = if (item.bold) FontWeight.Bold else FontWeight.Normal,
         fontStyle = if (item.italic) FontStyle.Italic else FontStyle.Normal
     )
-    BasicTextField(value=item.text,onValueChange=onEdit, textStyle=style, cursorBrush=SolidColor(fg),
+    var content by remember(item.id) { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(item.text,androidx.compose.ui.text.TextRange(item.text.length))) }
+    LaunchedEffect(item.text) {
+        if(item.text!=content.text) content=androidx.compose.ui.text.input.TextFieldValue(item.text,androidx.compose.ui.text.TextRange(item.text.length))
+    }
+    BasicTextField(value=content,onValueChange={ next ->
+        var value=next
+        if(next.text==content.text+"\n") {
+            val line=content.text.substringAfterLast('\n')
+            val prefix=Regex("""^(☐ |☑ |• |[0-9]+\. )""").find(line)?.value
+            if(prefix!=null) {
+                val number=prefix.substringBefore('.').toIntOrNull()
+                val text=if(line==prefix) content.text.dropLast(prefix.length) else next.text+
+                    (if(number!=null) "${number+1}. " else prefix.replace("☑","☐"))
+                value=androidx.compose.ui.text.input.TextFieldValue(text,androidx.compose.ui.text.TextRange(text.length))
+            }
+        }
+        if(value.text!=content.text) onEdit(value.text)
+        content=value
+    }, textStyle=style, cursorBrush=SolidColor(fg),
         modifier=Modifier.offset { IntOffset(pos.x.toInt(), (pos.y-px).toInt()) }
             .widthIn(min=32.dp).focusRequester(cursor))
     LaunchedEffect(cursor) { cursor.requestFocus() }

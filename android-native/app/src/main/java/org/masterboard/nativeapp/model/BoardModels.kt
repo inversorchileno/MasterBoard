@@ -195,7 +195,7 @@ enum class BarEdge(val labelEs: String) {
 
 enum class BarHideEffect(val labelEs: String) {
     SLIDE("Deslizar hacia su borde"),
-    FADE("Desvanecer")
+    FADE("Desvanecer"), SHRINK("Achicar")
 }
 
 data class BarStyleConfig(
@@ -206,6 +206,8 @@ data class BarStyleConfig(
     val edge: BarEdge = BarEdge.RIGHT,
     val autoHide: Boolean = false,
     val hideEffect: BarHideEffect = BarHideEffect.SLIDE,
+    val anchorX:Float=-1f,
+    val anchorY:Float=-1f,
     val hideDelayMs: Int = 1000
 )
 

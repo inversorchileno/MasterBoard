@@ -49,11 +49,15 @@ private val AI_TABS = listOf(
     "ChatGPT" to "https://chatgpt.com/",
     "Claude" to "https://claude.ai/",
     "Gemini" to "https://gemini.google.com/",
+    "Copilot" to "https://copilot.microsoft.com/",
+    "DeepSeek" to "https://chat.deepseek.com/",
+    "Grok" to "https://grok.com/",
+    "Le Chat" to "https://chat.mistral.ai/",
     "Perplexity" to "https://www.perplexity.ai/"
 )
 
 private val GIF_TABS = listOf(
-    "KLIPY GIFs" to "https://klipy.com/"
+    "KLIPY GIFs" to "https://klipy.com/gifs"
 )
 
 /**
@@ -64,12 +68,32 @@ private val GIF_TABS = listOf(
 @Composable
 fun NativeWebSidePanel(
     kind: WebPanelKind,
+    instruction:String,
+    attachment:android.net.Uri?,
+    paste:(String)->Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val ctx=androidx.compose.ui.platform.LocalContext.current
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    val clipboard=ctx.getSystemService(android.content.ClipboardManager::class.java)
+    var callback by remember { mutableStateOf<android.webkit.ValueCallback<Array<android.net.Uri>>?>(null) }
+    val picker=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        callback?.onReceiveValue(uri?.let { arrayOf(it) })
+        callback=null
+    }
+    val currentFile=androidx.compose.runtime.rememberUpdatedState(attachment)
+    var pending by remember { mutableStateOf(false) }
+    if(pending) androidx.compose.material3.AlertDialog(onDismissRequest={pending=false;callback?.onReceiveValue(null);callback=null},
+        title={Text("¿Adjuntar el archivo preparado?")},text={Text("Se compartirá con ${android.net.Uri.parse(webViewRef?.url.orEmpty()).host}")},
+        confirmButton={androidx.compose.material3.TextButton(onClick={
+            callback?.onReceiveValue(currentFile.value?.let { arrayOf(it) })
+            callback=null
+            pending=false
+        }) {Text("Adjuntar")}},
+        dismissButton={androidx.compose.material3.TextButton(onClick={pending=false;picker.launch(arrayOf("*/*"))}){Text("Otro archivo")}})
     val tabs = if (kind == WebPanelKind.AI) AI_TABS else GIF_TABS
     var activeIdx by remember(kind) { mutableIntStateOf(0) }
-    var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
     Column(
         modifier = modifier
@@ -124,6 +148,18 @@ fun NativeWebSidePanel(
             }
         }
 
+        if(kind==WebPanelKind.AI) {
+            if(instruction.isNotEmpty()) Text(instruction,color=Color.White,fontSize=12.sp,maxLines=3,modifier=Modifier.padding(6.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                androidx.compose.material3.TextButton(onClick={
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Instrucción",instruction))
+                },enabled=instruction.isNotBlank()){Text("Copiar instrucción",color=Color.White)}
+                androidx.compose.material3.TextButton(onClick={
+                    clipboard.primaryClip?.getItemAt(0)?.text?.toString()?.takeIf { it.isNotBlank() }?.let(paste)
+                }){Text("Pegar texto en la página",color=Color.White)}
+            }
+            if(attachment!=null) Text("Usa Adjuntar en la IA y confirma el archivo. Pega la instrucción y envíala.",color=Color.White,fontSize=12.sp)
+        }
         if (tabs.size > 1) {
             Row(
                 modifier = Modifier
@@ -157,7 +193,7 @@ fun NativeWebSidePanel(
                 WebView(ctx).apply {
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
-                    enableImageDrag()
+                    enableImageDrag(kind==WebPanelKind.GIF)
                     settings.loadWithOverviewMode = true
                     settings.useWideViewPort = true
                     CookieManager.getInstance().setAcceptCookie(true)
@@ -168,7 +204,15 @@ fun NativeWebSidePanel(
                             CookieManager.getInstance().flush()
                         }
                     }
-                    webChromeClient = WebChromeClient()
+                    webChromeClient = object:WebChromeClient() {
+                        override fun onShowFileChooser(view:WebView, result:android.webkit.ValueCallback<Array<android.net.Uri>>, params:FileChooserParams):Boolean {
+                            callback?.onReceiveValue(null)
+                            callback=result
+                            if(currentFile.value!=null && kind==WebPanelKind.AI) pending=true
+                            else picker.launch(arrayOf("*/*"))
+                            return true
+                        }
+                    }
                     loadUrl(tabs[activeIdx].second)
                     webViewRef = this
                 }

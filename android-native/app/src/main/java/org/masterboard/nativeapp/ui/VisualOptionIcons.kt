@@ -383,6 +383,6 @@ fun SheetPreview(page: BoardPage, stamp: Boolean = false) {
 @Composable
 fun StampPreview(label: String, color: Int) {
     SheetPreview(BoardPage(width=420f,height=186f, stamps=listOf(
-        StampItem(x=210f,y=106f,label=label,color=color)
+        StampItem(x=210f,y=96f,label=label,color=color,size=minOf(1f,16f/label.length))
     )), true)
 }

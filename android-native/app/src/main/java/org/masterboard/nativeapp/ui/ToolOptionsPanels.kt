@@ -1,6 +1,9 @@
 package org.masterboard.nativeapp.ui
 
 import android.graphics.Color as AColor
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -24,13 +27,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -448,7 +449,10 @@ private fun ToolSpecificControls(
             OptPill(if (v.stampRemoveMode) "Quitar ✓" else "Quitar", v.stampRemoveMode, bg = if (v.stampRemoveMode) Color(0xFFDC2626) else Color(0xFF2C323D)) {
                 cb.onStampRemoveMode(!v.stampRemoveMode)
             }
-            OptPill("Tu PNG...", false) { cb.onPickCustomStampPng() }
+            Column(Modifier.clickable { cb.onPickCustomStampPng() },horizontalAlignment=Alignment.CenterHorizontally) {
+                Text("+",fontSize=22.sp,color=fg)
+                Text("Tu PNG",fontSize=11.sp,color=fg)
+            }
             if (isPopup) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     STAMPS_LIST.forEachIndexed { idx, (lbl, col) ->
@@ -467,7 +471,10 @@ private fun ToolSpecificControls(
             } else {
                 Box {
                     val curLabel = STAMPS_LIST.getOrElse(v.selectedStampIdx) { STAMPS_LIST.first() }.first
-                    OptPill("Sellos: $curLabel ▾", !v.stampRemoveMode) { showStampMenu = true }
+                    Row(Modifier.clickable { showStampMenu=true },verticalAlignment=Alignment.CenterVertically) {
+                        StampPreview(curLabel,STAMPS_LIST[v.selectedStampIdx].second)
+                        Text(" ▾",color=fg)
+                    }
                     DropdownMenu(expanded = showStampMenu, onDismissRequest = { showStampMenu = false }) {
                         STAMPS_LIST.forEachIndexed { idx, (lbl, col) ->
                             DropdownMenuItem(
@@ -482,7 +489,7 @@ private fun ToolSpecificControls(
                     }
                 }
             }
-            CompactSliderBlock("Escala", "${(v.stampSize * 100).roundToInt()}%", v.stampSize, 0.5f..2.2f, cb.onStampSize, fg, isPopup)
+            CompactSliderBlock("Escala", "${(v.stampSize * 100).roundToInt()}%", v.stampSize, 0.2f..5f, cb.onStampSize, fg, isPopup)
         }
 
         // 11. EMOJIS & GIFS (Emojis / GIFs switch, ALL 72 emojis in 3 rows, Size 32..240 pt)
@@ -686,21 +693,6 @@ private fun ToolSpecificControls(
             )
             CompactSliderBlock("Grosor", "${v.penWidth.roundToInt()} pt", v.penWidth, 1f..50f, cb.onPenWidth, fg, isPopup)
             VisualDashPicker(v.shapeDashStyle, cb.onShapeDashStyle)
-            GroupContainer(isPopup) {
-                BorderEdgeStyle.entries.forEach { bs ->
-                    val sel = v.shapeBorderStyle == bs
-                    Box(
-                        modifier = Modifier
-                            .height(34.dp)
-                            .clip(RoundedCornerShape(7.dp))
-                            .background(if (sel) Color(0xFF3D4452) else Color(0xFF2C313A))
-                            .border(if (sel) 1.5.dp else 1.dp, if (sel) Color(0xFFF0F0F0) else Color(0xFF3A404B), RoundedCornerShape(7.dp))
-                            .clickable { cb.onShapeBorderStyle(bs) }
-                            .padding(horizontal = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) { BorderEdgeIcon(bs) }
-                }
-            }
             CompactSliderBlock("Opacidad", "${(v.penAlpha * 100).roundToInt()}%", v.penAlpha, 0.1f..1f, cb.onPenAlpha, fg, isPopup)
         }
 
@@ -769,7 +761,27 @@ private fun OptPill(
             .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = Color.White, fontSize = 11.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+            val icon=when(label) {
+                "Punta redonda" -> Icons.Default.Circle
+                "Punta recta" -> Icons.Default.Rectangle
+                "Borde" -> Icons.Default.BorderOuter
+                "Relleno" -> Icons.Default.FormatColorFill
+                "Desde el inicio" -> Icons.Default.SkipPrevious
+                "Selección" -> Icons.Default.SelectAll
+                "Desde el toque" -> Icons.Default.TouchApp
+                "Resumen" -> Icons.Default.Summarize
+                "Traducción" -> Icons.Default.Translate
+                "Crear imagen" -> Icons.Default.Image
+                "Quitar fondo" -> Icons.Default.ContentCut
+                "Borrado generativo" -> Icons.Default.AutoFixHigh
+                "Transcribir" -> Icons.Default.GraphicEq
+                "Abrir la IA" -> Icons.Default.AutoAwesome
+                else -> null
+            }
+            if(icon!=null) Icon(icon,null,Modifier.size(17.dp),tint=Color.White)
+            Text(label,color=Color.White,fontSize=11.sp,fontWeight=if(selected) FontWeight.SemiBold else FontWeight.Normal,maxLines=1)
+        }
     }
 }
 
@@ -841,13 +853,14 @@ private fun CompactSliderBlock(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ThreeRowColorGrid(
+fun ThreeRowColorGrid(
     colors: List<Int>,
     selectedColor: Int,
     offerNone: Boolean,
     onSelect: (Int) -> Unit,
     isPopup: Boolean
 ) {
+    CustomColor(selectedColor,onSelect)
     val all = remember(colors, offerNone) {
         if (offerNone) listOf(AColor.TRANSPARENT) + colors else colors
     }

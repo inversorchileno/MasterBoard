@@ -24,6 +24,7 @@ class PreferencesStore(context: Context) {
         edge = runCatching { BarEdge.valueOf(prefs.getString("bar_edge", BarEdge.RIGHT.name)!!) }.getOrDefault(BarEdge.RIGHT),
         autoHide = prefs.getBoolean("bar_autohide", false),
         hideEffect = runCatching { BarHideEffect.valueOf(prefs.getString("bar_effect", BarHideEffect.SLIDE.name)!!) }.getOrDefault(BarHideEffect.SLIDE),
+        anchorX=prefs.getFloat("bar_x",-1f),anchorY=prefs.getFloat("bar_y",-1f),
         hideDelayMs = prefs.getInt("bar_delay", 1000)
     )
 
@@ -36,6 +37,7 @@ class PreferencesStore(context: Context) {
             .putString("bar_edge", cfg.edge.name)
             .putBoolean("bar_autohide", cfg.autoHide)
             .putString("bar_effect", cfg.hideEffect.name)
+            .putFloat("bar_x",cfg.anchorX).putFloat("bar_y",cfg.anchorY)
             .putInt("bar_delay", cfg.hideDelayMs)
             .apply()
     }

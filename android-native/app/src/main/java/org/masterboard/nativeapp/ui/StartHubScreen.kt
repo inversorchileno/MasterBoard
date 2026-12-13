@@ -87,6 +87,7 @@ fun StartHubScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
+                Image(androidx.compose.ui.res.painterResource(org.masterboard.nativeapp.R.drawable.ic_launcher),null,Modifier.size(54.dp))
                 Column {
                     Text(
                         text = "Master Board",
@@ -95,7 +96,7 @@ fun StartHubScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Versión nativa Android · Fluidez GPU",
+                        text = "Android nativo · Versión 3.0",
                         color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 13.sp
                     )

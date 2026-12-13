@@ -67,12 +67,9 @@ fun AudioRecorderDialog(
     var recordedPath by remember { mutableStateOf<String?>(null) }
     var statusText by remember { mutableStateOf("Pulsa Grabar para capturar audio con el micrófono.") }
 
-    val waveSamples = remember { mutableStateListOf<Float>().apply { repeat(80) { add(0f) } } }
-
-    LaunchedEffect(level, isRecording) {
+    val waveSamples by engine.samples.collectAsState()
+    LaunchedEffect(elapsed,isRecording) {
         if (isRecording) {
-            waveSamples.removeAt(0)
-            waveSamples.add(level)
             statusText = "Grabando... ${elapsed} s"
         }
     }
@@ -125,7 +122,7 @@ fun AudioRecorderDialog(
                     val path = Path().apply {
                         moveTo(0f, midY)
                         waveSamples.forEachIndexed { idx, v ->
-                            val signed = if (idx % 2 == 0) v else -v
+                            val signed = v
                             lineTo(idx * step, midY - signed * amp)
                         }
                     }

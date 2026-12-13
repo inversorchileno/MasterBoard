@@ -33,6 +33,14 @@ import org.masterboard.nativeapp.ui.StartHubScreen
 import org.masterboard.nativeapp.ui.WorkspaceScreen
 
 class MainActivity : ComponentActivity() {
+    var deleteSelection:(()->Boolean)?=null
+    override fun dispatchKeyEvent(event:android.view.KeyEvent):Boolean {
+        if(event.keyCode==android.view.KeyEvent.KEYCODE_FORWARD_DEL &&
+            event.action==android.view.KeyEvent.ACTION_DOWN && event.repeatCount==0 &&
+            deleteSelection?.invoke()==true) return true
+        return super.dispatchKeyEvent(event)
+    }
+
 
     private lateinit var repository: UbzRepository
     private lateinit var pdfRenderer: PdfPageRenderer

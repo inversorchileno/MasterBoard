@@ -124,6 +124,14 @@ class UbzRepository(private val context: Context) {
                     image.inputStream().use { it.copyTo(zos) }
                     zos.closeEntry()
                 }
+                val audioDir=File(context.filesDir,"audios").canonicalFile
+                for(path in doc.pages.flatMap { it.audios }.map { it.filePath }.distinct()) {
+                    val file=File(path).canonicalFile
+                    require(file.parentFile==audioDir && file.isFile && file.name.endsWith(".wav"))
+                    zos.putNextEntry(ZipEntry("audios/"+file.name))
+                    file.inputStream().use { it.copyTo(zos) }
+                    zos.closeEntry()
+                }
                 // 2. Each page as OpenBoard-compatible SVG + thumbnail PNG
                 doc.pages.forEachIndexed { idx, page ->
                     val pageNum = String.format(Locale.US, "%03d", idx)
@@ -161,6 +169,28 @@ class UbzRepository(private val context: Context) {
                 var entry: ZipEntry? = zis.nextEntry
                 while (entry != null) {
                     val name = entry.name
+                    if(name.matches(Regex("audios/[a-zA-Z0-9_-]+[.]wav"))) {
+                        val dir=File(context.filesDir,"audios").apply { mkdirs() }
+                        val temp=File.createTempFile("import_",".wav",dir)
+                        try {
+                            val digest=java.security.MessageDigest.getInstance("SHA-256")
+                            java.security.DigestOutputStream(temp.outputStream(),digest).use { stream ->
+                                val buffer=ByteArray(16384)
+                                var total=0L
+                                while(true) {
+                                    val n=zis.read(buffer)
+                                    if(n<0) break
+                                    total+=n
+                                    require(total<=512L*1024*1024)
+                                    stream.write(buffer,0,n)
+                                }
+                            }
+                            val key=digest.digest().joinToString("") { "%02x".format(it) }
+                            val stored=File(dir,"audio_$key.wav")
+                            if(!stored.exists()) check(temp.renameTo(stored))
+                            images[name]=stored.path
+                        } finally { temp.delete() }
+                    }
                     if (name.matches(Regex("media/(drop_|custom_stamp_)[a-zA-Z0-9._-]+"))) {
                         val out = File.createTempFile("drop_", ".img", context.filesDir)
                         try {
@@ -386,6 +416,9 @@ class UbzRepository(private val context: Context) {
         for (st in page.stamps) {
             sb.append("""<ub:stamp x="${st.x}" y="${st.y}" label="${escapeXml(st.label)}" color="${st.color}" size="${st.size}" image="${escapeXml(st.imagePath?.let { "media/"+File(it).name }.orEmpty())}"/>""")
         }
+        for(audio in page.audios) {
+            sb.append("""<ub:audio x="${audio.x}" y="${audio.y}" label="${escapeXml(audio.label)}" src="audios/${File(audio.filePath).name}"/>""")
+        }
         sb.append("</svg>")
         return sb.toString()
     }
@@ -448,6 +481,11 @@ class UbzRepository(private val context: Context) {
         val texts = mutableListOf<TextItem>()
         val notes = mutableListOf<NoteItem>()
         val comments = mutableListOf<org.masterboard.nativeapp.model.CommentItem>()
+        val audioMarks=Regex("""<ub:audio ([^>]+)>""").findAll(svg).map { match ->
+            val attrs=match.groupValues[1]
+            org.masterboard.nativeapp.model.AudioMarkItem(x=attr(attrs,"x")!!.toFloat(),y=attr(attrs,"y")!!.toFloat(),
+                filePath=images.getValue(attr(attrs,"src").orEmpty()),label=unescapeXml(attr(attrs,"label").orEmpty()))
+        }.toList()
         val stamps = Regex("""<ub:stamp ([^>]+)>""").findAll(svg).mapNotNull { match ->
             val attrs = match.groupValues[1]
             val file = unescapeXml(attr(attrs,"image").orEmpty())
@@ -490,7 +528,7 @@ class UbzRepository(private val context: Context) {
             strokes = strokes,
             shapes = shapes,
             texts = texts,
-            comments = comments, stamps = stamps, notes = notes
+            comments = comments, stamps = stamps, notes = notes, audios=audioMarks
         )
     }
 
@@ -663,14 +701,15 @@ class UbzRepository(private val context: Context) {
                     date.set(java.util.Calendar.DAY_OF_MONTH, 1)
                     val offset = (date.get(java.util.Calendar.DAY_OF_WEEK) - start + 7) % 7
                     val colW = w / 7f
-                    val rowH = (h - 44f) / 6f
+                    val rows = (offset + date.getActualMaximum(java.util.Calendar.DAY_OF_MONTH) + 6) / 7
+                    val rowH = (h - 44f) / rows
                     for (day in 1..date.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)) {
                         val cell = day - 1 + offset
                         canvas.drawText(day.toString(), margin + cell%7 * colW + 10f,
                             margin + 72f + cell/7 * rowH, labelPaint)
                     }
                     days.forEachIndexed { c, d -> canvas.drawText(d, margin + c * colW + 12f, margin + 30f, labelPaint) }
-                    for (r in 0..6) canvas.drawLine(margin, margin + 44f + r * rowH, margin + w, margin + 44f + r * rowH, linePaint)
+                    for (r in 0..rows) canvas.drawLine(margin, margin + 44f + r * rowH, margin + w, margin + 44f + r * rowH, linePaint)
                     for (c in 0..7) canvas.drawLine(margin + c * colW, margin + 44f, margin + c * colW, margin + h, linePaint)
                 }
                 org.masterboard.nativeapp.model.TemplateKind.YEAR_PLANNER -> {
@@ -860,8 +899,8 @@ class UbzRepository(private val context: Context) {
                 canvas.save()
                 canvas.translate(n.x,n.y)
                 val tab = Path().apply {
-                    moveTo(0f,0f); lineTo(29f,0f); lineTo(42f,13f)
-                    lineTo(42f,42f); lineTo(0f,42f); close()
+                    moveTo(7f,1f); lineTo(35f,1f); lineTo(35f,41f)
+                    lineTo(21f,30f); lineTo(7f,41f); close()
                 }
                 val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = n.backgroundColor }
                 canvas.drawPath(tab,ink)
@@ -869,9 +908,7 @@ class UbzRepository(private val context: Context) {
                 ink.style = Paint.Style.STROKE
                 ink.strokeWidth = 2f
                 canvas.drawPath(tab,ink)
-                canvas.drawLine(29f,0f,29f,13f,ink)
-                canvas.drawLine(29f,13f,42f,13f,ink)
-                for (y in 18..34 step 8) canvas.drawLine(7f,y.toFloat(),33f,y.toFloat(),ink)
+                for (y in 11..20 step 9) canvas.drawLine(12f,y.toFloat(),30f,y.toFloat(),ink)
                 canvas.restore()
             }
             for (st in page.stamps) {
@@ -956,8 +993,8 @@ class UbzRepository(private val context: Context) {
             val width = stroke.width
             paint.strokeWidth = when {
                 stroke.isHighlighter -> width
-                stroke.style == PenStyle.MARKER -> width * 1.8f * (.8f + pressure * .4f)
-                stroke.style == PenStyle.PENCIL -> width * (.3f + pressure * .4f)
+                stroke.style == PenStyle.MARKER -> width * 1.8f * (.8f + pressure * .2f)
+                stroke.style == PenStyle.PENCIL -> width * (.3f + pressure * .2f)
                 else -> width
             }
             if (stroke.style == PenStyle.PENCIL) {
@@ -967,15 +1004,42 @@ class UbzRepository(private val context: Context) {
                 canvas.drawPoint(pts.first().x, pts.first().y, paint)
                 return
             }
-            if (stroke.style == PenStyle.FOUNTAIN || stroke.style == PenStyle.CALLIGRAPHY) {
-                for (i in 1 until pts.size) {
-                    val a = pts[i-1]
-                    val b = pts[i]
-                    val angle = kotlin.math.atan2(b.y - a.y, b.x - a.x)
-                    val nib = if (stroke.style == PenStyle.FOUNTAIN)
-                        .2f + .8f * kotlin.math.abs(kotlin.math.sin(angle + Math.PI.toFloat()/4)) else 1f
-                    paint.strokeWidth = (width * nib * (a.pressure + b.pressure)).coerceAtLeast(.5f)
-                    canvas.drawLine(a.x, a.y, b.x, b.y, paint)
+            // Sweep the nib once, so overlapping samples do not darken translucent ink.
+            val flat = stroke.style == PenStyle.FOUNTAIN || (stroke.chiselTip && stroke.isHighlighter)
+            if (flat || stroke.style == PenStyle.CALLIGRAPHY) {
+                val angle = Math.toRadians(if (stroke.style == PenStyle.FOUNTAIN) -45.0 else -65.0)
+                val outline = Path()
+                var force = pts.first().pressure
+                var lastX = 0f
+                var lastY = 0f
+                for ((i,p) in pts.withIndex()) {
+                    val prev = pts.getOrNull(i-1) ?: p
+                    val next = pts.getOrNull(i+1) ?: p
+                    force += (p.pressure-force)*.3f
+                    val radius = width * (if (stroke.isHighlighter) .5f else force.coerceIn(.12f,1f))
+                    val theta = if(flat) angle else kotlin.math.atan2((next.y-prev.y).toDouble(),(next.x-prev.x).toDouble())+Math.PI/2
+                    val dx = kotlin.math.cos(theta).toFloat()*radius
+                    val dy = kotlin.math.sin(theta).toFloat()*radius
+                    if(i>0) {
+                        val sign = if((p.x-prev.x)*dy-(p.y-prev.y)*dx < 0) -1 else 1
+                        outline.moveTo(prev.x+sign*lastX,prev.y+sign*lastY)
+                        outline.lineTo(p.x+sign*dx,p.y+sign*dy)
+                        outline.lineTo(p.x-sign*dx,p.y-sign*dy)
+                        outline.lineTo(prev.x-sign*lastX,prev.y-sign*lastY)
+                        outline.close()
+                    }
+                    lastX=dx
+                    lastY=dy
+                }
+                paint.style=Paint.Style.FILL
+                canvas.drawPath(outline,paint)
+                if(flat) {
+                    paint.style=Paint.Style.STROKE
+                    paint.strokeWidth=maxOf(.65f,width*.1f)
+                    paint.strokeCap=Paint.Cap.BUTT
+                    val spine=Path()
+                    pts.forEachIndexed { i,p -> if(i==0) spine.moveTo(p.x,p.y) else spine.lineTo(p.x,p.y) }
+                    canvas.drawPath(spine,paint)
                 }
                 return
             }
