@@ -55,7 +55,7 @@ Solo se pide la primera vez. Master Board guarda sus documentos y su configuraci
 - **Flecha** con estilos de línea, puntas y flecha cónica.
 - **Cambiar color, tamaño y opacidad** de trazos, formas y flechas ya dibujados: se eligen con la flecha o el lazo.
 - Un trazo que pasa a la hoja de al lado queda cortado, cada parte en su hoja.
-- **Texto** con fuente, tamaño, negrita, cursiva y color; casillas para marcar, viñetas, números y **tablas**.
+- **Texto** con fuente, tamaño, negrita, cursiva y color; casillas para marcar, viñetas, números y **tablas**. Con **Escribir** activo, haz clic fuera del cuadro para seguir escribiendo en otro.
 - **Notas** de colores, **notas rápidas**, **sellos** (un botón Sellos los abre todos: Aprobado, Confidencial, Borrador… y tu propio PNG), **emojis** y **GIF animados** de klipy.com.
 - **Adjuntar archivos**, **hipervínculos** y **sonidos** grabados con tu voz.
 
@@ -66,7 +66,7 @@ Solo se pide la primera vez. Master Board guarda sus documentos y su configuraci
 - **Leer en voz alta** desde el inicio, desde un texto seleccionado o desde la palabra que tocas, con las voces de Windows; **dictado** de Windows en los cuadros de texto.
 
 ### PDF
-- Abrir varios PDF en **pestañas** (se reordenan arrastrándolas) y **archivos recientes**.
+- Abrir varios PDF en **pestañas** (se reordenan arrastrándolas) y **archivos recientes**. El clic derecho en la pestaña de un PDF o UBZ permite abrir la carpeta del archivo.
 - **Resaltar** ajustado al tamaño de letra y **subrayar**.
 - **Guardar** con las anotaciones dentro del PDF original, **Guardar como** PDF, PNG o JPEG, **Imprimir** con vista previa y **Extraer páginas**.
 - **Buscar** con lista de resultados, **Índice** del PDF y enlaces que funcionan; copiar el texto del PDF con la flecha o el lazo.

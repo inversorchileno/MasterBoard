@@ -97,7 +97,7 @@ En modo escritorio son paneles emergentes; en modo pizarra, un panel fijo a la d
 ## Identidad de Master Board
 
 - **Nombre.** El programa se llama Master Board en todo lo visible: ventana, menús, mensajes, ayudas de inicio, traducciones e información del ejecutable de Windows (`LibertyBoard.exe`). El nombre interno de algunos archivos del código (`OpenBoard.pro`, `OpenBoard.qrc`, `OpenBoard_es.ts`) se mantiene para no romper la compilación ni facilitar traer mejoras de OpenBoard.
-- **Logo** (desde la versión 2.0, Master Board): cuadrado azul de esquinas redondeadas con una pizarra naranja (una ola azul, una «A» roja y una estrella verde) y un puntero láser azul. Es la imagen que entregó Luis, recortada en el borde del cuadrado azul (sin el blanco de alrededor, esquinas transparentes): `docs/images/masterboard-logo.png` (1024 px). Los iconos del programa (`resources/images/OpenBoard.png`, `bigOpenBoard.png`, `ch.openboard.OpenBoard.svg`, `resources/win/MasterBoard.ico` y `MasterBoardDoc.ico`, el `.icns` de macOS y el ícono del AppImage) se generan desde ella.
+- **Logo desde V2.45.** Tableta oscura y lápiz con trazo láser rojo, adaptados de la imagen de Luis. El PNG de 1024 px en `docs/images/masterboard-logo.png` es la base de los iconos de ventana, Acerca de, ejecutable y documentos de Windows. Los flujos de macOS y Linux también lo usan.
 - **Carpeta propia.** El nombre de aplicación y de organización es Master Board, así que los documentos y la configuración del usuario quedan en `%LOCALAPPDATA%\Master Board` y el archivo de usuario se llama `LibertyBoardUser.config`. No se lee ni se copia nada de una instalación de OpenBoard: quien instala Master Board parte de cero. La configuración de fábrica está en `resources/etc/LibertyBoard.config` y el estilo en `LibertyBoard.css`.
 - **Sin actualizaciones de OpenBoard.** La búsqueda de actualizaciones está apagada y los enlaces de inicio y tutorial apuntan al repositorio de LibertyBoard.
 - **Créditos.** La pestaña Acerca de muestra primero Master Board y luego indica que es una versión modificada de OpenBoard, con sus créditos y la licencia GPLv3. Los encabezados de copyright de los archivos de código se mantienen tal cual, como exige la licencia.
@@ -456,3 +456,8 @@ Probado en Linux con capturas: los 4 modos de desplazamiento, modo oscuro, favor
 - Se vio una vez que el programa se cerraba al abrir un segundo PDF mientras aparecía esa pregunta de reemplazo (viene de OpenBoard); revisar.
 - La ventana de bienvenida (consejos) se abre al inicio hasta que se desmarca.
 - **Grabación de audio sincronizada con lo escrito** (como en Notability: al tocar un trazo, el audio salta a ese momento): Luis no la quiere por ahora; queda como posible mejora futura.
+
+## V2.45
+
+- Clic derecho en una pestaña de PDF o UBZ → Abrir ubicación del archivo. Usa la ruta de la pestaña pulsada, aunque esté en segundo plano. Una pizarra sin guardar todavía no tiene ubicación.
+- Escribir sigue activo al crear o editar un cuadro. Un clic fuera crea otro cuadro con el cursor listo. Arrastrar define su ancho.
