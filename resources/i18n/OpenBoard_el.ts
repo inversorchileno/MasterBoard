@@ -3057,6 +3057,10 @@ Providing a new name will create a new document.</source>
         <source>Save the board as an editable document (.ubz) before closing?</source>
         <translation>Αποθήκευση του πίνακα ως επεξεργάσιμου εγγράφου (.ubz) πριν το κλείσιμο;</translation>
     </message>
+    <message>
+        <source>Open file location</source>
+        <translation>Άνοιγμα θέσης αρχείου</translation>
+    </message>
 </context>
 <context>
     <name>UBDocumentTreeModel</name>

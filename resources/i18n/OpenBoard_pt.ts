@@ -3039,6 +3039,10 @@ Um novo nome criará um novo documento.</translation>
         <source>Save the board as an editable document (.ubz) before closing?</source>
         <translation>Guardar o quadro como documento editável (.ubz) antes de fechar?</translation>
     </message>
+    <message>
+        <source>Open file location</source>
+        <translation>Abrir localização do ficheiro</translation>
+    </message>
 </context>
 <context>
     <name>UBDocumentTreeModel</name>

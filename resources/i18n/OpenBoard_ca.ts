@@ -3037,6 +3037,10 @@ Amb un nom nou es crearà un document nou.</translation>
         <source>Save the board as an editable document (.ubz) before closing?</source>
         <translation>Voleu desar la pissarra com a document editable (.ubz) abans de tancar?</translation>
     </message>
+    <message>
+        <source>Open file location</source>
+        <translation>Obre la ubicació del fitxer</translation>
+    </message>
 </context>
 <context>
     <name>UBDocumentTreeModel</name>

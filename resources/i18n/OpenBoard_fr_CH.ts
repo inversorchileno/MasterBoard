@@ -3130,6 +3130,10 @@ Un nouveau nom vous permettra de conserver l&apos;ancien document.</translation>
         <source>Save the board as an editable document (.ubz) before closing?</source>
         <translation>Enregistrer le tableau en document modifiable (.ubz) avant de fermer ?</translation>
     </message>
+    <message>
+        <source>Open file location</source>
+        <translation>Ouvrir l’emplacement du fichier</translation>
+    </message>
 </context>
 <context>
     <name>UBDocumentTreeModel</name>

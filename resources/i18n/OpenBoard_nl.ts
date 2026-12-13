@@ -3025,6 +3025,10 @@ Een nieuwe naam maakt een nieuw document.</translation>
         <source>Save the board as an editable document (.ubz) before closing?</source>
         <translation>Het bord opslaan als bewerkbaar document (.ubz) voor het sluiten?</translation>
     </message>
+    <message>
+        <source>Open file location</source>
+        <translation>Bestandslocatie openen</translation>
+    </message>
 </context>
 <context>
     <name>UBDocumentTreeModel</name>

@@ -2167,6 +2167,10 @@ Providing a new name will create a new document.</source>
         <source>Close document</source>
         <translation>Close document</translation>
     </message>
+    <message>
+        <source>Open file location</source>
+        <translation>Open file location</translation>
+    </message>
 </context>
 <context>
     <name>UBDocumentTreeModel</name>

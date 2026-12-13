@@ -3123,6 +3123,10 @@ Ennek a névnek a megtartása helyettesíti a dokumentumot.
         <source>Save the board as an editable document (.ubz) before closing?</source>
         <translation>Menti a táblát szerkeszthető dokumentumként (.ubz) bezárás előtt?</translation>
     </message>
+    <message>
+        <source>Open file location</source>
+        <translation>Fájl helyének megnyitása</translation>
+    </message>
 </context>
 <context>
     <name>UBDocumentTreeModel</name>

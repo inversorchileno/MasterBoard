@@ -3033,6 +3033,10 @@ Anarana vaovao dia hamorona antontan-taratasy vaovao.</translation>
         <source>Save the board as an editable document (.ubz) before closing?</source>
         <translation>Tehirizina ho antontan-taratasy azo ovaina (.ubz) ve ny solaitrabe alohan'ny hanakatonana?</translation>
     </message>
+    <message>
+        <source>Open file location</source>
+        <translation>Sokafy ny toerana misy ny rakitra</translation>
+    </message>
 </context>
 <context>
     <name>UBDocumentTreeModel</name>

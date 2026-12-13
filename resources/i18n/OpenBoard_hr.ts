@@ -3118,6 +3118,10 @@ Davanjem novog imena stvorit će se novi dokument.</translation>
         <source>Save the board as an editable document (.ubz) before closing?</source>
         <translation>Spremiti ploču kao uredivi dokument (.ubz) prije zatvaranja?</translation>
     </message>
+    <message>
+        <source>Open file location</source>
+        <translation>Otvori mjesto datoteke</translation>
+    </message>
 </context>
 <context>
     <name>UBDocumentTreeModel</name>

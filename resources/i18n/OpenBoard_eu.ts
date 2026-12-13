@@ -3223,6 +3223,10 @@ Izen berri batekin dokumentu berri bat sortuko da.</translation>
         <source>Save the board as an editable document (.ubz) before closing?</source>
         <translation>Arbela dokumentu editagarri (.ubz) gisa gorde itxi aurretik?</translation>
     </message>
+    <message>
+        <source>Open file location</source>
+        <translation>Ireki fitxategiaren kokalekua</translation>
+    </message>
 </context>
 <context>
     <name>UBDocumentTreeModel</name>

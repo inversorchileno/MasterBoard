@@ -3041,6 +3041,10 @@ Nový názov vytvorí nový dokument.</translation>
         <source>Save the board as an editable document (.ubz) before closing?</source>
         <translation>Uložiť tabuľu ako upraviteľný dokument (.ubz) pred zatvorením?</translation>
     </message>
+    <message>
+        <source>Open file location</source>
+        <translation>Otvoriť umiestnenie súboru</translation>
+    </message>
 </context>
 <context>
     <name>UBDocumentTreeModel</name>

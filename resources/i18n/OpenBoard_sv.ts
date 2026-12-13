@@ -3034,6 +3034,10 @@ Ett nytt namn skapar ett nytt dokument.</translation>
         <source>Save the board as an editable document (.ubz) before closing?</source>
         <translation>Spara tavlan som ett redigerbart dokument (.ubz) innan du stänger?</translation>
     </message>
+    <message>
+        <source>Open file location</source>
+        <translation>Öppna filsökväg</translation>
+    </message>
 </context>
 <context>
     <name>UBDocumentTreeModel</name>

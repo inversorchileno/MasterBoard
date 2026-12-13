@@ -3033,6 +3033,10 @@ Un nume nou va crea un document nou.</translation>
         <source>Save the board as an editable document (.ubz) before closing?</source>
         <translation>Salvați tabla ca document editabil (.ubz) înainte de închidere?</translation>
     </message>
+    <message>
+        <source>Open file location</source>
+        <translation>Deschide locația fișierului</translation>
+    </message>
 </context>
 <context>
     <name>UBDocumentTreeModel</name>

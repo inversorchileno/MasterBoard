@@ -3128,6 +3128,10 @@ Wenn Sie einen neuen Namen wählen, wird ein neues Dokument erstellt.</translati
         <source>Save the board as an editable document (.ubz) before closing?</source>
         <translation>Die Tafel vor dem Schließen als bearbeitbares Dokument (.ubz) speichern?</translation>
     </message>
+    <message>
+        <source>Open file location</source>
+        <translation>Dateispeicherort öffnen</translation>
+    </message>
 </context>
 <context>
     <name>UBDocumentTreeModel</name>

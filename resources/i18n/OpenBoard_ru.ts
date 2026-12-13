@@ -3056,6 +3056,10 @@ Providing a new name will create a new document.</source>
         <source>Save the board as an editable document (.ubz) before closing?</source>
         <translation>Сохранить доску как редактируемый документ (.ubz) перед закрытием?</translation>
     </message>
+    <message>
+        <source>Open file location</source>
+        <translation>Открыть расположение файла</translation>
+    </message>
 </context>
 <context>
     <name>UBDocumentTreeModel</name>

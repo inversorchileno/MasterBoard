@@ -3060,6 +3060,10 @@ Zmiana nazwy na nową utworzy nowy dokument.</translation>
         <source>Save the board as an editable document (.ubz) before closing?</source>
         <translation>Zapisać tablicę jako edytowalny dokument (.ubz) przed zamknięciem?</translation>
     </message>
+    <message>
+        <source>Open file location</source>
+        <translation>Otwórz lokalizację pliku</translation>
+    </message>
 </context>
 <context>
     <name>UBDocumentTreeModel</name>

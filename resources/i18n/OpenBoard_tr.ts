@@ -3057,6 +3057,10 @@ Yeni bir ad sağlamak yeni belge oluşturur.</translation>
         <source>Save the board as an editable document (.ubz) before closing?</source>
         <translation>Kapatmadan önce tahta düzenlenebilir belge (.ubz) olarak kaydedilsin mi?</translation>
     </message>
+    <message>
+        <source>Open file location</source>
+        <translation>Dosya konumunu aç</translation>
+    </message>
 </context>
 <context>
     <name>UBDocumentTreeModel</name>

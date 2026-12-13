@@ -3033,6 +3033,10 @@ Et nyt navn opretter et nyt dokument.</translation>
         <source>Save the board as an editable document (.ubz) before closing?</source>
         <translation>Gem tavlen som et redigerbart dokument (.ubz) før lukning?</translation>
     </message>
+    <message>
+        <source>Open file location</source>
+        <translation>Åbn filplacering</translation>
+    </message>
 </context>
 <context>
     <name>UBDocumentTreeModel</name>

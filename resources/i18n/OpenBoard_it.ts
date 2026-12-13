@@ -3092,6 +3092,10 @@ Dando un nuovo nome si creerà un nuovo documento.</translation>
         <source>Save the board as an editable document (.ubz) before closing?</source>
         <translation>Salvare la lavagna come documento modificabile (.ubz) prima di chiudere?</translation>
     </message>
+    <message>
+        <source>Open file location</source>
+        <translation>Apri percorso file</translation>
+    </message>
 </context>
 <context>
     <name>UBDocumentTreeModel</name>
