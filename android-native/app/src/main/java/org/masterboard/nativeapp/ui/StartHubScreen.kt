@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -73,7 +74,7 @@ fun StartHubScreen(
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = Color(0xFF181C22)
+        color = MaterialTheme.colorScheme.surface
     ) {
         Column(
             modifier = Modifier
@@ -89,13 +90,13 @@ fun StartHubScreen(
                 Column {
                     Text(
                         text = "Master Board",
-                        color = Color.White,
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 28.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         text = "Versión nativa Android · Fluidez GPU",
-                        color = Color(0xFF94A3B8),
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 13.sp
                     )
                 }
@@ -103,7 +104,7 @@ fun StartHubScreen(
                 OutlinedButton(
                     onClick = onOpenPdf,
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF93C5FD))
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
                 ) {
                     Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
@@ -118,7 +119,7 @@ fun StartHubScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFF222832))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
                     .border(1.dp, Color(0xFF333D4B), RoundedCornerShape(14.dp))
                     .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -126,15 +127,15 @@ fun StartHubScreen(
                 OutlinedTextField(
                     value = projectName,
                     onValueChange = { projectName = it },
-                    placeholder = { Text("Nombre del nuevo proyecto (ej. Plano Casa Sur)", color = Color(0xFF8A96A8)) },
+                    placeholder = { Text("Nombre del nuevo proyecto (ej. Plano Casa Sur)", color = MaterialTheme.colorScheme.onSurface) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
+                        focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                        unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                         focusedBorderColor = Color(0xFF3B82F6),
                         unfocusedBorderColor = Color(0xFF3C4655),
-                        focusedContainerColor = Color(0xFF1A1F27),
-                        unfocusedContainerColor = Color(0xFF1A1F27)
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
                     ),
                     modifier = Modifier.weight(1f)
                 )
@@ -142,7 +143,7 @@ fun StartHubScreen(
                 Button(
                     onClick = { onCreateProject(projectName) },
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2F5FA8)),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2F5FA8), contentColor = Color.White),
                     contentPadding = PaddingValues(horizontal = 22.dp, vertical = 14.dp)
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null)
@@ -155,7 +156,7 @@ fun StartHubScreen(
 
             Text(
                 text = "Proyectos recientes (últimos 10)",
-                color = Color(0xFFE2E8F0),
+                color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold
             )
@@ -168,7 +169,7 @@ fun StartHubScreen(
                         .fillMaxWidth()
                         .weight(1f)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFF20252E))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                         .border(1.dp, Color(0xFF2E3643), RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center
                 ) {
@@ -182,14 +183,14 @@ fun StartHubScreen(
                         Spacer(Modifier.height(10.dp))
                         Text(
                             text = "Aún no tienes proyectos guardados",
-                            color = Color(0xFFCBD5E1),
+                            color = MaterialTheme.colorScheme.onSurface,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Medium
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = "Crea un proyecto nuevo arriba o abre un PDF para comenzar.",
-                            color = Color(0xFF94A3B8),
+                            color = MaterialTheme.colorScheme.onSurface,
                             fontSize = 13.sp
                         )
                     }
@@ -208,7 +209,7 @@ fun StartHubScreen(
                         Column(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFF232934))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
                                 .border(1.dp, Color(0xFF333D4C), RoundedCornerShape(12.dp))
                                 .clickable { onOpenProject(project) }
                                 .padding(10.dp)
@@ -229,7 +230,7 @@ fun StartHubScreen(
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 } else {
-                                    Text("Lienzo .ubz", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                                    Text("Lienzo .ubz", color = Color.DarkGray, fontSize = 12.sp)
                                 }
                             }
                             Spacer(Modifier.height(8.dp))
@@ -240,7 +241,7 @@ fun StartHubScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = project.name,
-                                        color = Color.White,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
@@ -248,7 +249,7 @@ fun StartHubScreen(
                                     )
                                     Text(
                                         text = dateFmt.format(Date(project.lastModifiedMs)),
-                                        color = Color(0xFF94A3B8),
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         fontSize = 11.sp
                                     )
                                 }
@@ -259,7 +260,7 @@ fun StartHubScreen(
                                     Icon(
                                         Icons.Default.Delete,
                                         contentDescription = "Eliminar",
-                                        tint = Color(0xFF94A3B8),
+                                        tint = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }

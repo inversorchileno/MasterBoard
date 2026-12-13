@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -69,6 +70,8 @@ fun TemplateStyleOverlay(
     onToggleSunday: (Boolean) -> Unit,
     onClose: () -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val date = java.util.Calendar.getInstance().apply { timeInMillis = page.templateDateMillis }
     var activeTab by remember { mutableIntStateOf(0) } // 0 = Hoja, 1 = Plantillas
 
     Box(
@@ -82,7 +85,7 @@ fun TemplateStyleOverlay(
             modifier = Modifier
                 .width(700.dp)
                 .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xFF20242B))
+                .background(MaterialTheme.colorScheme.surface)
                 .border(1.dp, Color(0xFF3A4250), RoundedCornerShape(16.dp))
                 .clickable(enabled = false) {}
                 .padding(18.dp),
@@ -112,7 +115,7 @@ fun TemplateStyleOverlay(
 
             // Shared: Page color (visible in both tabs, exact UBBackgroundPalette)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Color de hoja:", color = Color(0xFFE2E8F0), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("Color de hoja:", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 PAGE_COLORS.forEach { c ->
                     val sel = page.backgroundColor == c
                     Box(
@@ -128,26 +131,27 @@ fun TemplateStyleOverlay(
 
             if (activeTab == 0) {
                 // ── TAB HOJA ─────────────────────────────────────────────────
-                Text("Tipo de fondo", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                Text("Tipo de fondo", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PageBackground.entries.forEach { bg ->
                         val sel = page.template == TemplateKind.NONE && page.background == bg
-                        Box(
+                        Column(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(if (sel) Color(0xFF2F5FA8) else Color(0xFF2C323D))
+                                .background(if (sel) Color(0xFF2F5FA8) else MaterialTheme.colorScheme.surfaceVariant)
                                 .clickable { onUpdatePage { it.copy(background = bg, template = TemplateKind.NONE) } }
                                 .padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text(bg.labelEs, color = Color.White, fontSize = 13.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal)
+                            SheetPreview(BoardPage(width=360f,height=200f,background=bg,gridSize=44f))
+                            Text(bg.labelEs, color = if (sel) Color.White else MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal)
                         }
                     }
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Tamaño cuadrícula: ${page.gridSize.roundToInt()} px", color = Color.White, fontSize = 12.sp)
+                    Text("Tamaño cuadrícula: ${page.gridSize.roundToInt()} px", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
                     Slider(
                         value = page.gridSize,
                         onValueChange = { sz -> onUpdatePage { it.copy(gridSize = sz) } },
@@ -155,7 +159,7 @@ fun TemplateStyleOverlay(
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(onClick = { onUpdatePage { it.copy(gridSize = 24f) } }) {
-                        Text("Restaurar", color = Color(0xFF93C5FD), fontSize = 12.sp)
+                        Text("Restaurar", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
                     }
                 }
 
@@ -164,12 +168,12 @@ fun TemplateStyleOverlay(
                         checked = page.intermediateLines,
                         onCheckedChange = { checked -> onUpdatePage { it.copy(intermediateLines = checked) } }
                     )
-                    Text("Dibujar líneas intermedias en cuadrícula", color = Color(0xFFE2E8F0), fontSize = 12.sp)
+                    Text("Dibujar líneas intermedias en cuadrícula", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
                 }
 
                 // Line colors (9) + Line opacity (10% - 100%)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Color líneas:", color = Color(0xFFE2E8F0), fontSize = 12.sp)
+                    Text("Color líneas:", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
                     LINE_GRID_COLORS.forEach { lc ->
                         val sel = page.gridColor == lc
                         Box(
@@ -182,7 +186,7 @@ fun TemplateStyleOverlay(
                         )
                     }
                     Spacer(Modifier.width(8.dp))
-                    Text("${(page.gridAlpha * 100).roundToInt()}%", color = Color(0xFFE2E8F0), fontSize = 12.sp)
+                    Text("${(page.gridAlpha * 100).roundToInt()}%", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
                     Slider(
                         value = page.gridAlpha,
                         onValueChange = { a -> onUpdatePage { it.copy(gridAlpha = a) } },
@@ -194,11 +198,21 @@ fun TemplateStyleOverlay(
                 // ── TAB PLANTILLAS (ALL 21 TEMPLATES) ────────────────────────
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = weekStartsOnSunday, onCheckedChange = onToggleSunday)
-                        Text("La semana comienza en domingo", color = Color(0xFFE2E8F0), fontSize = 12.sp)
+                        TextButton(onClick = {
+                            android.app.DatePickerDialog(context, { _, year, month, day ->
+                                date.set(year,month,day,12,0,0)
+                                onUpdatePage { it.copy(templateDateMillis = date.timeInMillis) }
+                            }, date.get(java.util.Calendar.YEAR), date.get(java.util.Calendar.MONTH),
+                                date.get(java.util.Calendar.DAY_OF_MONTH)).show()
+                        }) { Text(java.text.SimpleDateFormat("dd/MM/yyyy",java.util.Locale("es","CL")).format(date.time)) }
+                        Checkbox(checked = weekStartsOnSunday, onCheckedChange = { sunday ->
+                            onToggleSunday(sunday)
+                            onUpdatePage { it.copy(weekStartsOnSunday = sunday) }
+                        })
+                        Text("La semana comienza en domingo", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
                     }
                     TextButton(onClick = { onUpdatePage { it.copy(template = TemplateKind.NONE) } }) {
-                        Text("Quitar plantilla", color = Color(0xFFFCA5A5), fontSize = 12.sp)
+                        Text("Quitar plantilla", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                     }
                 }
 
@@ -211,20 +225,21 @@ fun TemplateStyleOverlay(
                 ) {
                     items(templates) { tpl ->
                         val sel = page.template == tpl
-                        Box(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(46.dp)
+                                .height(80.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(if (sel) Color(0xFF2F5FA8) else Color(0xFF2B313C))
+                                .background(if (sel) Color(0xFF2F5FA8) else MaterialTheme.colorScheme.surfaceVariant)
                                 .border(1.dp, if (sel) Color(0xFF60A5FA) else Color(0xFF3E4654), RoundedCornerShape(8.dp))
-                                .clickable { onUpdatePage { it.copy(template = tpl, background = PageBackground.PLAIN) } }
+                                .clickable { onUpdatePage { it.copy(template = tpl, weekStartsOnSunday = weekStartsOnSunday, background = PageBackground.PLAIN) } }
                                 .padding(horizontal = 8.dp),
-                            contentAlignment = Alignment.Center
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
+                            SheetPreview(BoardPage(template=tpl,templateDateMillis=page.templateDateMillis,weekStartsOnSunday=weekStartsOnSunday))
                             Text(
                                 tpl.labelEs,
-                                color = Color.White,
+                                color = if (sel) Color.White else MaterialTheme.colorScheme.onSurface,
                                 fontSize = 11.sp,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
@@ -238,19 +253,20 @@ fun TemplateStyleOverlay(
             // Shared footer: Scroll direction (PageFlow)
             Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF3A4250)))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Desplazamiento:", color = Color(0xFF94A3B8), fontSize = 12.sp)
+                Text("Desplazamiento:", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                 PageFlow.entries.forEach { pf ->
                     val sel = pageFlow == pf
-                    Box(
+                    Column(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(8.dp))
-                            .background(if (sel) Color(0xFF2F5FA8) else Color(0xFF2C323D))
+                            .background(if (sel) Color(0xFF2F5FA8) else MaterialTheme.colorScheme.surfaceVariant)
                             .clickable { onChangeFlow(pf) }
                             .padding(vertical = 7.dp, horizontal = 4.dp),
-                        contentAlignment = Alignment.Center
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(pf.labelEs, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        FlowIcon(pf)
+                        Text(pf.labelEs, color = if (sel) Color.White else MaterialTheme.colorScheme.onSurface, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -263,8 +279,8 @@ private fun TabPill(label: String, selected: Boolean, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (selected) Color(0xFF2F5FA8) else Color(0xFF2C323D),
-            contentColor = Color.White
+            containerColor = if (selected) Color(0xFF2F5FA8) else MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
         ),
         shape = RoundedCornerShape(10.dp)
     ) {

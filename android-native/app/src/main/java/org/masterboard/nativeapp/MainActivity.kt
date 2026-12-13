@@ -9,6 +9,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.lightColorScheme
+import org.masterboard.nativeapp.ui.workspaceColors
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,7 +49,14 @@ class MainActivity : ComponentActivity() {
         audioEngine = AudioRecorderEngine(applicationContext)
 
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
+            var themeMode by remember { mutableStateOf(prefsStore.themeMode) }
+            val colors = workspaceColors(themeMode)
+            val scheme = if (colors.isLight) lightColorScheme() else darkColorScheme()
+            MaterialTheme(colorScheme = scheme.copy(
+                surface = colors.panel, surfaceVariant = colors.tile,
+                onSurface = colors.text, onSurfaceVariant = colors.text,
+                background = colors.bar, onBackground = colors.text
+            )) {
                 val scope = rememberCoroutineScope()
                 var recentProjects by remember { mutableStateOf<List<RecentProjectInfo>>(emptyList()) }
                 var openDocs by remember { mutableStateOf<List<BoardDocument>?>(null) }
@@ -133,6 +142,9 @@ class MainActivity : ComponentActivity() {
                         repository = repository,
                         pdfRenderer = pdfRenderer,
                         prefsStore = prefsStore,
+                        themeMode = themeMode,
+                        colors = colors,
+                        onThemeChange = { themeMode = it; prefsStore.themeMode = it },
                         audioEngine = audioEngine,
                         onReturnToHub = {
                             openDocs = null

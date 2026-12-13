@@ -92,6 +92,24 @@ fun NativeWebSidePanel(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
+            if (kind == WebPanelKind.AI) AndroidView(factory = { ctx ->
+                android.widget.TextView(ctx).apply {
+                    text = "Arrastrar selección"
+                    setTextColor(android.graphics.Color.WHITE)
+                    textSize = 12f
+                    setPadding(12,12,12,12)
+                    setOnLongClickListener { handle ->
+                        webViewRef?.evaluateJavascript("window.getSelection().toString()") { json ->
+                            val selected = org.json.JSONArray("[$json]").optString(0,"")
+                            if (selected.isNotBlank() && selected != "null") {
+                                handle.startDragAndDrop(android.content.ClipData.newPlainText("Texto",selected),
+                                    android.view.View.DragShadowBuilder(handle),null,0)
+                            } else android.widget.Toast.makeText(ctx,"Selecciona primero el texto",android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                        true
+                    }
+                }
+            })
             IconButton(onClick = { webViewRef?.takeIf { it.canGoBack() }?.goBack() }, modifier = Modifier.size(32.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás", tint = Color.White, modifier = Modifier.size(18.dp))
             }
@@ -133,12 +151,13 @@ fun NativeWebSidePanel(
             }
         }
 
+        androidx.compose.runtime.key(kind) {
         AndroidView(
             factory = { ctx ->
                 WebView(ctx).apply {
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
-                    settings.databaseEnabled = true
+                    enableImageDrag()
                     settings.loadWithOverviewMode = true
                     settings.useWideViewPort = true
                     CookieManager.getInstance().setAcceptCookie(true)
@@ -156,5 +175,6 @@ fun NativeWebSidePanel(
             },
             modifier = Modifier.fillMaxSize()
         )
+        }
     }
 }

@@ -87,6 +87,7 @@ data class ToolOptionsCallbacks(
     val onPenColor: (Int) -> Unit,
     val onPenWidth: (Float) -> Unit,
     val onPenAlpha: (Float) -> Unit,
+    val onHandwriting: (Boolean) -> Unit,
     val onRecognizeShapes: (Boolean) -> Unit,
     val onEraserMode: (EraserMode) -> Unit,
     val onEraseAllAnnotations: () -> Unit,
@@ -148,6 +149,7 @@ data class ToolOptionsValues(
     val penColor: Int,
     val penWidth: Float,
     val penAlpha: Float,
+    val handwriting: Boolean,
     val recognizeShapes: Boolean,
     val eraserMode: EraserMode,
     val markerChiselTip: Boolean,
@@ -261,9 +263,15 @@ private fun ToolSpecificControls(
             CompactSliderBlock("Tamaño", "${v.penWidth.roundToInt()} pt", v.penWidth, 1f..50f, cb.onPenWidth, fg, isPopup)
             ThreeRowColorGrid(STANDARD_COLORS, v.penColor, offerNone = false, onSelect = cb.onPenColor, isPopup = isPopup)
             CompactSliderBlock("Opacidad", "${(v.penAlpha * 100).roundToInt()}%", v.penAlpha, 0.05f..1f, cb.onPenAlpha, fg, isPopup)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = v.recognizeShapes, onCheckedChange = cb.onRecognizeShapes)
-                Text("Reconocer formas", color = fg, fontSize = 11.sp)
+            Column {
+                Row(Modifier.height(30.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(v.recognizeShapes, cb.onRecognizeShapes)
+                    Text("Reconocer formas", color = fg, fontSize = 11.sp)
+                }
+                Row(Modifier.height(30.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(v.handwriting, cb.onHandwriting)
+                    Text("Reconocer texto manuscrito", color = fg, fontSize = 11.sp)
+                }
             }
         }
 
@@ -452,7 +460,7 @@ private fun ToolSpecificControls(
                                 .clickable { cb.onStampRemoveMode(false); cb.onSelectStamp(idx) }
                                 .padding(horizontal = 8.dp, vertical = 5.dp)
                         ) {
-                            Text(lbl, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            StampPreview(lbl, col)
                         }
                     }
                 }
@@ -463,7 +471,7 @@ private fun ToolSpecificControls(
                     DropdownMenu(expanded = showStampMenu, onDismissRequest = { showStampMenu = false }) {
                         STAMPS_LIST.forEachIndexed { idx, (lbl, col) ->
                             DropdownMenuItem(
-                                text = { Text(lbl, color = Color(col), fontWeight = FontWeight.Bold, fontSize = 12.sp) },
+                                text = { StampPreview(lbl, col) },
                                 onClick = {
                                     cb.onStampRemoveMode(false)
                                     cb.onSelectStamp(idx)

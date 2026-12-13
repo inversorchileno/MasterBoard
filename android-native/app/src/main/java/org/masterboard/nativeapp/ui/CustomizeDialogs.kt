@@ -1,5 +1,7 @@
 package org.masterboard.nativeapp.ui
 
+import org.masterboard.nativeapp.model.AppThemeMode
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -97,9 +100,9 @@ fun BarStyleDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF20242B),
-        titleContentColor = Color.White,
-        textContentColor = Color(0xFFE2E8F0),
+        containerColor = MaterialTheme.colorScheme.surface,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurface,
         title = {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Estilo de barra", fontWeight = FontWeight.Bold, fontSize = 18.sp)
@@ -132,7 +135,7 @@ fun BarStyleDialog(
                                 .background(Color(col))
                                 .border(
                                     if (cfg.innerColor == col) 2.5.dp else 1.dp,
-                                    if (cfg.innerColor == col) Color(0xFF60A5FA) else Color(0xFF94A3B8),
+                                    if (cfg.innerColor == col) Color(0xFF60A5FA) else MaterialTheme.colorScheme.onSurface,
                                     CircleShape
                                 )
                                 .clickable { cfg = cfg.copy(innerColor = col) }
@@ -150,7 +153,7 @@ fun BarStyleDialog(
                                 .background(Color(col))
                                 .border(
                                     if (cfg.outerColor == col) 2.5.dp else 1.dp,
-                                    if (cfg.outerColor == col) Color(0xFF60A5FA) else Color(0xFF94A3B8),
+                                    if (cfg.outerColor == col) Color(0xFF60A5FA) else MaterialTheme.colorScheme.onSurface,
                                     CircleShape
                                 )
                                 .clickable { cfg = cfg.copy(outerColor = col) }
@@ -172,55 +175,22 @@ fun BarStyleDialog(
                     valueRange = 0f..100f
                 )
 
-                Text("Ubicación de la barra", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    BarEdge.entries.forEach { e ->
-                        val sel = cfg.edge == e
-                        Button(
-                            onClick = { cfg = cfg.copy(edge = e) },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (sel) Color(0xFF2F5FA8) else Color(0xFF334155)
-                            )
-                        ) { Text(e.labelEs, fontSize = 12.sp) }
-                    }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(
-                        checked = cfg.autoHide,
-                        onCheckedChange = { cfg = cfg.copy(autoHide = it) }
-                    )
-                    Text("Ocultar automáticamente", fontSize = 13.sp)
-                }
-
-                if (cfg.autoHide) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        BarHideEffect.entries.forEach { ef ->
-                            val sel = cfg.hideEffect == ef
-                            Button(
-                                onClick = { cfg = cfg.copy(hideEffect = ef) },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (sel) Color(0xFF2F5FA8) else Color(0xFF334155)
-                                )
-                            ) { Text(ef.labelEs, fontSize = 11.sp) }
-                        }
-                    }
-                }
+                BarControls(cfg) { cfg = it }
             }
         },
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = { cfg = BarStyleConfig() }) {
-                    Text("Restaurar", color = Color(0xFF94A3B8))
+                    Text("Restaurar", color = MaterialTheme.colorScheme.onSurface)
                 }
                 Button(
                     onClick = { onApply(cfg); onDismiss() },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2F5FA8))
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2F5FA8), contentColor = Color.White)
                 ) { Text("Aplicar") }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar", color = Color(0xFFCBD5E1)) }
+            TextButton(onClick = onDismiss) { Text("Cancelar", color = MaterialTheme.colorScheme.onSurface) }
         }
     )
 }
@@ -238,9 +208,9 @@ fun MoveItemsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF20242B),
-        titleContentColor = Color.White,
-        textContentColor = Color(0xFFE2E8F0),
+        containerColor = MaterialTheme.colorScheme.surface,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurface,
         title = { Text("Mover elementos de la barra", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
         text = {
             LazyColumn(
@@ -254,7 +224,7 @@ fun MoveItemsDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFF2B313C))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -264,7 +234,7 @@ fun MoveItemsDialog(
                             modifier = Modifier.size(24.dp)
                         )
                         Spacer(Modifier.width(10.dp))
-                        Text(tool.labelEs, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Text(tool.labelEs, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp, modifier = Modifier.weight(1f))
                         IconButton(
                             onClick = {
                                 if (idx > 0) {
@@ -275,7 +245,7 @@ fun MoveItemsDialog(
                             enabled = idx > 0,
                             modifier = Modifier.size(30.dp)
                         ) {
-                            Icon(Icons.Default.ArrowUpward, contentDescription = "Subir", tint = Color.White, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.ArrowUpward, contentDescription = "Subir", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
                         }
                         IconButton(
                             onClick = {
@@ -287,7 +257,7 @@ fun MoveItemsDialog(
                             enabled = idx < order.lastIndex,
                             modifier = Modifier.size(30.dp)
                         ) {
-                            Icon(Icons.Default.ArrowDownward, contentDescription = "Bajar", tint = Color.White, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.ArrowDownward, contentDescription = "Bajar", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -298,41 +268,99 @@ fun MoveItemsDialog(
                 TextButton(onClick = {
                     order.clear()
                     order.addAll(DEFAULT_TOOL_ORDER)
-                }) { Text("Restaurar orden", color = Color(0xFF94A3B8)) }
+                }) { Text("Restaurar orden", color = MaterialTheme.colorScheme.onSurface) }
                 Button(
                     onClick = { onApply(order.toList()); onDismiss() },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2F5FA8))
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2F5FA8), contentColor = Color.White)
                 ) { Text("Aceptar") }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar", color = Color(0xFFCBD5E1)) }
+            TextButton(onClick = onDismiss) { Text("Cancelar", color = MaterialTheme.colorScheme.onSurface) }
         }
     )
 }
 
 @Composable
+private fun BarControls(initial: BarStyleConfig, onChange: (BarStyleConfig) -> Unit) {
+    val cfg = initial
+    Text("Ubicación de la barra", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        BarEdge.entries.forEach { e ->
+            val sel = cfg.edge == e
+            Button(
+                onClick = { onChange(cfg.copy(edge = e)) },
+                colors = ButtonDefaults.buttonColors(
+                    contentColor = Color.White,
+                    containerColor = if (sel) Color(0xFF2F5FA8) else Color(0xFF334155)
+                )
+            ) { Text(e.labelEs, fontSize = 12.sp) }
+        }
+    }
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(
+            checked = cfg.autoHide,
+            onCheckedChange = { onChange(cfg.copy(autoHide = it)) }
+        )
+        Text("Ocultar automáticamente", fontSize = 13.sp)
+    }
+
+    if (cfg.autoHide) {
+        Text("Espera antes de ocultar", fontSize = 13.sp)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf(500,1000,1500,2000,3000,5000,8000,10000).forEach { ms ->
+                Text("${ms/1000f} s", color = Color.White, fontSize = 12.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                        .background(if (ms == cfg.hideDelayMs) Color(0xFF2F5FA8) else Color(0xFF334155))
+                        .clickable { onChange(cfg.copy(hideDelayMs = ms)) }.padding(8.dp))
+            }
+        }
+        Text("Efecto al ocultar", fontSize = 13.sp)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            BarHideEffect.entries.forEach { ef ->
+                val sel = cfg.hideEffect == ef
+                Button(
+                    onClick = { onChange(cfg.copy(hideEffect = ef)) },
+                    colors = ButtonDefaults.buttonColors(
+                        contentColor = Color.White,
+                    containerColor = if (sel) Color(0xFF2F5FA8) else Color(0xFF334155)
+                    )
+                ) { Text(ef.labelEs, fontSize = 11.sp) }
+            }
+        }
+    }
+}
+
+@Composable
 fun PreferencesDialog(
+    pressure: Boolean,
+    bottomOptions: Boolean,
+    barStyle: BarStyleConfig,
     autoSaveMinutes: Int,
     showRulers: Boolean,
     pageFlow: PageFlow,
-    darkMode: Boolean,
-    onSave: (Int, Boolean, PageFlow, Boolean) -> Unit,
+    themeMode: AppThemeMode,
+    colors: WorkspaceColors,
+    onSave: (Int, Boolean, PageFlow, AppThemeMode, Boolean, Boolean, BarStyleConfig) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var usePressure by remember { mutableStateOf(pressure) }
+    var bottom by remember { mutableStateOf(bottomOptions) }
+    var style by remember { mutableStateOf(barStyle) }
     var mins by remember { mutableStateOf(autoSaveMinutes) }
     var rulers by remember { mutableStateOf(showRulers) }
     var flow by remember { mutableStateOf(pageFlow) }
-    var dark by remember { mutableStateOf(darkMode) }
+    var theme by remember { mutableStateOf(themeMode) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF20242B),
-        titleContentColor = Color.White,
-        textContentColor = Color(0xFFE2E8F0),
+        containerColor = colors.panel,
+        titleContentColor = colors.text,
+        textContentColor = colors.text,
         title = { Text("Preferencias", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
         text = {
-            Column(modifier = Modifier.width(440.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier = Modifier.width(440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Autoguardado cada $mins minuto(s)", fontSize = 13.sp)
                 Slider(
                     value = mins.toFloat(),
@@ -343,10 +371,36 @@ fun PreferencesDialog(
                     Checkbox(checked = rulers, onCheckedChange = { rulers = it })
                     Text("Mostrar reglas / medidas del lienzo (px)", fontSize = 13.sp)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = dark, onCheckedChange = { dark = it })
-                    Text("Modo oscuro en barras y menús", fontSize = 13.sp)
+                Text("Tema de la aplicación", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                AppThemeMode.entries.chunked(2).forEach { modes ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        modes.forEach { mode ->
+                            val selected = theme == mode
+                            Box(
+                                Modifier.weight(1f).clip(RoundedCornerShape(8.dp))
+                                    .background(if (selected) Color(0xFF2F5FA8) else colors.tile)
+                                    .clickable { theme = mode }.padding(10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(mode.labelEs, color = if (selected) Color.White else colors.text, fontSize = 13.sp)
+                            }
+                        }
+                    }
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(usePressure, { usePressure = it })
+                    Text("Presión del lápiz", fontSize = 13.sp)
+                }
+                Text("Barra fija de opciones")
+                Row {
+                    listOf("Arriba","Abajo").forEachIndexed { i,label ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.RadioButton(bottom == (i == 1), { bottom = i == 1 })
+                            Text(label)
+                        }
+                    }
+                }
+                BarControls(style) { style = it }
                 Text("Dirección de desplazamiento de páginas", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     PageFlow.entries.forEach { pf ->
@@ -355,11 +409,14 @@ fun PreferencesDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(if (sel) Color(0xFF2F5FA8) else Color(0xFF2C323D))
+                                .background(if (sel) Color(0xFF2F5FA8) else colors.tile)
                                 .clickable { flow = pf }
                                 .padding(horizontal = 12.dp, vertical = 8.dp)
                         ) {
-                            Text(pf.labelEs, color = Color.White, fontSize = 13.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                FlowIcon(pf)
+                                Text(pf.labelEs, color = if (sel) Color.White else colors.text, fontSize = 13.sp)
+                            }
                         }
                     }
                 }
@@ -367,12 +424,12 @@ fun PreferencesDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onSave(mins, rulers, flow, dark); onDismiss() },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2F5FA8))
+                onClick = { onSave(mins, rulers, flow, theme, usePressure, bottom, style); onDismiss() },
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2F5FA8), contentColor = Color.White)
             ) { Text("Guardar") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar", color = Color(0xFFCBD5E1)) }
+            TextButton(onClick = onDismiss) { Text("Cancelar", color = colors.text) }
         }
     )
 }
@@ -390,22 +447,22 @@ fun ShortcutsDialog(onDismiss: () -> Unit) {
     )
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF20242B),
-        titleContentColor = Color.White,
-        textContentColor = Color(0xFFE2E8F0),
+        containerColor = MaterialTheme.colorScheme.surface,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurface,
         title = { Text("Atajos de teclado y gestos", fontWeight = FontWeight.Bold, fontSize = 18.sp) },
         text = {
             Column(modifier = Modifier.width(420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 rows.forEach { (key, desc) ->
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(key, color = Color(0xFF93C5FD), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                        Text(desc, color = Color(0xFFE2E8F0), fontSize = 13.sp)
+                        Text(key, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text(desc, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp)
                     }
                 }
             }
         },
         confirmButton = {
-            Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2F5FA8))) {
+            Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2F5FA8), contentColor = Color.White)) {
                 Text("Cerrar")
             }
         }
@@ -416,9 +473,9 @@ fun ShortcutsDialog(onDismiss: () -> Unit) {
 fun AboutMasterBoardDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF20242B),
-        titleContentColor = Color.White,
-        textContentColor = Color(0xFFE2E8F0),
+        containerColor = MaterialTheme.colorScheme.surface,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurface,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Image(painter = painterResource(R.drawable.ic_launcher), contentDescription = null, modifier = Modifier.size(40.dp))
@@ -440,12 +497,12 @@ fun AboutMasterBoardDialog(onDismiss: () -> Unit) {
                 Text(
                     "Versión Nativa Android (Kotlin + Jetpack Compose + Motor GPU) compatible con los archivos .ubz de Master Board Windows.",
                     fontSize = 12.sp,
-                    color = Color(0xFF93C5FD)
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
         },
         confirmButton = {
-            Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2F5FA8))) {
+            Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2F5FA8), contentColor = Color.White)) {
                 Text("Aceptar")
             }
         }

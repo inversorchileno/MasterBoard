@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import org.masterboard.nativeapp.model.AppThemeMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -116,7 +117,6 @@ fun FloatingStylusPalette(
                 visibleTools.forEach { tool ->
                     PaletteToolTile(dynamicRes(tool), tool.labelEs, activeTool == tool) {
                         onSelectTool(tool)
-                        if (barStyle.autoHide) onCollapsedChange(true)
                     }
                 }
                 if (barStyle.autoHide) {
@@ -134,7 +134,6 @@ fun FloatingStylusPalette(
                 visibleTools.forEach { tool ->
                     PaletteToolTile(dynamicRes(tool), tool.labelEs, activeTool == tool) {
                         onSelectTool(tool)
-                        if (barStyle.autoHide) onCollapsedChange(true)
                     }
                 }
                 if (barStyle.autoHide) {
@@ -270,8 +269,31 @@ fun FloatingReadingBarOverlay(
     }
 }
 
+data class WorkspaceColors(
+    val bar: Color,
+    val panel: Color,
+    val tile: Color,
+    val text: Color,
+    val isLight: Boolean = false
+)
+
+@Composable
+fun workspaceColors(mode: AppThemeMode): WorkspaceColors {
+    val light = when (mode) {
+        AppThemeMode.SYSTEM -> !androidx.compose.foundation.isSystemInDarkTheme()
+        AppThemeMode.LIGHT -> true
+        AppThemeMode.DARK, AppThemeMode.GRAY -> false
+    }
+    return when {
+        mode == AppThemeMode.GRAY -> WorkspaceColors(Color(0xFF555555), Color(0xFF494949), Color(0xFF656565), Color.White)
+        light -> WorkspaceColors(Color(0xFFE8ECF2), Color(0xFFF4F6F9), Color.White, Color(0xFF111827), isLight = true)
+        else -> WorkspaceColors(Color(0xFF323232), Color(0xFF20242B), Color(0xFF323842), Color(0xFFF1F5F9))
+    }
+}
+
 @Composable
 fun MasterBoardMainMenuOverlay(
+    colors: WorkspaceColors,
     menuCategory: String,
     onSelectCategory: (String) -> Unit,
     showCustomizeVisibility: Boolean,
@@ -295,18 +317,18 @@ fun MasterBoardMainMenuOverlay(
                 .width(690.dp)
                 .height(510.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(Color(0xFF1F242D))
+                .background(colors.panel)
                 .border(1.dp, Color(0xFF3A4250), RoundedCornerShape(14.dp))
                 .clickable(enabled = false) {}
         ) {
             Column(
-                modifier = Modifier.width(175.dp).fillMaxHeight().background(Color(0xFF262E3A)).padding(10.dp),
+                modifier = Modifier.width(175.dp).fillMaxHeight().background(colors.bar).padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
                     Image(painter = painterResource(R.drawable.ic_launcher), contentDescription = null, modifier = Modifier.size(28.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Master Board", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text("Master Board", color = colors.text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
                 listOf("Inicio", "Edición", "Herramientas", "Personalización", "Acerca").forEach { cat ->
                     val sel = menuCategory == cat
@@ -318,14 +340,14 @@ fun MasterBoardMainMenuOverlay(
                             .clickable { onSelectCategory(cat); onShowCustomizeVisibility(false) }
                             .padding(horizontal = 12.dp, vertical = 10.dp)
                     ) {
-                        Text(cat, color = if (sel) Color.White else Color(0xFFCBD5E1), fontSize = 13.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal)
+                        Text(cat, color = if (sel) Color.White else colors.text, fontSize = 13.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal)
                     }
                 }
             }
 
             Column(modifier = Modifier.weight(1f).fillMaxHeight().padding(14.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (showCustomizeVisibility) "Personalización · Pizarra / PDF" else menuCategory, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(if (showCustomizeVisibility) "Personalización · Pizarra / PDF" else menuCategory, color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Box(
                         modifier = Modifier.size(30.dp).clip(CircleShape).background(Color(0xFFDC2626)).clickable(onClick = onClose),
                         contentAlignment = Alignment.Center
@@ -347,7 +369,7 @@ fun MasterBoardMainMenuOverlay(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(if (isVis) Color(0xFF283446) else Color(0xFF252932))
+                                        .background(if (isVis) colors.tile else colors.panel)
                                         .clickable { onToggleToolVisibility(tool, !isVis) }
                                         .padding(horizontal = 8.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically
@@ -355,14 +377,14 @@ fun MasterBoardMainMenuOverlay(
                                     Checkbox(checked = isVis, onCheckedChange = { c -> onToggleToolVisibility(tool, c) })
                                     Image(painter = painterResource(toolDrawableRes(tool)), contentDescription = null, modifier = Modifier.size(22.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text(tool.labelEs, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(tool.labelEs, color = colors.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
-                        TextButton(onClick = { onShowCustomizeVisibility(false) }) { Text("← Volver a Personalización", color = Color(0xFF93C5FD)) }
+                        TextButton(onClick = { onShowCustomizeVisibility(false) }) { Text("← Volver a Personalización", color = colors.text) }
                     }
-                    menuCategory == "Inicio" -> TwoColCards(inicioCards)
-                    menuCategory == "Edición" -> TwoColCards(edicionCards)
+                    menuCategory == "Inicio" -> TwoColCards(colors, inicioCards)
+                    menuCategory == "Edición" -> TwoColCards(colors, edicionCards)
                     menuCategory == "Herramientas" -> {
                         LazyVerticalGrid(
                             columns = GridCells.Fixed(2),
@@ -375,20 +397,20 @@ fun MasterBoardMainMenuOverlay(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(if (activeTool == tool) accentBlue else Color(0xFF2B313C))
+                                        .background(if (activeTool == tool) accentBlue else colors.tile)
                                         .clickable { onClose(); onSelectTool(tool) }
                                         .padding(horizontal = 10.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Image(painter = painterResource(toolDrawableRes(tool)), contentDescription = null, modifier = Modifier.size(22.dp))
                                     Spacer(Modifier.width(8.dp))
-                                    Text(tool.labelEs, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(tool.labelEs, color = if (activeTool == tool) Color.White else colors.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
                     }
-                    menuCategory == "Personalización" -> TwoColCards(personalizacionCards)
-                    menuCategory == "Acerca" -> TwoColCards(acercaCards)
+                    menuCategory == "Personalización" -> TwoColCards(colors, personalizacionCards)
+                    menuCategory == "Acerca" -> TwoColCards(colors, acercaCards)
                 }
             }
         }
@@ -396,22 +418,23 @@ fun MasterBoardMainMenuOverlay(
 }
 
 @Composable
-private fun TwoColCards(items: List<Pair<String, () -> Unit>>) {
+private fun TwoColCards(colors: WorkspaceColors, items: List<Pair<String, () -> Unit>>) {
     LazyVerticalGrid(columns = GridCells.Fixed(2), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(items) { (label, action) ->
             Box(
                 modifier = Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF2B313C)).border(1.dp, Color(0xFF3E4654), RoundedCornerShape(10.dp))
+                    .background(colors.tile).border(1.dp, Color(0xFF3E4654), RoundedCornerShape(10.dp))
                     .clickable(onClick = action).padding(horizontal = 12.dp),
                 contentAlignment = Alignment.CenterStart
-            ) { Text(label, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 2) }
+            ) { Text(label, color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 2) }
         }
     }
 }
 
 @Composable
 fun WorkspaceTopBars(
-    darkChrome: Boolean,
+    colors: WorkspaceColors,
+    darkCanvas: Boolean,
     appMode: org.masterboard.nativeapp.model.AppMode,
     docs: List<org.masterboard.nativeapp.model.BoardDocument>,
     activeDocIdx: Int,
@@ -421,12 +444,6 @@ fun WorkspaceTopBars(
     toolbarHidden: Boolean,
     showPdfOutline: Boolean,
     showPdfSearch: Boolean,
-    undoEnabled: Boolean,
-    redoEnabled: Boolean,
-    activeTool: ToolKind,
-    optValues: ToolOptionsValues,
-    optCallbacks: ToolOptionsCallbacks,
-    showEraseMenu: Boolean,
     onToggleMainMenu: () -> Unit,
     onSelectMode: (org.masterboard.nativeapp.model.AppMode) -> Unit,
     onSave: () -> Unit,
@@ -439,24 +456,12 @@ fun WorkspaceTopBars(
     onSelectDoc: (Int) -> Unit,
     onCloseDoc: (Int) -> Unit,
     onNewBoard: () -> Unit,
-    onUndo: () -> Unit,
-    onRedo: () -> Unit,
-    onAddPage: () -> Unit,
-    onDeletePage: () -> Unit,
-    onPrevPage: () -> Unit,
-    onNextPage: () -> Unit,
-    onRotateLeft: () -> Unit,
-    onRotateRight: () -> Unit,
-    onToggleTemplateStyle: () -> Unit,
-    onEraseMenuChange: (Boolean) -> Unit,
-    onClearAll: () -> Unit,
-    onClearAnnotations: () -> Unit,
-    onClearBackground: () -> Unit
+
 ) {
     val activeDoc = docs.getOrElse(activeDocIdx) { docs.first() }
-    val topBarBg = if (darkChrome) Color(0xFF323232) else Color(0xFFE8ECF2)
-    val optionsBarBg = if (darkChrome) Color(0xFF20242B) else Color(0xFFF4F6F9)
-    val chromeFg = if (darkChrome) Color(0xFFF1F5F9) else Color(0xFF111827)
+    val topBarBg = colors.bar
+    val optionsBarBg = colors.panel
+    val chromeFg = colors.text
     val accentBlue = Color(0xFF2F5FA8)
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -497,7 +502,7 @@ fun WorkspaceTopBars(
             Spacer(Modifier.weight(1f))
 
             if (statusNotice != null) {
-                Text(statusNotice, color = Color(0xFF8FE3A0), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(end = 6.dp))
+                Text(statusNotice, color = if (colors.isLight) Color(0xFF146535) else Color(0xFF8FE3A0), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(end = 6.dp))
             }
 
             Box(
@@ -509,7 +514,7 @@ fun WorkspaceTopBars(
                 modifier = Modifier.height(32.dp).clip(RoundedCornerShape(7.dp)).clickable(onClick = onToggleDark).padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text(if (darkChrome) "🌙" else "☀️", fontSize = 14.sp)
+                Text(if (darkCanvas) "🌙" else "☀️", fontSize = 14.sp)
                 Text("Modo oscuro", color = chromeFg, fontSize = 11.sp)
             }
 
@@ -575,7 +580,7 @@ fun WorkspaceTopBars(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(30.dp)
-                .background(Color(0xFF20242B))
+                .background(colors.panel)
                 .border(0.5.dp, Color(0xFF3A4250))
                 .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -592,7 +597,7 @@ fun WorkspaceTopBars(
                         modifier = Modifier
                             .height(24.dp)
                             .clip(RoundedCornerShape(5.dp))
-                            .background(if (selected) Color(0xFFF6D77A) else Color(0xFF323842))
+                            .background(if (selected) Color(0xFFF6D77A) else colors.tile)
                             .clickable { onSelectDoc(idx) }
                             .padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -600,7 +605,7 @@ fun WorkspaceTopBars(
                     ) {
                         Text(
                             text = (if (doc.isPdf) "PDF · " else "") + doc.name + (if (doc.isModified) " *" else ""),
-                            color = if (selected) Color(0xFF111111) else Color(0xFFD8D8D8),
+                            color = if (selected) Color(0xFF111111) else colors.text,
                             fontSize = 11.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                             maxLines = 1,
@@ -609,21 +614,49 @@ fun WorkspaceTopBars(
                         if (docs.size > 1) {
                             Icon(
                                 Icons.Default.Close, contentDescription = "Cerrar",
-                                tint = if (selected) Color(0xFF111111) else Color(0xFF9CA3AF),
+                                tint = if (selected) Color(0xFF111111) else colors.text,
                                 modifier = Modifier.size(13.dp).clickable { onCloseDoc(idx) }
                             )
                         }
                     }
                 }
                 Box(
-                    modifier = Modifier.size(24.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF323842)).clickable(onClick = onNewBoard),
+                    modifier = Modifier.size(24.dp).clip(RoundedCornerShape(5.dp)).background(colors.tile).clickable(onClick = onNewBoard),
                     contentAlignment = Alignment.Center
-                ) { Text("+", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+                ) { Text("+", color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
             }
         }
 
+    }
+}
+
+@Composable
+fun FixedOptions(colors: WorkspaceColors, activeDoc: org.masterboard.nativeapp.model.BoardDocument,
+    undoEnabled: Boolean,
+    redoEnabled: Boolean,
+    activeTool: ToolKind,
+    optValues: ToolOptionsValues,
+    optCallbacks: ToolOptionsCallbacks,
+    showEraseMenu: Boolean,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+    onAddPage: () -> Unit,
+    onDeletePage: () -> Unit,
+    onPrevPage: () -> Unit,
+    onNextPage: () -> Unit,
+    onRotateLeft: () -> Unit,
+    onRotateRight: () -> Unit,
+    onToggleTemplateStyle: () -> Unit,
+    onEraseMenuChange: (Boolean) -> Unit,
+    onClearAll: () -> Unit,
+    onClearAnnotations: () -> Unit,
+    onClearBackground: () -> Unit
+) {
+    val chromeFg = colors.text
+    val optionsBarBg = colors.panel
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides chromeFg) {
         // 3. Fixed Board Tool Options Bar (Uniform 72dp height)
-        if (!toolbarHidden) {
+        Box {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -648,6 +681,7 @@ fun WorkspaceTopBars(
                     TopMiniBtn(R.drawable.ic_tb_add_page, "Agregar pág", true, onAddPage)
                     TopMiniBtn(R.drawable.ic_tb_delete_page, "Borrar pág", activeDoc.pages.size > 1, onDeletePage)
                 }
+                Row(Modifier.width(392.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TopOptBtn(R.drawable.ic_tb_prev_page, "Anterior", activeDoc.currentPageIndex > 0, onPrevPage)
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("${activeDoc.currentPageIndex + 1} / ${activeDoc.pages.size}", color = chromeFg, fontSize = 12.sp, fontWeight = FontWeight.Bold)
@@ -660,7 +694,7 @@ fun WorkspaceTopBars(
                 Box(Modifier.width(1.dp).height(44.dp).background(Color(0xFF3A4250)))
                 TopOptBtn(R.drawable.ic_tb_bg, "Estilo plantilla", true, onToggleTemplateStyle)
                 Box {
-                    TopOptBtn(R.drawable.ic_tb_clear, "Borrar", true) { onEraseMenuChange(true) }
+                    TopOptBtn(R.drawable.ic_tb_clear, "Limpiar pizarra", true) { onEraseMenuChange(true) }
                     androidx.compose.material3.DropdownMenu(expanded = showEraseMenu, onDismissRequest = { onEraseMenuChange(false) }) {
                         androidx.compose.material3.DropdownMenuItem(text = { Text("Limpiar página completa") }, onClick = { onEraseMenuChange(false); onClearAll() })
                         androidx.compose.material3.DropdownMenuItem(text = { Text("Borrar solo anotaciones") }, onClick = { onEraseMenuChange(false); onClearAnnotations() })
@@ -669,6 +703,7 @@ fun WorkspaceTopBars(
                 }
             }
         }
+            }
     }
 }
 
@@ -687,14 +722,16 @@ private fun TopModeBtn(drawableRes: Int, label: String, selected: Boolean, fg: C
 
 @Composable
 private fun TopOptBtn(drawableRes: Int, desc: String, enabled: Boolean, onClick: () -> Unit) {
-    Box(modifier = Modifier.size(38.dp).clip(RoundedCornerShape(8.dp)).clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
-        Image(painter = painterResource(drawableRes), contentDescription = desc, modifier = Modifier.size(26.dp), alpha = if (enabled) 1f else 0.35f)
+    Column(Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = enabled, onClick = onClick).padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Image(painterResource(drawableRes), null, Modifier.size(24.dp), alpha = if (enabled) 1f else .35f)
+        Text(desc, fontSize = 10.sp, maxLines = 1)
     }
 }
 
 @Composable
 private fun TopMiniBtn(drawableRes: Int, desc: String, enabled: Boolean, onClick: () -> Unit) {
-    Box(modifier = Modifier.size(26.dp).clip(RoundedCornerShape(6.dp)).clickable(enabled = enabled, onClick = onClick), contentAlignment = Alignment.Center) {
-        Image(painter = painterResource(drawableRes), contentDescription = desc, modifier = Modifier.size(19.dp), alpha = if (enabled) 1f else 0.35f)
+    Row(Modifier.height(27.dp).clickable(enabled = enabled, onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
+        Image(painterResource(drawableRes), null, Modifier.size(17.dp), alpha = if (enabled) 1f else .35f)
+        Text(desc, fontSize = 10.sp, maxLines = 1)
     }
 }

@@ -1,6 +1,9 @@
 package org.masterboard.nativeapp.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.nativeCanvas
+import org.masterboard.nativeapp.data.UbzRepository
+import org.masterboard.nativeapp.model.*
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -327,4 +330,59 @@ fun SelectorModeIcon(mode: SelectorMode, modifier: Modifier = Modifier.size(18.d
             drawOval(Color(0xFFE8E8E8), Offset(2f, 3f), Size(size.width - 4f, size.height - 6f), style = Stroke(1.8f, pathEffect = dash))
         }
     }
+}
+
+@Composable
+fun FlowIcon(flow: PageFlow) {
+    Canvas(Modifier.size(48.dp,28.dp)) {
+        val canvas = drawContext.canvas.nativeCanvas
+        canvas.save()
+        canvas.clipRect(0f,0f,size.width,size.height)
+        canvas.scale(size.width/48f,size.height/28f)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        fun sheet(x:Float,y:Float,w:Float,h:Float,active:Boolean=false) {
+            paint.style = android.graphics.Paint.Style.FILL
+            paint.color = if (active) 0xFFF59E5B.toInt() else 0xFFCBD5E1.toInt()
+            canvas.drawRoundRect(x,y,x+w,y+h,2f,2f,paint)
+            paint.style = android.graphics.Paint.Style.STROKE
+            paint.strokeWidth = 1.6f
+            paint.color = 0xFF4B5563.toInt()
+            canvas.drawRoundRect(x,y,x+w,y+h,2f,2f,paint)
+        }
+        val pair = flow == PageFlow.HORIZONTAL_PAIRS || flow == PageFlow.VERTICAL_PAIRS
+        for (x in if (pair) listOf(13f,24f) else listOf(18.5f)) {
+            sheet(x,7.5f,11f,13f,true)
+            if (flow == PageFlow.VERTICAL || flow == PageFlow.VERTICAL_PAIRS) {
+                sheet(x,-5f,11f,8f)
+                sheet(x,24.5f,11f,8f)
+            }
+        }
+        if (flow == PageFlow.HORIZONTAL || flow == PageFlow.HORIZONTAL_PAIRS) {
+            sheet(if (pair) -6f else -4f,7.5f,9f,13f)
+            sheet(if (pair) 45f else 43f,7.5f,9f,13f)
+        }
+        canvas.restore()
+    }
+}
+
+@Composable
+fun SheetPreview(page: BoardPage, stamp: Boolean = false) {
+    Canvas(Modifier.size(if (stamp) 104.dp else 68.dp, if (stamp) 46.dp else 38.dp)) {
+        drawRect(Color.White)
+        val canvas = drawContext.canvas.nativeCanvas
+        canvas.save()
+        canvas.clipRect(0f,0f,size.width,size.height)
+        val zoom = size.width / page.width
+        canvas.scale(zoom,size.height/page.height)
+        if (stamp) UbzRepository.drawPageContent(canvas,page)
+        else UbzRepository.drawPageBackground(canvas,page,zoom)
+        canvas.restore()
+    }
+}
+
+@Composable
+fun StampPreview(label: String, color: Int) {
+    SheetPreview(BoardPage(width=420f,height=186f, stamps=listOf(
+        StampItem(x=210f,y=106f,label=label,color=color)
+    )), true)
 }

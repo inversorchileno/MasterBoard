@@ -16,6 +16,13 @@ enum class ReadingTone(val labelEs: String) {
     DARK("Oscuro")
 }
 
+enum class AppThemeMode(val labelEs: String) {
+    SYSTEM("Igual al sistema"),
+    DARK("Oscuro"),
+    LIGHT("Claro"),
+    GRAY("Gris")
+}
+
 enum class ToolKind(val labelEs: String) {
     TEXT("Escribir"),
     PEN("Lápiz"),
@@ -307,6 +314,8 @@ data class BoardPage(
     val rotationDeg: Int = 0,
     val background: PageBackground = PageBackground.PLAIN,
     val template: TemplateKind = TemplateKind.NONE,
+    val templateDateMillis: Long = System.currentTimeMillis(),
+    val weekStartsOnSunday: Boolean = false,
     val backgroundColor: Int = Color.WHITE,
     val gridSize: Float = 24f,
     val gridColor: Int = 0xFFA5E1FF.toInt(),

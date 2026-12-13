@@ -1,5 +1,6 @@
 package org.masterboard.nativeapp.ui
 
+import org.masterboard.nativeapp.model.AppThemeMode
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -147,6 +148,9 @@ fun WorkspaceScreen(
     repository: UbzRepository,
     pdfRenderer: PdfPageRenderer,
     prefsStore: PreferencesStore,
+    themeMode: AppThemeMode,
+    colors: WorkspaceColors,
+    onThemeChange: (AppThemeMode) -> Unit,
     audioEngine: AudioRecorderEngine,
     onReturnToHub: () -> Unit,
     onRequestOpenPdf: () -> Unit
@@ -168,10 +172,16 @@ fun WorkspaceScreen(
     val activePage = activeDoc.currentPage
 
     // Persisted Master Board customization & preferences
+    var pressure by remember { mutableStateOf(prefsStore.pressure) }
+    var bottomOptions by remember { mutableStateOf(prefsStore.bottomOptions) }
     var barStyle by remember { mutableStateOf(prefsStore.loadBarStyle()) }
     var hiddenTools by remember { mutableStateOf(prefsStore.loadHiddenTools()) }
     var toolOrder by remember { mutableStateOf(prefsStore.loadToolOrder()) }
-    var darkChrome by remember { mutableStateOf(prefsStore.darkMode) }
+    var darkCanvas by remember { mutableStateOf(prefsStore.darkCanvas) }
+    fun toggleCanvas() {
+        darkCanvas = !darkCanvas
+        prefsStore.darkCanvas = darkCanvas
+    }
     var penOnly by remember { mutableStateOf(prefsStore.penOnly) }
     var showRulers by remember { mutableStateOf(prefsStore.showRulers) }
     var autoSaveMinutes by remember { mutableIntStateOf(prefsStore.autoSaveMinutes) }
@@ -193,6 +203,13 @@ fun WorkspaceScreen(
     var penColor by remember { mutableIntStateOf(STANDARD_COLORS[2]) } // Black
     var penWidth by remember { mutableFloatStateOf(4f) }
     var penAlpha by remember { mutableFloatStateOf(1f) }
+    val inkReader = remember { InkReader() }
+    DisposableEffect(inkReader) { onDispose { inkReader.close() } }
+    var handwriting by remember { mutableStateOf(false) }
+    var inkReady by remember { mutableStateOf(false) }
+    var inkBatch by remember(activeDoc.id,activeDoc.currentPageIndex) {
+        mutableStateOf(emptyList<org.masterboard.nativeapp.model.StrokeItem>())
+    }
     var recognizeShapes by remember { mutableStateOf(false) }
     var eraserMode by remember { mutableStateOf(EraserMode.WHOLE) }
     var markerChiselTip by remember { mutableStateOf(false) }
@@ -239,8 +256,8 @@ fun WorkspaceScreen(
 
     // Selection & Undo/Redo
     var selectedStrokeIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    val undoStack = remember { mutableStateListOf<UndoSnapshot>() }
-    val redoStack = remember { mutableStateListOf<UndoSnapshot>() }
+    val undoStack = remember(activeDoc.id, activeDoc.currentPageIndex) { mutableStateListOf<UndoSnapshot>() }
+    val redoStack = remember(activeDoc.id, activeDoc.currentPageIndex) { mutableStateListOf<UndoSnapshot>() }
 
     // Overlays, panels & dialogs
     var showMainMenu by remember { mutableStateOf(false) }
@@ -262,7 +279,10 @@ fun WorkspaceScreen(
     var pdfSearchQuery by remember { mutableStateOf("") }
     var showNewBoardDialog by remember { mutableStateOf(false) }
     var newBoardName by remember { mutableStateOf("") }
-    var pendingTextPoint by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+    var editing by remember(activeDoc.id,activeDoc.currentPageIndex,activeTool) { mutableStateOf<TextItem?>(null) }
+    var existingNote by remember { mutableStateOf<NoteItem?>(null) }
+    var existingComment by remember { mutableStateOf<CommentItem?>(null) }
+    val flash = remember { androidx.compose.animation.core.Animatable(0f) }
     var pendingNotePoint by remember { mutableStateOf<Pair<Float, Float>?>(null) }
     var pendingCommentPoint by remember { mutableStateOf<Pair<Float, Float>?>(null) }
     var pendingAttachmentPoint by remember { mutableStateOf<Pair<Float, Float>?>(null) }
@@ -361,7 +381,14 @@ fun WorkspaceScreen(
         docs[activeDocIdx] = doc.copy(pages = newPages, isModified = true)
     }
 
+    fun startText(x:Float,y:Float, initial:String = "") {
+        editing = TextItem(x=x,y=y,text=initial,color=penColor,fontSizeSp=textSizeSp,
+            bold=textBold,italic=textItalic,fontFamily=textFontFamily)
+        if (initial.isNotEmpty()) updateActivePage { it.copy(texts=it.texts+editing!!) }
+    }
+
     fun performUndo() {
+        editing = null
         val snap = undoStack.removeLastOrNull() ?: return
         val doc = docs.getOrElse(activeDocIdx) { return }
         val cur = doc.currentPage
@@ -399,7 +426,11 @@ fun WorkspaceScreen(
                 doc.copy(ubzPath = file.absolutePath)
             } else doc
             repository.saveDocument(targetDoc).onSuccess {
-                docs[activeDocIdx] = targetDoc.copy(isModified = false)
+                val index = docs.indexOfFirst { it.id == doc.id }
+                if (index >= 0) {
+                    val latest = docs[index]
+                    docs[index] = latest.copy(ubzPath=targetDoc.ubzPath, isModified=latest.pages != doc.pages)
+                }
                 if (!silent) showNotice("Guardado")
             }.onFailure {
                 if (!silent) showNotice("Error al guardar: ${it.message}")
@@ -410,6 +441,7 @@ fun WorkspaceScreen(
     fun captureToSystemScreenshots() {
         val bmp = boardViewRef?.renderPageBitmap() ?: return
         val ok = saveBitmapToScreenshots(context, bmp, "${activeDoc.name}_p${activeDoc.currentPageIndex + 1}")
+        if (ok) scope.launch { flash.snapTo(.85f); flash.animateTo(0f, androidx.compose.animation.core.tween(260)) }
         showNotice(if (ok) "Captura guardada en Imágenes / Screenshots" else "No se pudo guardar la captura")
     }
 
@@ -473,7 +505,7 @@ fun WorkspaceScreen(
     // Build shared ToolOptionsValues & ToolOptionsCallbacks for BOTH fixed top bar and floating popup
     val optValues = ToolOptionsValues(
         penStyle = penStyle, penColor = penColor, penWidth = penWidth, penAlpha = penAlpha,
-        recognizeShapes = recognizeShapes, eraserMode = eraserMode, markerChiselTip = markerChiselTip,
+        handwriting = handwriting, recognizeShapes = recognizeShapes, eraserMode = eraserMode, markerChiselTip = markerChiselTip,
         laserMode = laserMode, laserEffect = laserEffect, laserColor = laserColor, laserWidth = laserWidth,
         laserAlpha = laserAlpha, laserWaitSec = laserWaitSec, laserFadeSec = laserFadeSec,
         spotlightActive = spotlightActive, spotlightMode = spotlightMode, spotlightRadius = spotlightRadius,
@@ -494,7 +526,21 @@ fun WorkspaceScreen(
         onPenColor = { penColor = it },
         onPenWidth = { penWidth = it },
         onPenAlpha = { penAlpha = it },
-        onRecognizeShapes = { recognizeShapes = it },
+        onRecognizeShapes = { recognizeShapes = it; if (it) handwriting = false },
+        onHandwriting = { enabled ->
+            handwriting = enabled
+            if (enabled) {
+                recognizeShapes = false
+                if (!inkReady) {
+                    showNotice("Preparando reconocimiento en español…")
+                    inkReader.prepare {
+                        inkReady = it
+                        if (!it) handwriting = false
+                        showNotice(if (it) "Reconocimiento listo" else "No se pudo descargar el modelo. Se conservan los trazos.")
+                    }
+                }
+            } else inkBatch = emptyList()
+        },
         onEraserMode = { eraserMode = it },
         onEraseAllAnnotations = {
             updateActivePage { it.copy(strokes = emptyList(), shapes = emptyList()) }
@@ -559,12 +605,12 @@ fun WorkspaceScreen(
         onTextItalic = { textItalic = it },
         onInsertTextSnippet = { snippet ->
             dialogTextInput = snippet
-            pendingTextPoint = (activePage.width * 0.35f) to (activePage.height * 0.35f)
+            startText(activePage.width*.35f,activePage.height*.35f,dialogTextInput)
         },
         onStartDictation = {
             showNotice("Toca el micrófono del teclado al insertar texto para dictar")
             dialogTextInput = ""
-            pendingTextPoint = (activePage.width * 0.35f) to (activePage.height * 0.35f)
+            startText(activePage.width*.35f,activePage.height*.35f,dialogTextInput)
         },
         onReadSource = { readSource = it },
         onVoicePlay = { readPageAloud() },
@@ -591,10 +637,46 @@ fun WorkspaceScreen(
         onMeasureUnit = { measureUnit = it }
     )
 
+    LaunchedEffect(inkBatch, inkReady, handwriting) {
+        if (!handwriting || !inkReady || inkBatch.isEmpty()) return@LaunchedEffect
+        delay(1000)
+        val batch = inkBatch
+        val text = kotlinx.coroutines.suspendCancellableCoroutine<String?> { continuation ->
+            inkReader.read(batch) { if (continuation.isActive) continuation.resumeWith(Result.success(it)) }
+        }
+        inkBatch = emptyList()
+        val current = docs.getOrNull(activeDocIdx) ?: return@LaunchedEffect
+        if (current.id != activeDoc.id || current.currentPageIndex != activeDoc.currentPageIndex ||
+            !current.currentPage.strokes.containsAll(batch)) return@LaunchedEffect
+        if (text.isNullOrBlank()) showNotice("No se pudo reconocer. Se conservan los trazos.")
+        else {
+            val points = batch.flatMap { it.points }
+            val typed = TextItem(x = points.minOf { it.x }, y = points.maxOf { it.y },
+                text = text, color = batch.first().color, fontSizeSp = textSizeSp)
+            updateActivePage { it.copy(strokes = it.strokes - batch.toSet(), texts = it.texts + typed) }
+        }
+    }
+
+    val frames = remember(activeDoc.pages, pageFlow) { layoutPages(activeDoc.pages, pageFlow) }
+    LaunchedEffect(pageFlow,activeDoc.id) { boardViewRef?.post { boardViewRef?.fitPageToView() } }
+    var visible by remember { mutableStateOf(emptyList<Int>()) }
+    var neighbors by remember(activeDoc.id) { mutableStateOf(emptyMap<Int,Bitmap>()) }
+    val pdfIndices = activeDoc.pages.map { it.pdfPageIndex }
+    LaunchedEffect(activeDoc.id, visible, pdfIndices) {
+        val uri = activeDoc.pdfUri ?: return@LaunchedEffect
+        neighbors = neighbors.filterKeys { it in visible }
+        for (idx in visible) {
+            val pdf = pdfIndices.getOrNull(idx) ?: continue
+            val bmp = pdfRenderer.renderPage(uri,pdf,.6f) ?: continue
+            neighbors = neighbors + (idx to bmp)
+        }
+    }
+
     // Load PDF pages
     LaunchedEffect(activeDoc.pdfUri, activeDoc.currentPageIndex, activeDoc.zoom) {
         val uri = activeDoc.pdfUri
         val pIdx = activePage.pdfPageIndex
+        primaryPdfBitmap = neighbors[activeDoc.currentPageIndex]
         primaryPdfBitmap = if (uri != null && pIdx != null) {
             pdfRenderer.renderPage(uri, pIdx, activeDoc.zoom)
         } else null
@@ -624,6 +706,7 @@ fun WorkspaceScreen(
 
     BackHandler {
         when {
+            editing != null -> editing = null
             blackoutActive -> blackoutActive = false
             showMainMenu -> showMainMenu = false
             showTemplateStyle -> showTemplateStyle = false
@@ -641,19 +724,16 @@ fun WorkspaceScreen(
         }
     }
 
-    val topBarBg = if (darkChrome) Color(0xFF323232) else Color(0xFFE8ECF2)
-    val optionsBarBg = if (darkChrome) Color(0xFF20242B) else Color(0xFFF4F6F9)
-    val chromeFg = if (darkChrome) Color(0xFFF1F5F9) else Color(0xFF111827)
-    val chromeMuted = if (darkChrome) Color(0xFF9CA3AF) else Color(0xFF4B5563)
     val accentBlue = Color(0xFF2F5FA8)
 
-    Box(modifier = Modifier.fillMaxSize().background(if (darkChrome) Color(0xFF181A1F) else Color(0xFFE2E8F0))) {
+    Box(modifier = Modifier.fillMaxSize().background(colors.panel)) {
         Column(modifier = Modifier.fillMaxSize()) {
             // ── 1-3. FIXED TOP MENU BAR + TABS BAR + 72dp TOOL OPTIONS BAR ──
             if (appMode != AppMode.READING) {
                 Box(modifier = Modifier.fillMaxWidth().zIndex(10f)) {
                     WorkspaceTopBars(
-                        darkChrome = darkChrome,
+                        colors = colors,
+                        darkCanvas = darkCanvas,
                         appMode = appMode,
                         docs = docs,
                         activeDocIdx = activeDocIdx,
@@ -663,12 +743,6 @@ fun WorkspaceScreen(
                         toolbarHidden = toolbarHidden,
                         showPdfOutline = showPdfOutline,
                         showPdfSearch = showPdfSearch,
-                        undoEnabled = undoStack.isNotEmpty(),
-                        redoEnabled = redoStack.isNotEmpty(),
-                        activeTool = activeTool,
-                        optValues = optValues,
-                        optCallbacks = optCallbacks,
-                        showEraseMenu = showEraseMenu,
                         onToggleMainMenu = { showCustomizeVisibility = false; showMainMenu = !showMainMenu },
                         onSelectMode = { mode ->
                             if (mode == AppMode.READING) {
@@ -678,7 +752,7 @@ fun WorkspaceScreen(
                             appMode = mode
                         },
                         onSave = { saveCurrentDocument(false) },
-                        onToggleDark = { darkChrome = !darkChrome; prefsStore.darkMode = darkChrome },
+                        onToggleDark = { toggleCanvas() },
                         onTogglePenOnly = {
                             penOnly = !penOnly
                             prefsStore.penOnly = penOnly
@@ -694,6 +768,20 @@ fun WorkspaceScreen(
                             if (activeDocIdx >= docs.size) activeDocIdx = docs.lastIndex
                         },
                         onNewBoard = { newBoardName = ""; showNewBoardDialog = true },
+
+                    )
+                }
+            }
+
+            val options: @Composable () -> Unit = {
+                if (appMode != AppMode.READING && !toolbarHidden) {
+                    FixedOptions(colors, activeDoc,
+                        undoEnabled = undoStack.isNotEmpty(),
+                        redoEnabled = redoStack.isNotEmpty(),
+                        activeTool = activeTool,
+                        optValues = optValues,
+                        optCallbacks = optCallbacks,
+                        showEraseMenu = showEraseMenu,
                         onUndo = { performUndo() },
                         onRedo = { performRedo() },
                         onAddPage = {
@@ -739,7 +827,7 @@ fun WorkspaceScreen(
                     )
                 }
             }
-
+            if (!bottomOptions) options()
             // ── 4. MAIN GPU CANVAS AREA + OPTIONAL AI/GIF WEB PANEL ─────────
             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
@@ -747,13 +835,23 @@ fun WorkspaceScreen(
                         modifier = Modifier.fillMaxSize().clipToBounds(),
                         factory = { ctx -> GpuBoardView(ctx).also { boardViewRef = it } },
                         update = { view ->
-                            view.page = activePage
+                            view.pages = activeDoc.pages
+                            view.frames = frames
+                            view.paired = pageFlow == PageFlow.HORIZONTAL_PAIRS || pageFlow == PageFlow.VERTICAL_PAIRS
+                            view.focusPage = activeDoc.currentPageIndex
+                            view.pdfNeighbors = neighbors
+                            view.onVisiblePages = { visible = it }
+                            view.onFocusPage = { index,x,y ->
+                                updateActiveDoc { it.copy(currentPageIndex=index,panX=x,panY=y) }
+                            }
+                            view.page = editing?.let { item -> activePage.copy(texts=activePage.texts.filterNot { it.id == item.id }) } ?: activePage
                             view.pdfBitmap = primaryPdfBitmap
                             view.activeTool = activeTool
                             view.penStyle = penStyle
                             view.penColor = penColor
                             view.penWidth = penWidth
                             view.penAlpha = penAlpha
+                            view.highlightFitText = highlightFitText
                             view.recognizeShapes = recognizeShapes
                             view.eraserMode = eraserMode
                             view.markerChiselTip = markerChiselTip
@@ -773,7 +871,9 @@ fun WorkspaceScreen(
                             view.arrowStartEnding = arrowStartEnding
                             view.arrowEndEnding = arrowEndEnding
                             view.arrowTapered = arrowTapered
+                            view.usePenPressure = pressure
                             view.penOnly = penOnly
+                            view.darkCanvasMode = darkCanvas && appMode != AppMode.READING
                             view.canvasLocked = canvasLocked
                             view.showRulers = showRulers && appMode != AppMode.READING
                             view.showComments = showComments
@@ -788,13 +888,41 @@ fun WorkspaceScreen(
                             view.measurePixelsPerUnit = measurePpu
                             view.selectedStrokeIds = selectedStrokeIds
 
-                            view.onStrokeCommitted = { stroke -> updateActivePage { p -> p.copy(strokes = p.strokes + stroke) } }
+                            view.onStrokeCommitted = { stroke ->
+                                updateActivePage { p -> p.copy(strokes = p.strokes + stroke) }
+                                if (handwriting && activeTool == ToolKind.PEN) inkBatch = inkBatch + stroke
+                            }
                             view.onShapeCommitted = { shape -> updateActivePage { p -> p.copy(shapes = p.shapes + shape) } }
                             view.onEraseStrokeIds = { ids -> updateActivePage { p -> p.copy(strokes = p.strokes.filterNot { it.id in ids }) } }
                             view.onReplaceStrokes = { next -> updateActivePage { p -> p.copy(strokes = next) } }
                             view.onRemoveStampId = { id -> updateActivePage { p -> p.copy(stamps = p.stamps.filterNot { it.id == id }) } }
-                            view.onTapForText = { x, y -> dialogTextInput = ""; pendingTextPoint = x to y }
-                            view.onTapForNote = { x, y -> dialogTextInput = ""; pendingNotePoint = x to y }
+                            view.onDropContent = { point, text, image ->
+                                editing = null
+                                val docId = activeDoc.id
+                                val index = view.focusPage
+                                val target = docs[activeDocIdx].pages.getOrNull(index)
+                                if (image != null) {
+                                    scope.launch {
+                                        val file = runCatching { copyWebImage(context,image.source()) }.getOrNull()
+                                        val doc = docs.getOrNull(activeDocIdx)
+                                        if (file == null) showNotice("El sitio no permitió copiar la imagen o el formato no es compatible")
+                                        else if (doc?.id == docId && doc.currentPageIndex == index && doc.currentPage === target) {
+                                            updateActivePage { it.copy(stamps=it.stamps + StampItem(
+                                                x=point.x,y=point.y,label="Imagen",size=1.8f,imagePath=file.absolutePath)) }
+                                        } else {
+                                            file.delete()
+                                            showNotice("La página cambió. Vuelve a soltar la imagen.")
+                                        }
+                                    }
+                                } else if (!text.isNullOrBlank()) {
+                                    updateActivePage { it.copy(texts=it.texts + TextItem(x=point.x,y=point.y,
+                                        text=text,color=penColor,fontSizeSp=textSizeSp)) }
+                                }
+                            }
+                            view.onTapForText = { x, y -> startText(x,y) }
+                            view.onNote = { n -> existingNote = n; dialogTextInput = n.text; pendingNotePoint = n.x to n.y }
+                            view.onComment = { n -> existingComment = n; dialogTextInput = n.text; pendingCommentPoint = n.x to n.y }
+                            view.onTapForNote = { x, y -> existingNote = null; dialogTextInput = ""; pendingNotePoint = x to y }
                             view.onTapForStamp = { x, y ->
                                 val (lbl, col) = STAMPS_LIST.getOrElse(selectedStampIdx) { STAMPS_LIST.first() }
                                 updateActivePage { p ->
@@ -806,7 +934,7 @@ fun WorkspaceScreen(
                                     p.copy(emojis = p.emojis + EmojiItem(x = x, y = y, emoji = selectedEmoji, sizePx = emojiSizePx))
                                 }
                             }
-                            view.onTapForComment = { x, y -> dialogTextInput = ""; pendingCommentPoint = x to y }
+                            view.onTapForComment = { x, y -> existingComment = null; dialogTextInput = ""; pendingCommentPoint = x to y }
                             view.onTapForAudio = { x, y -> pendingAudioPoint = x to y; showAudioDialog = true }
                             view.onTapForAttachment = { x, y ->
                                 pendingAttachmentPoint = x to y
@@ -824,6 +952,20 @@ fun WorkspaceScreen(
                         }
                     )
 
+                    editing?.let { item ->
+                        boardViewRef?.let { view ->
+                            androidx.compose.runtime.key(item.id) {
+                                InlineWriting(view,item,view.zoom) { value ->
+                                    val next = item.copy(text=value)
+                                    editing = next
+                                    updateActivePage(recordUndo=item.text.isEmpty()) { p ->
+                                        p.copy(texts = p.texts.filterNot { it.id == item.id } +
+                                            if (value.isEmpty()) emptyList() else listOf(next))
+                                    }
+                                }
+                            }
+                        }
+                    }
                     // ── REAL UBToolOptionsPopup (2nd tap on active tool, tool-specific!) ──
                     if (showFloatingOptions && hasToolOptions(activeTool) && appMode != AppMode.READING) {
                         Column(
@@ -831,7 +973,7 @@ fun WorkspaceScreen(
                                 .align(Alignment.TopEnd)
                                 .padding(top = 12.dp, end = 74.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xF520242B))
+                                .background(colors.panel.copy(alpha = 0.96f))
                                 .border(1.dp, Color(0xFF475569), RoundedCornerShape(12.dp))
                                 .padding(12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -841,10 +983,10 @@ fun WorkspaceScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(activeTool.labelEs, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp).clickable { showFloatingOptions = false })
+                                Text(activeTool.labelEs, color = colors.text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = colors.text, modifier = Modifier.size(18.dp).clickable { showFloatingOptions = false })
                             }
-                            MasterToolOptionsBody(tool = activeTool, v = optValues, cb = optCallbacks, isPopup = true, fg = Color.White)
+                            MasterToolOptionsBody(tool = activeTool, v = optValues, cb = optCallbacks, isPopup = true, fg = colors.text)
                         }
                     }
                 }
@@ -872,6 +1014,7 @@ fun WorkspaceScreen(
                     NativeWebSidePanel(kind = activeWebPanel!!, onClose = { activeWebPanel = null })
                 }
             }
+            if (bottomOptions) options()
         }
 
         // ── 5. CUSTOMIZABLE FLOATING STYLUS PALETTE (Hidden in Reading Mode) ─
@@ -888,20 +1031,18 @@ fun WorkspaceScreen(
                 BarEdge.BOTTOM -> Alignment.BottomCenter
             }
 
-            Box(
-                modifier = Modifier
-                    .align(barAlignment)
-                    .padding(
-                        top = if (barStyle.edge == BarEdge.TOP) 152.dp else 10.dp,
-                        bottom = 10.dp, start = 8.dp, end = 8.dp
-                    )
-            ) {
+            DockableBar(barStyle, barAlignment, bottomOptions, toolbarHidden, barAutoHiddenCollapsed,
+                onCollapse = { barAutoHiddenCollapsed = true },
+                onDock = { edge ->
+                    barStyle = barStyle.copy(edge = edge)
+                    prefsStore.saveBarStyle(barStyle)
+                }) {
                 FloatingStylusPalette(
                     barStyle = barStyle,
                     barCornerDp = barCornerDp,
                     barInnerColor = barInnerColor,
                     barOuterColor = barOuterColor,
-                    collapsed = barAutoHiddenCollapsed,
+                    collapsed = it,
                     onCollapsedChange = { barAutoHiddenCollapsed = it },
                     visibleTools = visibleTools,
                     activeTool = activeTool,
@@ -915,9 +1056,9 @@ fun WorkspaceScreen(
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = if (barStyle.edge == BarEdge.RIGHT) 72.dp else 14.dp, bottom = 12.dp)
+                    .padding(end = if (barStyle.edge == BarEdge.RIGHT) 72.dp else 14.dp, bottom = if (bottomOptions && !toolbarHidden) 84.dp else 12.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xDD20242B))
+                    .background(colors.panel.copy(alpha = 0.92f))
                     .border(1.dp, Color(0xFF475569), RoundedCornerShape(10.dp))
                     .padding(horizontal = 6.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -926,10 +1067,10 @@ fun WorkspaceScreen(
                 Box(
                     modifier = Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)).clickable { boardViewRef?.zoomOut() },
                     contentAlignment = Alignment.Center
-                ) { Text("−", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+                ) { Text("−", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
                 Text(
                     "${(activeDoc.zoom * 100f).roundToInt()} %",
-                    color = Color.White,
+                    color = colors.text,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clickable { boardViewRef?.setZoomPercent(100f) }.padding(horizontal = 4.dp)
@@ -937,7 +1078,7 @@ fun WorkspaceScreen(
                 Box(
                     modifier = Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)).clickable { boardViewRef?.zoomIn() },
                     contentAlignment = Alignment.Center
-                ) { Text("+", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+                ) { Text("+", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
             }
         }
 
@@ -981,6 +1122,7 @@ fun WorkspaceScreen(
         // ── 8. FULL 2-COLUMN MASTER BOARD TOUCH MENU ────────────────────────
         if (showMainMenu) {
             MasterBoardMainMenuOverlay(
+                colors = colors,
                 menuCategory = menuCategory,
                 onSelectCategory = { menuCategory = it },
                 showCustomizeVisibility = showCustomizeVisibility,
@@ -1019,7 +1161,6 @@ fun WorkspaceScreen(
                             showNotice(if (ok) "Exportado como PDF en Descargas" else "Error al exportar PDF")
                         }
                     },
-                    "Preferencias..." to { showMainMenu = false; showPreferencesDialog = true }
                 ),
                 edicionCards = listOf(
                     "Tamaño 16:9 (Ancho)" to {
@@ -1054,7 +1195,7 @@ fun WorkspaceScreen(
                     "Pizarra / PDF (Mostrar u ocultar)" to { showCustomizeVisibility = true },
                     "Mover elementos..." to { showMainMenu = false; showMoveItemsDialog = true },
                     "Estilo barra..." to { showMainMenu = false; showBarStyleDialog = true },
-                    (if (darkChrome) "✓ Modo oscuro" else "Modo oscuro") to { darkChrome = !darkChrome; prefsStore.darkMode = darkChrome },
+                    (if (darkCanvas) "✓ Modo oscuro" else "Modo oscuro") to { toggleCanvas() },
                     "Dirección: ${pageFlow.labelEs}" to {
                         val entries = PageFlow.entries
                         pageFlow = entries[(entries.indexOf(pageFlow) + 1) % entries.size]
@@ -1086,7 +1227,7 @@ fun WorkspaceScreen(
             TemplateStyleOverlay(
                 page = activePage,
                 pageFlow = pageFlow,
-                weekStartsOnSunday = weekStartsOnSunday,
+                weekStartsOnSunday = if (activePage.template == TemplateKind.NONE) weekStartsOnSunday else activePage.weekStartsOnSunday,
                 onUpdatePage = { transform -> updateActivePage(recordUndo = false, transform = transform) },
                 onChangeFlow = { pageFlow = it; prefsStore.pageFlow = it },
                 onToggleSunday = { weekStartsOnSunday = it; prefsStore.weekStartsOnSunday = it },
@@ -1111,11 +1252,19 @@ fun WorkspaceScreen(
         }
 
         if (showPreferencesDialog) {
-            PreferencesDialog(
-                autoSaveMinutes = autoSaveMinutes, showRulers = showRulers, pageFlow = pageFlow, darkMode = darkChrome,
-                onSave = { mins, rulers, flow, dark ->
-                    autoSaveMinutes = mins; showRulers = rulers; pageFlow = flow; darkChrome = dark
-                    prefsStore.autoSaveMinutes = mins; prefsStore.showRulers = rulers; prefsStore.pageFlow = flow; prefsStore.darkMode = dark
+            PreferencesDialog(pressure, bottomOptions, barStyle,
+                autoSaveMinutes = autoSaveMinutes, showRulers = showRulers, pageFlow = pageFlow, themeMode = themeMode, colors = colors,
+                onSave = { mins, rulers, flow, theme, usePressure, bottom, style ->
+                    pressure = usePressure
+                    prefsStore.pressure = pressure
+                    bottomOptions = bottom
+                    prefsStore.bottomOptions = bottom
+                    barStyle = style
+                    barAutoHiddenCollapsed = false
+                    prefsStore.saveBarStyle(style)
+                    autoSaveMinutes = mins; showRulers = rulers; pageFlow = flow
+                    onThemeChange(theme)
+                    prefsStore.autoSaveMinutes = mins; prefsStore.showRulers = rulers; prefsStore.pageFlow = flow
                     showNotice("Preferencias guardadas")
                 },
                 onDismiss = { showPreferencesDialog = false }
@@ -1140,17 +1289,17 @@ fun WorkspaceScreen(
         if (showCommentListDialog) {
             AlertDialog(
                 onDismissRequest = { showCommentListDialog = false },
-                containerColor = Color(0xFF20242B), titleContentColor = Color.White,
+                containerColor = colors.panel, titleContentColor = colors.text,
                 title = { Text("Lista de notas rápidas (${activePage.comments.size})") },
                 text = {
-                    if (activePage.comments.isEmpty()) Text("No hay notas rápidas en esta página.", color = Color(0xFF94A3B8))
+                    if (activePage.comments.isEmpty()) Text("No hay notas rápidas en esta página.", color = colors.text)
                     else LazyColumn(modifier = Modifier.width(360.dp).heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(activePage.comments) { cm ->
                             Row(
-                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFF2B313C)).padding(10.dp),
+                                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(colors.tile).padding(10.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(cm.text, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                                Text(cm.text, color = colors.text, fontSize = 13.sp, modifier = Modifier.weight(1f))
                                 Icon(Icons.Default.Close, contentDescription = "Borrar", tint = Color(0xFFF87171), modifier = Modifier.size(18.dp).clickable {
                                     updateActivePage { p -> p.copy(comments = p.comments.filterNot { it.id == cm.id }) }
                                 })
@@ -1158,14 +1307,14 @@ fun WorkspaceScreen(
                         }
                     }
                 },
-                confirmButton = { TextButton(onClick = { showCommentListDialog = false }) { Text("Cerrar", color = Color(0xFF93C5FD)) } }
+                confirmButton = { TextButton(onClick = { showCommentListDialog = false }) { Text("Cerrar", color = colors.text) } }
             )
         }
 
         if (showPdfOutline && activeDoc.isPdf) {
             AlertDialog(
                 onDismissRequest = { showPdfOutline = false },
-                containerColor = Color(0xFF20242B), titleContentColor = Color.White,
+                containerColor = colors.panel, titleContentColor = colors.text,
                 title = { Text("Índice de páginas (${activeDoc.pages.size})", fontWeight = FontWeight.Bold) },
                 text = {
                     LazyColumn(modifier = Modifier.width(340.dp).heightIn(max = 360.dp)) {
@@ -1175,18 +1324,18 @@ fun WorkspaceScreen(
                                     .background(if (p.index == activeDoc.currentPageIndex) accentBlue else Color.Transparent)
                                     .clickable { updateActiveDoc { it.copy(currentPageIndex = p.index) }; showPdfOutline = false }
                                     .padding(10.dp)
-                            ) { Text("Página ${p.index + 1}", color = Color.White, fontSize = 13.sp) }
+                            ) { Text("Página ${p.index + 1}", color = if (p.index == activeDoc.currentPageIndex) Color.White else colors.text, fontSize = 13.sp) }
                         }
                     }
                 },
-                confirmButton = { TextButton(onClick = { showPdfOutline = false }) { Text("Cerrar", color = Color(0xFF93C5FD)) } }
+                confirmButton = { TextButton(onClick = { showPdfOutline = false }) { Text("Cerrar", color = colors.text) } }
             )
         }
 
         if (showPdfSearch && activeDoc.isPdf) {
             AlertDialog(
                 onDismissRequest = { showPdfSearch = false },
-                containerColor = Color(0xFF20242B), titleContentColor = Color.White,
+                containerColor = colors.panel, titleContentColor = colors.text,
                 title = { Text("Ir a página / Buscar", fontWeight = FontWeight.Bold) },
                 text = { OutlinedTextField(value = pdfSearchQuery, onValueChange = { pdfSearchQuery = it }, label = { Text("Número de página o texto") }, singleLine = true) },
                 confirmButton = {
@@ -1199,16 +1348,16 @@ fun WorkspaceScreen(
                             if (idx >= 0) { updateActiveDoc { it.copy(currentPageIndex = idx) }; showPdfSearch = false }
                             else showNotice("Sin coincidencias")
                         }
-                    }, colors = ButtonDefaults.buttonColors(containerColor = accentBlue)) { Text("Buscar") }
+                    }, colors = ButtonDefaults.buttonColors(containerColor = accentBlue, contentColor = Color.White)) { Text("Buscar") }
                 },
-                dismissButton = { TextButton(onClick = { showPdfSearch = false }) { Text("Cancelar", color = Color(0xFFCBD5E1)) } }
+                dismissButton = { TextButton(onClick = { showPdfSearch = false }) { Text("Cancelar", color = colors.text) } }
             )
         }
 
         if (showNewBoardDialog) {
             AlertDialog(
                 onDismissRequest = { showNewBoardDialog = false },
-                containerColor = Color(0xFF20242B), titleContentColor = Color.White,
+                containerColor = colors.panel, titleContentColor = colors.text,
                 title = { Text("Nueva pizarra", fontWeight = FontWeight.Bold) },
                 text = { OutlinedTextField(value = newBoardName, onValueChange = { newBoardName = it }, label = { Text("Nombre del proyecto") }, singleLine = true) },
                 confirmButton = {
@@ -1218,47 +1367,26 @@ fun WorkspaceScreen(
                         activeDocIdx = docs.lastIndex
                         showNewBoardDialog = false
                         saveCurrentDocument(true)
-                    }, colors = ButtonDefaults.buttonColors(containerColor = accentBlue)) { Text("Crear") }
+                    }, colors = ButtonDefaults.buttonColors(containerColor = accentBlue, contentColor = Color.White)) { Text("Crear") }
                 },
-                dismissButton = { TextButton(onClick = { showNewBoardDialog = false }) { Text("Cancelar", color = Color(0xFFCBD5E1)) } }
-            )
-        }
-
-        if (pendingTextPoint != null) {
-            AlertDialog(
-                onDismissRequest = { pendingTextPoint = null },
-                containerColor = Color(0xFF20242B), titleContentColor = Color.White,
-                title = { Text("Escribir texto ($textFontFamily · ${textSizeSp.roundToInt()}pt)") },
-                text = { OutlinedTextField(value = dialogTextInput, onValueChange = { dialogTextInput = it }, label = { Text("Texto") }) },
-                confirmButton = {
-                    Button(onClick = {
-                        val pt = pendingTextPoint!!
-                        if (dialogTextInput.isNotBlank()) {
-                            updateActivePage { p ->
-                                p.copy(texts = p.texts + TextItem(x = pt.first, y = pt.second, text = dialogTextInput, color = penColor, fontSizeSp = textSizeSp, bold = textBold, italic = textItalic, fontFamily = textFontFamily))
-                            }
-                        }
-                        pendingTextPoint = null
-                    }) { Text("Insertar") }
-                },
-                dismissButton = { TextButton(onClick = { pendingTextPoint = null }) { Text("Cancelar") } }
+                dismissButton = { TextButton(onClick = { showNewBoardDialog = false }) { Text("Cancelar", color = colors.text) } }
             )
         }
 
         if (pendingNotePoint != null) {
             AlertDialog(
                 onDismissRequest = { pendingNotePoint = null },
-                containerColor = Color(0xFF20242B), titleContentColor = Color.White,
-                title = { Text("Agregar nota adhesiva") },
+                containerColor = colors.panel, titleContentColor = colors.text,
+                title = { Text(if (existingNote == null) "Agregar nota adhesiva" else "Nota adhesiva") },
                 text = { OutlinedTextField(value = dialogTextInput, onValueChange = { dialogTextInput = it }, label = { Text("Nota") }) },
                 confirmButton = {
                     Button(onClick = {
                         val pt = pendingNotePoint!!
                         if (dialogTextInput.isNotBlank()) {
-                            updateActivePage { p -> p.copy(notes = p.notes + NoteItem(x = pt.first, y = pt.second, text = dialogTextInput, backgroundColor = noteColor)) }
+                            updateActivePage { p -> p.copy(notes = existingNote?.let { old -> p.notes.map { if (it.id == old.id) it.copy(text=dialogTextInput) else it } } ?: p.notes + NoteItem(x = pt.first, y = pt.second, text = dialogTextInput, backgroundColor = noteColor)) }
                         }
                         pendingNotePoint = null
-                    }) { Text("Agregar") }
+                    }) { Text("Guardar") }
                 },
                 dismissButton = { TextButton(onClick = { pendingNotePoint = null }) { Text("Cancelar") } }
             )
@@ -1267,14 +1395,14 @@ fun WorkspaceScreen(
         if (pendingCommentPoint != null) {
             AlertDialog(
                 onDismissRequest = { pendingCommentPoint = null },
-                containerColor = Color(0xFF20242B), titleContentColor = Color.White,
+                containerColor = colors.panel, titleContentColor = colors.text,
                 title = { Text("Nota rápida / Comentario") },
                 text = { OutlinedTextField(value = dialogTextInput, onValueChange = { dialogTextInput = it }, label = { Text("Comentario") }) },
                 confirmButton = {
                     Button(onClick = {
                         val pt = pendingCommentPoint!!
                         if (dialogTextInput.isNotBlank()) {
-                            updateActivePage { p -> p.copy(comments = p.comments + CommentItem(x = pt.first, y = pt.second, text = dialogTextInput)) }
+                            updateActivePage { p -> p.copy(comments = existingComment?.let { old -> p.comments.map { if (it.id == old.id) it.copy(text=dialogTextInput) else it } } ?: p.comments + CommentItem(x = pt.first, y = pt.second, text = dialogTextInput)) }
                         }
                         pendingCommentPoint = null
                     }) { Text("Guardar") }
@@ -1283,10 +1411,11 @@ fun WorkspaceScreen(
             )
         }
 
+        if (flash.value > 0f) Box(Modifier.fillMaxSize().background(Color.White.copy(alpha=flash.value)))
         if (pendingAttachmentPoint != null && attachmentKind == AttachmentKind.HYPERLINK) {
             AlertDialog(
                 onDismissRequest = { pendingAttachmentPoint = null },
-                containerColor = Color(0xFF20242B), titleContentColor = Color.White,
+                containerColor = colors.panel, titleContentColor = colors.text,
                 title = { Text("Insertar hipervínculo") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

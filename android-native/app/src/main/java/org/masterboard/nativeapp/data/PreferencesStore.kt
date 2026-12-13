@@ -1,5 +1,6 @@
 package org.masterboard.nativeapp.data
 
+import org.masterboard.nativeapp.model.AppThemeMode
 import android.content.Context
 import org.masterboard.nativeapp.model.BarEdge
 import org.masterboard.nativeapp.model.BarHideEffect
@@ -16,14 +17,14 @@ class PreferencesStore(context: Context) {
     private val prefs = context.getSharedPreferences("masterboard_native_prefs", Context.MODE_PRIVATE)
 
     fun loadBarStyle(): BarStyleConfig = BarStyleConfig(
-        innerColor = prefs.getInt("bar_inner", 0xFF20242B.toInt()),
-        outerColor = prefs.getInt("bar_outer", 0xFF3A4250.toInt()),
-        opacityPercent = prefs.getInt("bar_opacity", 94),
-        roundnessPercent = prefs.getInt("bar_roundness", 60),
+        innerColor = prefs.getInt("bar_inner", 0xFF323232.toInt()),
+        outerColor = prefs.getInt("bar_outer", 0xFFAAAAAA.toInt()),
+        opacityPercent = prefs.getInt("bar_opacity", 100),
+        roundnessPercent = prefs.getInt("bar_roundness", 40),
         edge = runCatching { BarEdge.valueOf(prefs.getString("bar_edge", BarEdge.RIGHT.name)!!) }.getOrDefault(BarEdge.RIGHT),
         autoHide = prefs.getBoolean("bar_autohide", false),
         hideEffect = runCatching { BarHideEffect.valueOf(prefs.getString("bar_effect", BarHideEffect.SLIDE.name)!!) }.getOrDefault(BarHideEffect.SLIDE),
-        hideDelayMs = prefs.getInt("bar_delay", 1500)
+        hideDelayMs = prefs.getInt("bar_delay", 1000)
     )
 
     fun saveBarStyle(cfg: BarStyleConfig) {
@@ -59,9 +60,26 @@ class PreferencesStore(context: Context) {
         prefs.edit().putString("tool_order", order.joinToString(",") { it.name }).apply()
     }
 
-    var darkMode: Boolean
-        get() = prefs.getBoolean("dark_mode", true)
-        set(value) = prefs.edit().putBoolean("dark_mode", value).apply()
+    var themeMode: AppThemeMode
+        get() {
+            // Earlier releases used dark_mode only for the workspace controls.
+            val saved = prefs.getString("theme_mode", null)
+            return AppThemeMode.entries.firstOrNull { it.name == saved }
+                ?: if (prefs.getBoolean("dark_mode", true)) AppThemeMode.DARK else AppThemeMode.LIGHT
+        }
+        set(value) = prefs.edit().putString("theme_mode", value.name).apply()
+
+    var darkCanvas: Boolean
+        get() = prefs.getBoolean("dark_canvas", false)
+        set(value) = prefs.edit().putBoolean("dark_canvas", value).apply()
+
+    var pressure: Boolean
+        get() = prefs.getBoolean("pressure", true)
+        set(value) = prefs.edit().putBoolean("pressure", value).apply()
+
+    var bottomOptions: Boolean
+        get() = prefs.getBoolean("bottom_options", false)
+        set(value) = prefs.edit().putBoolean("bottom_options", value).apply()
 
     var penOnly: Boolean
         get() = prefs.getBoolean("pen_only", false)

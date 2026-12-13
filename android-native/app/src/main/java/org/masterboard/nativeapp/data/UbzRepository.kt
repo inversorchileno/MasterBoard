@@ -106,7 +106,8 @@ class UbzRepository(private val context: Context) {
         runCatching {
             val target = doc.ubzPath?.let { File(it) } ?: newProjectFile(doc.name)
             target.parentFile?.mkdirs()
-            val temp = File(target.parentFile, "${target.name}.tmp")
+            val temp = File.createTempFile("board-", ".tmp", target.parentFile)
+            try {
 
             ZipOutputStream(FileOutputStream(temp)).use { zos ->
                 // 1. OpenBoard metadata.rdf
@@ -114,6 +115,15 @@ class UbzRepository(private val context: Context) {
                 zos.write(buildMetadataRdf(doc).toByteArray(Charsets.UTF_8))
                 zos.closeEntry()
 
+                val media = doc.pages.flatMap { it.stamps }.mapNotNull { it.imagePath }.distinct()
+                for (path in media) {
+                    val image = File(path).canonicalFile
+                    if (!image.isFile || image.parentFile != context.filesDir ||
+                        !(image.name.startsWith("drop_") || image.name.startsWith("custom_stamp_"))) continue
+                    zos.putNextEntry(ZipEntry("media/"+image.name))
+                    image.inputStream().use { it.copyTo(zos) }
+                    zos.closeEntry()
+                }
                 // 2. Each page as OpenBoard-compatible SVG + thumbnail PNG
                 doc.pages.forEachIndexed { idx, page ->
                     val pageNum = String.format(Locale.US, "%03d", idx)
@@ -133,20 +143,53 @@ class UbzRepository(private val context: Context) {
                 }
             }
 
-            if (target.exists()) target.delete()
-            temp.renameTo(target)
+            java.nio.file.Files.move(temp.toPath(),target.toPath(),
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE,java.nio.file.StandardCopyOption.REPLACE_EXISTING)
             target
+            } finally {
+                temp.delete()
+            }
         }
     }
 
     suspend fun loadDocument(filePath: String): Result<BoardDocument> = withContext(Dispatchers.IO) {
         runCatching {
             val file = File(filePath)
+            val images = mutableMapOf<String,String>()
             val svgPages = mutableMapOf<Int, String>()
             ZipInputStream(BufferedInputStream(FileInputStream(file))).use { zis ->
                 var entry: ZipEntry? = zis.nextEntry
                 while (entry != null) {
                     val name = entry.name
+                    if (name.matches(Regex("media/(drop_|custom_stamp_)[a-zA-Z0-9._-]+"))) {
+                        val out = File.createTempFile("drop_", ".img", context.filesDir)
+                        try {
+                            out.outputStream().use { stream ->
+                                val buf = ByteArray(16384)
+                                var total = 0
+                                while (true) {
+                                    val n = zis.read(buf)
+                                    if (n < 0) break
+                                    total += n
+                                    require(total <= 32*1024*1024)
+                                    stream.write(buf,0,n)
+                                }
+                            }
+                            val hash = java.security.MessageDigest.getInstance("SHA-256")
+                            out.inputStream().use { input ->
+                                val buf = ByteArray(16384)
+                                while (true) {
+                                    val n = input.read(buf)
+                                    if (n < 0) break
+                                    hash.update(buf,0,n)
+                                }
+                            }
+                            val key = hash.digest().joinToString("") { "%02x".format(it) }
+                            val stored = File(context.filesDir,"drop_"+key)
+                            if (!stored.exists()) check(out.renameTo(stored))
+                            images[name] = stored.path
+                        } finally { out.delete() }
+                    }
                     val match = Regex("page(\\d+)\\.svg$", RegexOption.IGNORE_CASE).find(name)
                     if (match != null) {
                         val idx = match.groupValues[1].toIntOrNull() ?: 0
@@ -160,7 +203,7 @@ class UbzRepository(private val context: Context) {
                 listOf(BoardPage(index = 0))
             } else {
                 svgPages.toSortedMap().entries.mapIndexed { i, (_, svg) ->
-                    parsePageSvg(i, svg)
+                    parsePageSvg(i, svg,images)
                 }
             }
 
@@ -299,7 +342,7 @@ class UbzRepository(private val context: Context) {
 
         sb.append(
             """<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:ub="http://uniboard.mnemis.com/document" version="1.1" ub:version="4.8.0" viewBox="0 0 ${page.width.roundToInt()} ${page.height.roundToInt()}" ub:dark-background="$darkFlag" ub:crossed-background="$crossedFlag" ub:ruled-background="$ruledFlag" ub:grid-size="${page.gridSize.roundToInt()}" ub:bg-color="$bgHex">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:ub="http://uniboard.mnemis.com/document" version="1.1" ub:version="4.8.0" viewBox="0 0 ${page.width.roundToInt()} ${page.height.roundToInt()}" ub:dark-background="$darkFlag" ub:crossed-background="$crossedFlag" ub:ruled-background="$ruledFlag" ub:rotation="${page.rotationDeg}" ub:template="${page.template}" ub:date="${page.templateDateMillis}" ub:sunday="${page.weekStartsOnSunday}" ub:grid-size="${page.gridSize.roundToInt()}" ub:bg-color="$bgHex">
 <rect x="0" y="0" width="${page.width.roundToInt()}" height="${page.height.roundToInt()}" fill="$bgHex" />
 """
         )
@@ -311,7 +354,7 @@ class UbzRepository(private val context: Context) {
                 String.format(Locale.US, "%.1f,%.1f", it.x, it.y)
             }
             sb.append(
-                """<polyline points="$pts" fill="none" stroke="$colorHex" stroke-width="${String.format(Locale.US, "%.2f", stroke.width)}" stroke-opacity="${String.format(Locale.US, "%.2f", stroke.alpha)}" stroke-linecap="round" stroke-linejoin="round" ub:pen-style="${stroke.style.name}" ub:highlighter="${stroke.isHighlighter}" />"""
+                """<polyline points="$pts" fill="none" stroke="$colorHex" stroke-width="${String.format(Locale.US, "%.2f", stroke.width)}" stroke-opacity="${String.format(Locale.US, "%.2f", stroke.alpha)}" stroke-linecap="round" stroke-linejoin="round" ub:pressure="${stroke.points.joinToString(" ") { it.pressure.toString() }}" ub:chisel="${stroke.chiselTip}" ub:pen-style="${stroke.style.name}" ub:highlighter="${stroke.isHighlighter}" />"""
             ).append('\n')
         }
 
@@ -319,14 +362,14 @@ class UbzRepository(private val context: Context) {
             val strokeHex = String.format(Locale.US, "#%06X", 0xFFFFFF and shape.strokeColor)
             val fillHex = if (shape.fillColor == Color.TRANSPARENT) "none" else String.format(Locale.US, "#%06X", 0xFFFFFF and shape.fillColor)
             sb.append(
-                """<line x1="${shape.startX}" y1="${shape.startY}" x2="${shape.endX}" y2="${shape.endY}" stroke="$strokeHex" stroke-width="${shape.strokeWidth}" fill="$fillHex" ub:shape-kind="${shape.kind.name}" />"""
+                """<line x1="${shape.startX}" y1="${shape.startY}" x2="${shape.endX}" y2="${shape.endY}" stroke="$strokeHex" stroke-width="${shape.strokeWidth}" fill="$fillHex" ub:start="${shape.startEnding}" ub:end="${shape.endEnding}" ub:taper="${shape.tapered}" ub:shape-kind="${shape.kind.name}" />"""
             ).append('\n')
         }
 
         for (t in page.texts) {
             val colorHex = String.format(Locale.US, "#%06X", 0xFFFFFF and t.color)
             sb.append(
-                """<text x="${t.x}" y="${t.y}" fill="$colorHex" font-size="${t.fontSizeSp}">${escapeXml(t.text)}</text>"""
+                """<text x="${t.x}" y="${t.y}" fill="$colorHex" font-size="${t.fontSizeSp}" ub:font="${escapeXml(t.fontFamily)}" ub:bold="${t.bold}" ub:italic="${t.italic}">${escapeXml(t.text)}</text>"""
             ).append('\n')
         }
 
@@ -337,11 +380,17 @@ class UbzRepository(private val context: Context) {
             ).append('\n')
         }
 
+        for (cm in page.comments) {
+            sb.append("""<text x="${cm.x}" y="${cm.y}" ub:comment="true" ub:created="${cm.timestampMs}">${escapeXml(cm.text)}</text>""")
+        }
+        for (st in page.stamps) {
+            sb.append("""<ub:stamp x="${st.x}" y="${st.y}" label="${escapeXml(st.label)}" color="${st.color}" size="${st.size}" image="${escapeXml(st.imagePath?.let { "media/"+File(it).name }.orEmpty())}"/>""")
+        }
         sb.append("</svg>")
         return sb.toString()
     }
 
-    private fun parsePageSvg(index: Int, svg: String): BoardPage {
+    private fun parsePageSvg(index: Int, svg: String, images: Map<String,String>): BoardPage {
         var bgColor = Color.WHITE
         var background = PageBackground.PLAIN
         var gridSize = 40f
@@ -359,12 +408,13 @@ class UbzRepository(private val context: Context) {
         Regex("""<polyline\s+([^>]+)/?>""").findAll(svg).forEach { m ->
             val attrs = m.groupValues[1]
             val ptsRaw = attr(attrs, "points") ?: return@forEach
-            val pts = ptsRaw.trim().split(Regex("\\s+")).mapNotNull { pair ->
+            val pressures = attr(attrs, "ub:pressure")?.split(" ")
+            val pts = ptsRaw.trim().split(Regex("\\s+")).mapIndexedNotNull { i, pair ->
                 val parts = pair.split(",")
                 if (parts.size == 2) {
                     val x = parts[0].toFloatOrNull()
                     val y = parts[1].toFloatOrNull()
-                    if (x != null && y != null) StrokePoint(x, y) else null
+                    if (x != null && y != null) StrokePoint(x, y, pressures?.getOrNull(i)?.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(0f,1f) ?: .5f) else null
                 } else null
             }
             if (pts.isNotEmpty()) {
@@ -373,7 +423,7 @@ class UbzRepository(private val context: Context) {
                 val alpha = attr(attrs, "stroke-opacity")?.toFloatOrNull() ?: 1f
                 val style = runCatching { PenStyle.valueOf(attr(attrs, "ub:pen-style") ?: "BALLPOINT") }.getOrDefault(PenStyle.BALLPOINT)
                 val isHl = attr(attrs, "ub:highlighter") == "true"
-                strokes += StrokeItem(points = pts, color = color, width = width, alpha = alpha, style = style, isHighlighter = isHl)
+                strokes += StrokeItem(points = pts, color = color, width = width, alpha = alpha, style = style, isHighlighter = isHl, chiselTip = attr(attrs,"ub:chisel") == "true")
             }
         }
 
@@ -389,35 +439,58 @@ class UbzRepository(private val context: Context) {
             val width = attr(attrs, "stroke-width")?.toFloatOrNull() ?: 4f
             val fillRaw = attr(attrs, "fill")
             val fillColor = if (fillRaw == null || fillRaw == "none") Color.TRANSPARENT else runCatching { Color.parseColor(fillRaw) }.getOrDefault(Color.TRANSPARENT)
-            shapes += ShapeItem(kind = kind, startX = x1, startY = y1, endX = x2, endY = y2, strokeColor = strokeColor, strokeWidth = width, fillColor = fillColor)
+            val ends = org.masterboard.nativeapp.model.LineEnding.entries
+            shapes += ShapeItem(startEnding = ends.firstOrNull { it.name == attr(attrs,"ub:start") } ?: ends.first(),
+                endEnding = ends.firstOrNull { it.name == attr(attrs,"ub:end") } ?: org.masterboard.nativeapp.model.LineEnding.NONE,
+                tapered = attr(attrs,"ub:taper") == "true", kind = kind, startX = x1, startY = y1, endX = x2, endY = y2, strokeColor = strokeColor, strokeWidth = width, fillColor = fillColor)
         }
 
         val texts = mutableListOf<TextItem>()
         val notes = mutableListOf<NoteItem>()
+        val comments = mutableListOf<org.masterboard.nativeapp.model.CommentItem>()
+        val stamps = Regex("""<ub:stamp ([^>]+)>""").findAll(svg).mapNotNull { match ->
+            val attrs = match.groupValues[1]
+            val file = unescapeXml(attr(attrs,"image").orEmpty())
+            org.masterboard.nativeapp.model.StampItem(
+                x = attr(attrs,"x")?.toFloatOrNull() ?: return@mapNotNull null,
+                y = attr(attrs,"y")?.toFloatOrNull() ?: return@mapNotNull null,
+                color = attr(attrs,"color")?.toIntOrNull() ?: Color.RED,
+                size = attr(attrs,"size")?.toFloatOrNull() ?: 1f,
+                label = unescapeXml(attr(attrs,"label").orEmpty()),
+                imagePath = images[file])
+        }.toList()
         Regex("""<text\s+([^>]*)>(.*?)</text>""", RegexOption.DOT_MATCHES_ALL).findAll(svg).forEach { m ->
             val attrs = m.groupValues[1]
             val body = unescapeXml(m.groupValues[2])
             val x = attr(attrs, "x")?.toFloatOrNull() ?: 100f
             val y = attr(attrs, "y")?.toFloatOrNull() ?: 100f
-            if (attr(attrs, "ub:note") == "true") {
+            if (attr(attrs,"ub:comment") == "true") {
+                comments += org.masterboard.nativeapp.model.CommentItem(x=x,y=y,text=body,
+                    timestampMs=attr(attrs,"ub:created")?.toLongOrNull() ?: System.currentTimeMillis())
+            } else if (attr(attrs, "ub:note") == "true") {
                 val bg = runCatching { Color.parseColor(attr(attrs, "ub:note-bg") ?: "#FFF59D") }.getOrDefault(0xFFFFF59D.toInt())
                 notes += NoteItem(x = x, y = y, text = body, backgroundColor = bg)
             } else {
                 val fill = runCatching { Color.parseColor(attr(attrs, "fill") ?: "#111827") }.getOrDefault(Color.BLACK)
                 val fs = attr(attrs, "font-size")?.toFloatOrNull() ?: 22f
-                texts += TextItem(x = x, y = y, text = body, color = fill, fontSizeSp = fs)
+                texts += TextItem(x = x, y = y, text = body, color = fill, fontSizeSp = fs, bold = attr(attrs,"ub:bold") == "true", italic = attr(attrs,"ub:italic") == "true", fontFamily = attr(attrs,"ub:font") ?: "Sans")
             }
         }
 
         return BoardPage(
             index = index,
+            rotationDeg = attr(svg,"ub:rotation")?.toIntOrNull() ?: 0,
+            template = org.masterboard.nativeapp.model.TemplateKind.entries.firstOrNull { it.name == attr(svg,"ub:template") }
+                ?: org.masterboard.nativeapp.model.TemplateKind.NONE,
+            templateDateMillis = attr(svg,"ub:date")?.toLongOrNull() ?: System.currentTimeMillis(),
+            weekStartsOnSunday = attr(svg,"ub:sunday") == "true",
             background = background,
             backgroundColor = bgColor,
             gridSize = gridSize,
             strokes = strokes,
             shapes = shapes,
             texts = texts,
-            notes = notes
+            comments = comments, stamps = stamps, notes = notes
         )
     }
 
@@ -513,7 +586,22 @@ class UbzRepository(private val context: Context) {
             val margin = 70f
             val w = page.width - margin * 2
             val h = page.height - margin * 2
-            canvas.drawText(page.template.labelEs, margin, margin - 14f, titlePaint)
+            val date = java.util.Calendar.getInstance().apply { timeInMillis = page.templateDateMillis }
+            val spanish = Locale("es","CL")
+            val start = if (page.weekStartsOnSunday) 1 else 2
+            fun week(): List<String> {
+                date.add(java.util.Calendar.DATE, -((date.get(java.util.Calendar.DAY_OF_WEEK) - start + 7) % 7))
+                val formatter = SimpleDateFormat("EEE dd/MM", spanish)
+                return List(7) { formatter.format(date.time).also { date.add(java.util.Calendar.DATE, 1) } }
+            }
+            val format = when (page.template) {
+                org.masterboard.nativeapp.model.TemplateKind.DAILY_PLANNER -> "EEEE dd/MM/yyyy"
+                org.masterboard.nativeapp.model.TemplateKind.MONTHLY_CALENDAR -> "MMMM yyyy"
+                org.masterboard.nativeapp.model.TemplateKind.YEAR_PLANNER -> "yyyy"
+                else -> null
+            }
+            val suffix = format?.let { " · " + SimpleDateFormat(it,spanish).format(date.time) }.orEmpty()
+            canvas.drawText(page.template.labelEs + suffix, margin, margin - 14f, titlePaint)
 
             when (page.template) {
                 org.masterboard.nativeapp.model.TemplateKind.TODO_LIST,
@@ -545,7 +633,7 @@ class UbzRepository(private val context: Context) {
                     }
                 }
                 org.masterboard.nativeapp.model.TemplateKind.WEEKLY_CALENDAR -> {
-                    val days = listOf("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
+                    val days = week()
                     val colW = w / 7f
                     days.forEachIndexed { c, d ->
                         val x = margin + c * colW
@@ -555,7 +643,7 @@ class UbzRepository(private val context: Context) {
                     }
                 }
                 org.masterboard.nativeapp.model.TemplateKind.WEEKLY_HOURS -> {
-                    val days = listOf("Hora", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom")
+                    val days = listOf("Hora") + week()
                     val colW = w / 8f
                     val rowH = (h - 44f) / 12f
                     days.forEachIndexed { c, d ->
@@ -571,11 +659,18 @@ class UbzRepository(private val context: Context) {
                     }
                 }
                 org.masterboard.nativeapp.model.TemplateKind.MONTHLY_CALENDAR -> {
-                    val days = listOf("Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom")
+                    val days = List(7) { java.text.DateFormatSymbols(spanish).shortWeekdays[(start-1+it)%7+1] }
+                    date.set(java.util.Calendar.DAY_OF_MONTH, 1)
+                    val offset = (date.get(java.util.Calendar.DAY_OF_WEEK) - start + 7) % 7
                     val colW = w / 7f
-                    val rowH = (h - 44f) / 5f
+                    val rowH = (h - 44f) / 6f
+                    for (day in 1..date.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)) {
+                        val cell = day - 1 + offset
+                        canvas.drawText(day.toString(), margin + cell%7 * colW + 10f,
+                            margin + 72f + cell/7 * rowH, labelPaint)
+                    }
                     days.forEachIndexed { c, d -> canvas.drawText(d, margin + c * colW + 12f, margin + 30f, labelPaint) }
-                    for (r in 0..5) canvas.drawLine(margin, margin + 44f + r * rowH, margin + w, margin + 44f + r * rowH, linePaint)
+                    for (r in 0..6) canvas.drawLine(margin, margin + 44f + r * rowH, margin + w, margin + 44f + r * rowH, linePaint)
                     for (c in 0..7) canvas.drawLine(margin + c * colW, margin + 44f, margin + c * colW, margin + h, linePaint)
                 }
                 org.masterboard.nativeapp.model.TemplateKind.YEAR_PLANNER -> {
@@ -726,7 +821,7 @@ class UbzRepository(private val context: Context) {
             }
         }
 
-        fun drawPageContent(canvas: Canvas, page: BoardPage, showComments: Boolean = true) {
+        fun drawPageContent(canvas: Canvas, page: BoardPage, showComments: Boolean = true, media: ((Canvas, org.masterboard.nativeapp.model.StampItem) -> Boolean)? = null) {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 strokeCap = Paint.Cap.ROUND
@@ -762,25 +857,25 @@ class UbzRepository(private val context: Context) {
             }
             textPaint.typeface = android.graphics.Typeface.DEFAULT
             for (n in page.notes) {
-                val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = n.backgroundColor }
-                val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = 0x40000000
-                    style = Paint.Style.STROKE
-                    strokeWidth = 2f
+                canvas.save()
+                canvas.translate(n.x,n.y)
+                val tab = Path().apply {
+                    moveTo(0f,0f); lineTo(29f,0f); lineTo(42f,13f)
+                    lineTo(42f,42f); lineTo(0f,42f); close()
                 }
-                val noteW = 240f
-                val noteH = 150f
-                canvas.drawRoundRect(n.x, n.y, n.x + noteW, n.y + noteH, 12f, 12f, bgPaint)
-                canvas.drawRoundRect(n.x, n.y, n.x + noteW, n.y + noteH, 12f, 12f, borderPaint)
-                textPaint.color = if (Color.luminance(n.backgroundColor) < 0.35f) Color.WHITE else 0xFF1F2937.toInt()
-                textPaint.textSize = 22f
-                var cy = n.y + 34f
-                for (line in n.text.split("\n").take(4)) {
-                    canvas.drawText(line.take(26), n.x + 14f, cy, textPaint)
-                    cy += 28f
-                }
+                val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = n.backgroundColor }
+                canvas.drawPath(tab,ink)
+                ink.color = if (Color.luminance(n.backgroundColor) < .35f) Color.WHITE else Color.DKGRAY
+                ink.style = Paint.Style.STROKE
+                ink.strokeWidth = 2f
+                canvas.drawPath(tab,ink)
+                canvas.drawLine(29f,0f,29f,13f,ink)
+                canvas.drawLine(29f,13f,42f,13f,ink)
+                for (y in 18..34 step 8) canvas.drawLine(7f,y.toFloat(),33f,y.toFloat(),ink)
+                canvas.restore()
             }
             for (st in page.stamps) {
+                if (media?.invoke(canvas,st) == true) continue
                 if (st.imagePath != null && File(st.imagePath).exists()) {
                     val bmp = runCatching { android.graphics.BitmapFactory.decodeFile(st.imagePath) }.getOrNull()
                     if (bmp != null) {
@@ -817,11 +912,20 @@ class UbzRepository(private val context: Context) {
             }
             if (showComments) {
                 for (cm in page.comments) {
-                    val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF16A34A.toInt() }
-                    canvas.drawCircle(cm.x, cm.y, 18f, bg)
-                    textPaint.color = Color.WHITE
-                    textPaint.textSize = 20f
-                    canvas.drawText("!", cm.x - 4f, cm.y + 7f, textPaint)
+                    val bubble = Path().apply {
+                        moveTo(-18f,-14f); lineTo(18f,-14f); lineTo(18f,12f)
+                        lineTo(-2f,12f); lineTo(-13f,22f); lineTo(-11f,12f); lineTo(-18f,12f); close()
+                    }
+                    canvas.save()
+                    canvas.translate(cm.x,cm.y)
+                    val ink = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFDB43.toInt() }
+                    canvas.drawPath(bubble,ink)
+                    ink.color = Color.DKGRAY
+                    ink.strokeWidth = 2f
+                    ink.style = Paint.Style.STROKE
+                    canvas.drawPath(bubble,ink)
+                    for (x in -8..8 step 8) canvas.drawCircle(x.toFloat(),0f,1.4f,ink)
+                    canvas.restore()
                 }
             }
             for (au in page.audios) {
@@ -844,19 +948,35 @@ class UbzRepository(private val context: Context) {
             if (stroke.points.isEmpty()) return
             paint.color = stroke.color
             paint.alpha = (stroke.alpha * 255).roundToInt().coerceIn(10, 255)
-            paint.strokeWidth = when (stroke.style) {
-                PenStyle.MARKER -> stroke.width * 1.6f
-                PenStyle.CALLIGRAPHY -> stroke.width * 1.4f
-                else -> stroke.width
+            paint.style = Paint.Style.STROKE
+            paint.strokeJoin = Paint.Join.ROUND
+            paint.strokeCap = if (stroke.chiselTip) Paint.Cap.SQUARE else Paint.Cap.ROUND
+            val pts = stroke.points
+            val pressure = pts.sumOf { it.pressure.toDouble() }.toFloat() / pts.size
+            val width = stroke.width
+            paint.strokeWidth = when {
+                stroke.isHighlighter -> width
+                stroke.style == PenStyle.MARKER -> width * 1.8f * (.8f + pressure * .4f)
+                stroke.style == PenStyle.PENCIL -> width * (.3f + pressure * .4f)
+                else -> width
             }
-            paint.strokeCap = if (stroke.chiselTip || stroke.style == PenStyle.CALLIGRAPHY) {
-                Paint.Cap.SQUARE
-            } else {
-                Paint.Cap.ROUND
+            if (stroke.style == PenStyle.PENCIL) {
+                paint.alpha = (paint.alpha * (.28f + pressure * .58f)).roundToInt()
             }
-            if (stroke.points.size == 1) {
-                val p = stroke.points[0]
-                canvas.drawPoint(p.x, p.y, paint)
+            if (pts.size == 1) {
+                canvas.drawPoint(pts.first().x, pts.first().y, paint)
+                return
+            }
+            if (stroke.style == PenStyle.FOUNTAIN || stroke.style == PenStyle.CALLIGRAPHY) {
+                for (i in 1 until pts.size) {
+                    val a = pts[i-1]
+                    val b = pts[i]
+                    val angle = kotlin.math.atan2(b.y - a.y, b.x - a.x)
+                    val nib = if (stroke.style == PenStyle.FOUNTAIN)
+                        .2f + .8f * kotlin.math.abs(kotlin.math.sin(angle + Math.PI.toFloat()/4)) else 1f
+                    paint.strokeWidth = (width * nib * (a.pressure + b.pressure)).coerceAtLeast(.5f)
+                    canvas.drawLine(a.x, a.y, b.x, b.y, paint)
+                }
                 return
             }
             val path = Path()
@@ -872,6 +992,13 @@ class UbzRepository(private val context: Context) {
             val last = stroke.points.last()
             path.lineTo(last.x, last.y)
             canvas.drawPath(path, paint)
+            if (stroke.style == PenStyle.PENCIL) {
+                val grain = Paint(paint).apply {
+                    strokeWidth *= 0.45f
+                    pathEffect = android.graphics.DashPathEffect(floatArrayOf(2f, 3f), 0f)
+                }
+                canvas.drawPath(path, grain)
+            }
         }
 
         private fun buildShapePath(shape: ShapeItem): Path {
@@ -1062,24 +1189,34 @@ class UbzRepository(private val context: Context) {
                 }
             }
 
-            if (isLineLike && shape.tapered) {
-                val angle = kotlin.math.atan2((shape.endY - shape.startY).toDouble(), (shape.endX - shape.startX).toDouble())
-                val perpX = -kotlin.math.sin(angle).toFloat() * (shape.strokeWidth * 0.85f)
-                val perpY = kotlin.math.cos(angle).toFloat() * (shape.strokeWidth * 0.85f)
-                val taperedPath = Path().apply {
-                    moveTo(shape.startX, shape.startY)
-                    lineTo(shape.endX + perpX, shape.endY + perpY)
-                    lineTo(shape.endX - perpX, shape.endY - perpY)
-                    close()
-                }
-                val tf = Paint(stroke).apply { style = Paint.Style.FILL; pathEffect = null }
-                canvas.drawPath(taperedPath, tf)
-            } else {
+            if (!isLineLike) {
                 canvas.drawPath(path, stroke)
-            }
-
-            if (isLineLike) {
-                val angle = kotlin.math.atan2((shape.endY - shape.startY).toDouble(), (shape.endX - shape.startX).toDouble())
+            } else {
+                val dx = shape.endX - shape.startX
+                val dy = shape.endY - shape.startY
+                val length = kotlin.math.hypot(dx, dy)
+                if (length == 0f) return
+                val angle = kotlin.math.atan2(dy.toDouble(), dx.toDouble())
+                fun trim(end: org.masterboard.nativeapp.model.LineEnding) = when (end) {
+                    org.masterboard.nativeapp.model.LineEnding.CLOSED_ARROW ->
+                        minOf(length * .4f, maxOf(16f, shape.strokeWidth * 4.2f) * .75f)
+                    org.masterboard.nativeapp.model.LineEnding.OPEN_ARROW -> minOf(length * .4f, shape.strokeWidth * .55f)
+                    else -> 0f
+                } / length
+                val sx = shape.startX + dx * trim(shape.startEnding)
+                val sy = shape.startY + dy * trim(shape.startEnding)
+                val ex = shape.endX - dx * trim(shape.endEnding)
+                val ey = shape.endY - dy * trim(shape.endEnding)
+                if (shape.tapered) {
+                    val px = -dy / length * shape.strokeWidth * .85f
+                    val py = dx / length * shape.strokeWidth * .85f
+                    canvas.drawPath(Path().apply {
+                        moveTo(sx, sy)
+                        lineTo(ex + px, ey + py)
+                        lineTo(ex - px, ey - py)
+                        close()
+                    }, Paint(stroke).apply { style = Paint.Style.FILL; pathEffect = null })
+                } else canvas.drawLine(sx, sy, ex, ey, stroke)
                 drawLineEnding(canvas, shape.endX, shape.endY, angle, shape.endEnding, shape.strokeWidth, stroke)
                 drawLineEnding(canvas, shape.startX, shape.startY, angle + Math.PI, shape.startEnding, shape.strokeWidth, stroke)
             }
