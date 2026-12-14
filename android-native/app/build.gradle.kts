@@ -26,6 +26,17 @@ android {
             // Sign with debug key when no release keystore is configured so APK installs directly.
             signingConfig = signingConfigs.getByName("debug")
         }
+
+        // Keep the universal release as a baseline while testing shrinking on ARM64.
+        create("arm64") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            ndk {
+                abiFilters += "arm64-v8a"
+            }
+            isMinifyEnabled = true
+            isShrinkResources = true
+        }
     }
 
     compileOptions {

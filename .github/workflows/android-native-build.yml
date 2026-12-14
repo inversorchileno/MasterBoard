@@ -28,31 +28,68 @@ jobs:
         with:
           gradle-version: 8.8
 
-      - name: Build Master Board Native APK
+      - name: Build universal and optimized ARM64 APKs
         working-directory: android-native
-        run: gradle assembleRelease --no-daemon
+        run: gradle :app:assembleRelease :app:assembleArm64 --no-daemon
 
-      - name: Upload Native APK artifact
+      - name: Check architectures and report download sizes
+        run: |
+          set -euo pipefail
+          cp android-native/app/build/outputs/apk/release/app-release.apk MasterBoard-native.apk
+          cp android-native/app/build/outputs/apk/arm64/app-arm64.apk MasterBoard-native-arm64.apk
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          arm64 = {"arm64-v8a"}
+          variants = {
+              "MasterBoard-native.apk": arm64 | {"armeabi-v7a", "x86", "x86_64"},
+              "MasterBoard-native-arm64.apk": arm64,
+          }
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              for name, expected in variants.items():
+                  with ZipFile(name) as apk:
+                      libs = [p for p in apk.namelist() if p.startswith("lib/") and p.endswith(".so")]
+                      abis = {p.split("/")[1] for p in libs}
+                      ink = {p.split("/")[1] for p in libs if p.endswith("/libdigitalink.so")}
+                      if abis != expected or ink != expected:
+                          raise SystemExit(f"{name} has unexpected native libraries: {libs}")
+                  print(f"- {name} · {Path(name).stat().st_size / 1_000_000:.2f} MB", file=summary)
+          PY
+
+      - name: Upload universal APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MasterBoard-native-universal
+          path: MasterBoard-native.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload optimized ARM64 APK
         uses: actions/upload-artifact@v4
         with:
           name: MasterBoard-native-arm64
-          path: android-native/app/build/outputs/apk/release/app-release.apk
+          path: MasterBoard-native-arm64.apk
+          if-no-files-found: error
           retention-days: 30
 
-      - name: Publish direct Native APK to pre-release
+      - name: Publish both APKs to pre-release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          APK_SRC="android-native/app/build/outputs/apk/release/app-release.apk"
-          APK_OUT="MasterBoard-native.apk"
-          cp "$APK_SRC" "$APK_OUT"
           TAG="android-native-preview"
-          NOTES="Compilación nativa Android (Kotlin + Jetpack Compose + GPU Canvas) desde \`${GITHUB_SHA::7}\`. Descarga directa: \`MasterBoard-native.apk\`."
+          NOTES="Master Board para Android desde \`${GITHUB_SHA::7}\`.
+
+          - \`MasterBoard-native-arm64.apk\` para equipos ARM de 64 bits, como el Galaxy S24 FE. Incluye optimizaciones en prueba.
+          - \`MasterBoard-native.apk\` para equipos ARM o x86 de 32 o 64 bits. Usa esta opción si tienes dudas o si falla la optimizada.
+
+          Respalda los proyectos fuera de la aplicación antes de desinstalar una versión anterior."
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK_OUT" --clobber
+            gh release upload "$TAG" MasterBoard-native.apk MasterBoard-native-arm64.apk --clobber
             gh release edit "$TAG" --notes "$NOTES"
           else
-            gh release create "$TAG" "$APK_OUT" \
+            gh release create "$TAG" MasterBoard-native.apk MasterBoard-native-arm64.apk \
               --title "Master Board Android Nativo (Preview)" \
               --notes "$NOTES" \
               --prerelease
