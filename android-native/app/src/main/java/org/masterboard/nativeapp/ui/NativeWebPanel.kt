@@ -15,6 +15,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -151,6 +154,7 @@ fun NativeWebSidePanel(
         ) {
             Text(
                 text = if (kind == WebPanelKind.AI) "Asistentes IA" else "GIFs (KLIPY)",
+                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 color = Color.White,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
@@ -188,63 +192,69 @@ fun NativeWebSidePanel(
             }
         }
 
-        if(kind==WebPanelKind.AI) {
-            if (status.isNotBlank()) Text(status,color=Color.White,fontSize=12.sp,modifier=Modifier.padding(6.dp))
-            Row(Modifier.horizontalScroll(rememberScrollState())) {
-                if (instruction.isNotBlank()) {
-                    androidx.compose.material3.TextButton(onClick={retry++}) { Text("Insertar en IA",color=Color.White) }
-                    if (attachment != null && attachment.authority == ctx.packageName+".files") {
+        // Keep the web content reachable when the phone keyboard reduces the viewport.
+        BoxWithConstraints {
+            val limit = minOf(180.dp, maxHeight * .48f)
+            Column(Modifier.heightIn(max = limit).verticalScroll(rememberScrollState())) {
+                if(kind==WebPanelKind.AI) {
+                    if (status.isNotBlank()) Text(status,color=Color.White,fontSize=12.sp,modifier=Modifier.padding(6.dp))
+                    Row(Modifier.horizontalScroll(rememberScrollState())) {
+                        if (instruction.isNotBlank()) {
+                            androidx.compose.material3.TextButton(onClick={retry++}) { Text("Insertar en IA",color=Color.White) }
+                            if (attachment != null && attachment.authority == ctx.packageName+".files") {
+                                androidx.compose.material3.TextButton(onClick={
+                                    val view = webViewRef ?: return@TextButton
+                                    val target = origin
+                                    scope.launch {
+                                        val file = prepareCapture(ctx,attachment)
+                                        val result = if (file != null) view.fillAssistant(js,target,"",file) else "manual"
+                                        status = if (result == "attached") "Comprueba el adjunto en la IA antes de enviar."
+                                            else "Usa el botón de adjuntar de la IA y confirma la captura preparada."
+                                    }
+                                }) { Text("Adjuntar captura",color=Color.White) }
+                            }
+                            androidx.compose.material3.TextButton(onClick={
+                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Instrucción",instruction))
+                                status = "Instrucción copiada. Puedes pegarla en el chat."
+                            }) { Text("Copiar instrucción",color=Color.White) }
+                        }
                         androidx.compose.material3.TextButton(onClick={
-                            val view = webViewRef ?: return@TextButton
-                            val target = origin
-                            scope.launch {
-                                val file = prepareCapture(ctx,attachment)
-                                val result = if (file != null) view.fillAssistant(js,target,"",file) else "manual"
-                                status = if (result == "attached") "Comprueba el adjunto en la IA antes de enviar."
-                                    else "Usa el botón de adjuntar de la IA y confirma la captura preparada."
+                            clipboard.primaryClip?.let { clip ->
+                                if (clip.itemCount>0) clip.getItemAt(0).text?.toString()?.takeIf { it.isNotBlank() }?.let(paste)
                             }
-                        }) { Text("Adjuntar captura",color=Color.White) }
+                        }) { Text("Pegar respuesta en el lienzo",color=Color.White) }
                     }
-                    androidx.compose.material3.TextButton(onClick={
-                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Instrucción",instruction))
-                        status = "Instrucción copiada. Puedes pegarla en el chat."
-                    }) { Text("Copiar instrucción",color=Color.White) }
+                    if (attachment!=null) Text(
+                        if (attachment.authority == ctx.packageName+".files") "Pulsa Adjuntar captura para compartirla con " + tabs[activeIdx].first + "."
+                        else "Usa Adjuntar en la IA y confirma el audio preparado.",
+                        color=Color.White,fontSize=12.sp,modifier=Modifier.padding(horizontal=6.dp))
                 }
-                androidx.compose.material3.TextButton(onClick={
-                    clipboard.primaryClip?.let { clip ->
-                        if (clip.itemCount>0) clip.getItemAt(0).text?.toString()?.takeIf { it.isNotBlank() }?.let(paste)
-                    }
-                }) { Text("Pegar respuesta en el lienzo",color=Color.White) }
-            }
-            if (attachment!=null) Text(
-                if (attachment.authority == ctx.packageName+".files") "Pulsa Adjuntar captura para compartirla con " + tabs[activeIdx].first + "."
-                else "Usa Adjuntar en la IA y confirma el audio preparado.",
-                color=Color.White,fontSize=12.sp,modifier=Modifier.padding(horizontal=6.dp))
-        }
-        if (tabs.size > 1) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xFF282E38))
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                tabs.forEachIndexed { idx, (name, url) ->
-                    val sel = idx == activeIdx
-                    Box(
+                if (tabs.size > 1) {
+                    Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(if (sel) Color(0xFF2F5FA8) else Color(0xFF3A4250))
-                            .clickable {
-                                if (idx != activeIdx) {
-                                    activeIdx = idx
-                                    webViewRef?.loadUrl(url)
-                                } else retry++
-                            }
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                            .fillMaxWidth()
+                            .background(Color(0xFF282E38))
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        tabs.forEachIndexed { idx, (name, url) ->
+                            val sel = idx == activeIdx
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(if (sel) Color(0xFF2F5FA8) else Color(0xFF3A4250))
+                                    .clickable {
+                                        if (idx != activeIdx) {
+                                            activeIdx = idx
+                                            webViewRef?.loadUrl(url)
+                                        } else retry++
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                            ) {
+                                Text(name, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            }
+                        }
                     }
                 }
             }

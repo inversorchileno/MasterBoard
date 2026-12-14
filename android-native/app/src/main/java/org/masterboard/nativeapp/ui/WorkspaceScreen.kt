@@ -21,6 +21,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -156,6 +159,9 @@ fun WorkspaceScreen(
     onRequestOpenPdf: () -> Unit
 ) {
     val context = LocalContext.current
+    val window = LocalConfiguration.current
+    val layout = WorkspaceLayout.forWindow(window.screenWidthDp, window.screenHeightDp)
+    val tallTablet = layout == WorkspaceLayout.TABLET_TALL
     val scope = rememberCoroutineScope()
 
     val docs = remember { mutableStateListOf<BoardDocument>().apply { addAll(initialDocs) } }
@@ -175,6 +181,9 @@ fun WorkspaceScreen(
     var pressure by remember { mutableStateOf(prefsStore.pressure) }
     var bottomOptions by remember { mutableStateOf(prefsStore.bottomOptions) }
     var barStyle by remember { mutableStateOf(prefsStore.loadBarStyle()) }
+    var portraitEdge by remember(barStyle.edge) {
+        mutableStateOf(if (barStyle.edge == BarEdge.RIGHT) BarEdge.RIGHT else BarEdge.LEFT)
+    }
     var hiddenTools by remember { mutableStateOf(prefsStore.loadHiddenTools()) }
     var toolOrder by remember { mutableStateOf(prefsStore.loadToolOrder()) }
     var darkCanvas by remember { mutableStateOf(prefsStore.darkCanvas) }
@@ -561,11 +570,14 @@ fun WorkspaceScreen(
             return
         }
         if (tool == ToolKind.SPOTLIGHT) {
-            if (activeTool == ToolKind.SPOTLIGHT && spotlightActive) {
+            if (layout.phone && activeTool == tool && spotlightActive) {
+                showFloatingOptions = !showFloatingOptions
+            } else if (activeTool == ToolKind.SPOTLIGHT && spotlightActive) {
                 spotlightActive = false
                 showFloatingOptions = false
             } else {
                 activeTool = ToolKind.SPOTLIGHT
+                showFloatingOptions = false
                 spotlightActive = true
             }
             return
@@ -682,7 +694,7 @@ fun WorkspaceScreen(
         onModifyStamp = ::modifyStamp,
         onSelectEmoji = { selectedEmoji = it },
         onEmojiSize = { emojiSizePx = it },
-        onOpenGifs = { aiRequest=""; aiFile=null; activeWebPanel = WebPanelKind.GIF },
+        onOpenGifs = { showFloatingOptions = false; aiRequest=""; aiFile=null; activeWebPanel = WebPanelKind.GIF },
         onCommentPrev = {
             if (activeDoc.currentPageIndex > 0) updateActiveDoc { it.copy(currentPageIndex = it.currentPageIndex - 1) }
         },
@@ -770,7 +782,9 @@ fun WorkspaceScreen(
     }
 
     val frames = remember(activeDoc.pages, pageFlow) { layoutPages(activeDoc.pages, pageFlow) }
-    LaunchedEffect(pageFlow,activeDoc.id) { boardViewRef?.post { boardViewRef?.fitPageToView() } }
+    LaunchedEffect(pageFlow, activeDoc.id, layout, appMode, activeWebPanel, thumbnails) {
+        boardViewRef?.post { boardViewRef?.fitPageToView() }
+    }
     var visible by remember { mutableStateOf(emptyList<Int>()) }
     var neighbors by remember(activeDoc.id) { mutableStateOf(emptyMap<Int,Bitmap>()) }
     val pdfIndices = activeDoc.pages.map { it.pdfPageIndex }
@@ -851,14 +865,73 @@ fun WorkspaceScreen(
     }
     val accentBlue = Color(0xFF2F5FA8)
 
+    val pageActions = PageActions(
+        undoEnabled = undoStack.isNotEmpty(),
+        redoEnabled = redoStack.isNotEmpty(),
+        onUndo = { performUndo() },
+        onRedo = { performRedo() },
+        onAddPage = {
+            updateActiveDoc { doc ->
+                doc.copy(pages = doc.pages + BoardPage(index = doc.pages.size), currentPageIndex = doc.pages.size, isModified = true)
+            }
+        },
+        onDeletePage = {
+            updateActiveDoc { doc ->
+                val list = doc.pages.toMutableList()
+                list.removeAt(doc.currentPageIndex)
+                val re = list.mapIndexed { i, p -> p.copy(index = i) }
+                doc.copy(pages = re, currentPageIndex = doc.currentPageIndex.coerceAtMost(re.lastIndex), isModified = true)
+            }
+        },
+        onPrevPage = { updateActiveDoc { it.copy(currentPageIndex = (it.currentPageIndex - 1).coerceAtLeast(0)) } },
+        onNextPage = { updateActiveDoc { it.copy(currentPageIndex = (it.currentPageIndex + 1).coerceAtMost(it.pages.lastIndex)) } },
+        onRotateLeft = {
+            updateActivePage(recordUndo = false) { it.copy(rotationDeg = (it.rotationDeg - 90 + 360) % 360) }
+            showNotice("Página rotada -90°")
+        },
+        onRotateRight = {
+            updateActivePage(recordUndo = false) { it.copy(rotationDeg = (it.rotationDeg + 90) % 360) }
+            showNotice("Página rotada +90°")
+        },
+        onToggleTemplateStyle = { showTemplateStyle = !showTemplateStyle },
+        onClearAll = {
+            updateActivePage {
+                it.copy(
+                    strokes = emptyList(), shapes = emptyList(), texts = emptyList(),
+                    notes = emptyList(), stamps = emptyList(), emojis = emptyList(),
+                    comments = emptyList(), audios = emptyList(), attachments = emptyList()
+                )
+            }
+        },
+        onClearAnnotations = { updateActivePage { it.copy(strokes = emptyList(), shapes = emptyList()) } },
+        onClearBackground = {
+            updateActivePage(recordUndo = false) {
+                it.copy(background = PageBackground.PLAIN, template = TemplateKind.NONE, backgroundColor = AColor.WHITE)
+            }
+        }
+    )
+    val visibleTools = remember(toolOrder, hiddenTools) { toolOrder.filterNot { it in hiddenTools } }
+    val showTools = appMode != AppMode.READING && !toolbarHidden
+    val phoneTools: @Composable () -> Unit = {
+        PhoneTools(layout == WorkspaceLayout.PHONE_WIDE, visibleTools, activeTool, noteColor,
+            Color(barStyle.innerColor), { paletteIcon(it, spotlightMode, attachmentKind) }, ::selectTool) {
+            showFloatingOptions = false
+            showCustomizeVisibility = false
+            menuCategory = "Herramientas"
+            showMainMenu = true
+        }
+    }
     androidx.compose.runtime.CompositionLocalProvider(LocalCanvas provides boardViewRef) {
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize().background(colors.panel)) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize().background(colors.panel).displayCutoutPadding().imePadding()) {
         val panelWidth = if (activeWebPanel == null) 0.dp else minOf(460.dp, maxWidth * .60f)
         Column(modifier = Modifier.fillMaxSize()) {
             // ── 1-3. FIXED TOP MENU BAR + TABS BAR + 72dp TOOL OPTIONS BAR ──
             if (appMode != AppMode.READING) {
                 Box(modifier = Modifier.fillMaxWidth().zIndex(10f)) {
                     WorkspaceTopBars(
+                        layout = layout,
+                        pages = pageActions,
+                        onFit = { boardViewRef?.fitPageToView() },
                         colors = colors,
                         darkCanvas = darkCanvas,
                         appMode = appMode,
@@ -871,8 +944,9 @@ fun WorkspaceScreen(
                         showPdfOutline = showPdfOutline,
                         noIndex = bookmarks?.isEmpty()==true,
                         showPdfSearch = showPdfSearch,
-                        onToggleMainMenu = { showCustomizeVisibility = false; showMainMenu = !showMainMenu },
+                        onToggleMainMenu = { showFloatingOptions = false; showCustomizeVisibility = false; showMainMenu = !showMainMenu },
                         onSelectMode = { mode ->
+                            showFloatingOptions = false
                             if (mode == AppMode.READING) {
                                 readingTone = ReadingTone.SEPIA
                                 activeTool = ToolKind.HAND
@@ -887,13 +961,16 @@ fun WorkspaceScreen(
                             showNotice(if (penOnly) "Solo lápiz activado" else "Solo lápiz desactivado")
                         },
                         onToggleLock = { canvasLocked = !canvasLocked },
-                        onToggleOutline = { if (activeDoc.isPdf) showPdfOutline = !showPdfOutline },
+                        onToggleOutline = {
+                            if (bookmarks?.isEmpty() == true) showNotice("No disponible en este PDF")
+                            else if (activeDoc.isPdf) showPdfOutline = !showPdfOutline
+                        },
                         onToggleSearch = { if (activeDoc.isPdf) showPdfSearch = !showPdfSearch },
-                        onToggleToolbarHidden = { toolbarHidden = !toolbarHidden },
-                        onSelectDoc = { activeDocIdx = it },
+                        onToggleToolbarHidden = { showFloatingOptions = false; toolbarHidden = !toolbarHidden },
+                        onSelectDoc = { showFloatingOptions = false; activeDocIdx = it },
                         onCloseDoc = { idx ->
                             docs.removeAt(idx)
-                            if (activeDocIdx >= docs.size) activeDocIdx = docs.lastIndex
+                            if (idx < activeDocIdx || activeDocIdx > docs.lastIndex) activeDocIdx--
                         },
                         onNewBoard = { newBoardName = ""; showNewBoardDialog = true },
 
@@ -905,7 +982,7 @@ fun WorkspaceScreen(
                 if (appMode != AppMode.READING && !toolbarHidden) {
                     val mark=audioMark
                     if(mark!=null && activePage.audios.any { it.id==mark.id }) {
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.SpaceEvenly) {
                             TextButton(onClick={ audioEngine.resumeOrPlay(mark.filePath) }) { Text("▶ Reproducir",color=colors.text) }
                             TextButton(onClick={ audioEngine.pausePlayback() }) { Text("Ⅱ Pausar",color=colors.text) }
                             TextButton(onClick={ audioEngine.stopPlayback() }) { Text("■ Detener",color=colors.text) }
@@ -919,61 +996,33 @@ fun WorkspaceScreen(
                                 audioMark=null
                                 askDelete=false
                             }) {Text("Sí")}},dismissButton={TextButton(onClick={askDelete=false}){Text("No")}})
-                    } else FixedOptions(colors, activeDoc,
-                        undoEnabled = undoStack.isNotEmpty(),
-                        redoEnabled = redoStack.isNotEmpty(),
-                        activeTool = activeTool,
-                        optValues = optValues,
-                        optCallbacks = optCallbacks,
-                        showEraseMenu = showEraseMenu,
-                        onUndo = { performUndo() },
-                        onRedo = { performRedo() },
-                        onAddPage = {
-                            updateActiveDoc { doc ->
-                                doc.copy(pages = doc.pages + BoardPage(index = doc.pages.size), currentPageIndex = doc.pages.size, isModified = true)
-                            }
-                        },
-                        onDeletePage = {
-                            updateActiveDoc { doc ->
-                                val list = doc.pages.toMutableList()
-                                list.removeAt(doc.currentPageIndex)
-                                val re = list.mapIndexed { i, p -> p.copy(index = i) }
-                                doc.copy(pages = re, currentPageIndex = doc.currentPageIndex.coerceAtMost(re.lastIndex), isModified = true)
-                            }
-                        },
-                        onPrevPage = { updateActiveDoc { it.copy(currentPageIndex = (it.currentPageIndex - 1).coerceAtLeast(0)) } },
-                        onNextPage = { updateActiveDoc { it.copy(currentPageIndex = (it.currentPageIndex + 1).coerceAtMost(it.pages.lastIndex)) } },
-                        onRotateLeft = {
-                            updateActivePage(recordUndo = false) { it.copy(rotationDeg = (it.rotationDeg - 90 + 360) % 360) }
-                            showNotice("Página rotada -90°")
-                        },
-                        onRotateRight = {
-                            updateActivePage(recordUndo = false) { it.copy(rotationDeg = (it.rotationDeg + 90) % 360) }
-                            showNotice("Página rotada +90°")
-                        },
-                        onToggleTemplateStyle = { showTemplateStyle = !showTemplateStyle },
-                        onEraseMenuChange = { showEraseMenu = it },
-                        onClearAll = {
-                            updateActivePage {
-                                it.copy(
-                                    strokes = emptyList(), shapes = emptyList(), texts = emptyList(),
-                                    notes = emptyList(), stamps = emptyList(), emojis = emptyList(),
-                                    comments = emptyList(), audios = emptyList(), attachments = emptyList()
-                                )
-                            }
-                        },
-                        onClearAnnotations = { updateActivePage { it.copy(strokes = emptyList(), shapes = emptyList()) } },
-                        onClearBackground = {
-                            updateActivePage(recordUndo = false) {
-                                it.copy(background = PageBackground.PLAIN, template = TemplateKind.NONE, backgroundColor = AColor.WHITE)
-                            }
-                        }
-                    )
+                    } else if (!layout.phone) {
+                        pageActions.FixedOptions(colors, activeDoc, tallTablet, activeTool, optValues, optCallbacks,
+                            showEraseMenu, onEraseMenuChange = { showEraseMenu = it })
+                    }
                 }
             }
             if (!bottomOptions) options()
             // ── 4. MAIN GPU CANVAS AREA + OPTIONAL AI/GIF WEB PANEL ─────────
-            Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            BoardAndWeb(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                below = layout == WorkspaceLayout.PHONE_TALL,
+                panelWidth = panelWidth,
+                panel = { panelModifier ->
+                    activeWebPanel?.let { kind ->
+                        NativeWebSidePanel(
+                            kind = kind, instruction = aiRequest, attachment = aiFile, modifier = panelModifier,
+                            paste = { value -> updateActivePage { p ->
+                                p.copy(texts = p.texts + TextItem(x = p.width * .12f, y = p.height * .25f,
+                                    text = value, color = penColor, fontSizeSp = textSizeSp))
+                            } },
+                            onClose = { activeWebPanel = null; aiFile = null; aiRequest = "" }
+                        )
+                    }
+                }
+            ) {
+                if (showTools && layout == WorkspaceLayout.PHONE_WIDE) phoneTools()
+                if (tallTablet && showTools && portraitEdge == BarEdge.LEFT) Spacer(Modifier.width(66.dp))
                 if(thumbnails && activeWebPanel == null) PageBrowser(activeDoc,pdfRenderer) { index ->
                     updateActiveDoc { it.copy(currentPageIndex=index,panX=0f,panY=0f) }
                 }
@@ -1135,7 +1184,7 @@ fun WorkspaceScreen(
                         }
                     )
 
-                    Text(if(thumbnails) "◀" else "▤ ▶",color=Color.White,modifier=Modifier.align(Alignment.TopStart)
+                    if (activeWebPanel == null) Text(if(thumbnails) "◀" else "▤ ▶",color=Color.White,modifier=Modifier.align(Alignment.TopStart)
                         .background(Color(0xcc334155)).clickable { thumbnails=!thumbnails }.padding(8.dp))
                     editing?.let { item ->
                         boardViewRef?.let { view ->
@@ -1151,29 +1200,13 @@ fun WorkspaceScreen(
                             }
                         }
                     }
-                    // ── REAL UBToolOptionsPopup (2nd tap on active tool, tool-specific!) ──
-                    if (showFloatingOptions && hasToolOptions(activeTool) && appMode != AppMode.READING) {
-                        Column(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(top = 12.dp, end = 74.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(colors.panel.copy(alpha = 0.96f))
-                                .border(1.dp, Color(0xFF475569), RoundedCornerShape(12.dp))
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.width(340.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(activeTool.labelEs, color = colors.text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = colors.text, modifier = Modifier.size(18.dp).clickable { showFloatingOptions = false })
-                            }
-                            MasterToolOptionsBody(tool = activeTool, v = optValues, cb = optCallbacks, isPopup = true, fg = colors.text)
+                    if (layout == WorkspaceLayout.PHONE_TALL && appMode != AppMode.READING &&
+                        activeWebPanel == null && !showFloatingOptions && editing == null && !thumbnails) {
+                        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp)) {
+                            PageNavigator(activeDoc, pageActions, colors)
                         }
                     }
+
                 }
 
                 // Dual Board secondary canvas
@@ -1194,15 +1227,10 @@ fun WorkspaceScreen(
                     }
                 }
 
-                // Native WebView side panel for IA & GIFs
-                if (activeWebPanel != null) {
-                    NativeWebSidePanel(kind=activeWebPanel!!,instruction=aiRequest,attachment=aiFile,modifier=Modifier.width(panelWidth),
-                        paste={ value -> updateActivePage { p -> p.copy(texts=p.texts+TextItem(x=p.width*.12f,y=p.height*.25f,
-                            text=value,color=penColor,fontSizeSp=textSizeSp)) } },
-                        onClose={ activeWebPanel=null;aiFile=null;aiRequest="" })
-                }
+                if (tallTablet && showTools && portraitEdge == BarEdge.RIGHT) Spacer(Modifier.width(66.dp))
             }
             if (bottomOptions) options()
+            if (showTools && layout == WorkspaceLayout.PHONE_TALL) phoneTools()
         }
 
         // ── 5. CUSTOMIZABLE FLOATING STYLUS PALETTE (Hidden in Reading Mode) ─
@@ -1210,25 +1238,33 @@ fun WorkspaceScreen(
         val barInnerColor = Color(barStyle.innerColor).copy(alpha = (barStyle.opacityPercent / 100f).coerceIn(0.2f, 1f))
         val barOuterColor = Color(barStyle.outerColor)
 
-        if (appMode != AppMode.READING) {
-            val visibleTools = remember(toolOrder, hiddenTools) { toolOrder.filterNot { it in hiddenTools } }
-            val barAlignment = when (barStyle.edge) {
+        if (appMode != AppMode.READING && !layout.phone) {
+            // Portrait uses a side rail without overwriting the saved landscape anchor.
+            val dock = if (tallTablet) barStyle.copy(
+                edge = if (dock.edge == BarEdge.RIGHT) BarEdge.RIGHT else BarEdge.LEFT,
+                anchorX = -1f, anchorY = -1f
+            ) else barStyle
+            val barAlignment = when (dock.edge) {
                 BarEdge.RIGHT -> Alignment.CenterEnd
                 BarEdge.LEFT -> Alignment.CenterStart
                 BarEdge.TOP -> Alignment.TopCenter
                 BarEdge.BOTTOM -> Alignment.BottomCenter
             }
 
-            DockableBar(barStyle, barAlignment, bottomOptions, toolbarHidden, barAutoHiddenCollapsed,
+            if (!tallTablet || showTools) DockableBar(dock, barAlignment, bottomOptions, toolbarHidden, barAutoHiddenCollapsed,
                 endInset = panelWidth,
                 onCollapse = { barAutoHiddenCollapsed = true },
                 onDock = { edge,x,y ->
-                    barStyle = barStyle.copy(edge = edge,anchorX=x,anchorY=y)
-                    prefsStore.saveBarStyle(barStyle)
+                    if (tallTablet) {
+                        portraitEdge = if (x < .5f) BarEdge.LEFT else BarEdge.RIGHT
+                    } else {
+                        barStyle = barStyle.copy(edge = edge, anchorX = x, anchorY = y)
+                        prefsStore.saveBarStyle(barStyle)
+                    }
                 }) {
                 FloatingStylusPalette(
                     noteColor=noteColor,
-                    barStyle = barStyle,
+                    barStyle = dock,
                     barCornerDp = barCornerDp,
                     barInnerColor = barInnerColor,
                     barOuterColor = barOuterColor,
@@ -1246,7 +1282,7 @@ fun WorkspaceScreen(
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = panelWidth + (if (barStyle.edge == BarEdge.RIGHT) 72.dp else 14.dp), bottom = if (bottomOptions && !toolbarHidden) 84.dp else 12.dp)
+                    .padding(end = panelWidth + (if (dock.edge == BarEdge.RIGHT) 72.dp else 14.dp), bottom = if (bottomOptions && !toolbarHidden) 84.dp else 12.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(colors.panel.copy(alpha = 0.92f))
                     .border(1.dp, Color(0xFF475569), RoundedCornerShape(10.dp))
@@ -1269,6 +1305,42 @@ fun WorkspaceScreen(
                     modifier = Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)).clickable { boardViewRef?.zoomIn() },
                     contentAlignment = Alignment.Center
                 ) { Text("+", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+            }
+        }
+
+        if (layout != WorkspaceLayout.TABLET_WIDE && statusNotice != null) {
+            Text(statusNotice.orEmpty(), color = colors.text, fontSize = 13.sp,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 52.dp)
+                    .background(colors.tile, RoundedCornerShape(8.dp)).padding(8.dp))
+        }
+        if (showFloatingOptions && hasToolOptions(activeTool) && appMode != AppMode.READING) {
+            val fromBottom = layout == WorkspaceLayout.PHONE_TALL
+            val margin = when {
+                fromBottom -> Modifier.align(Alignment.BottomCenter).padding(bottom = 56.dp)
+                layout.phone -> Modifier.align(Alignment.CenterEnd).padding(start = 56.dp, top = 48.dp)
+                else -> Modifier.align(Alignment.TopEnd).padding(top = if (bottomOptions) 78.dp else 152.dp, end = 74.dp)
+            }
+            Column(
+                modifier = margin.widthIn(max = if (layout.phone && !fromBottom) 320.dp else 364.dp)
+                    .fillMaxWidth().heightIn(max = maxHeight * (if (fromBottom) .6f else .85f))
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.panel.copy(alpha = 0.96f))
+                    .clickable(enabled = false) {}
+                    .border(1.dp, Color(0xFF475569), RoundedCornerShape(12.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(activeTool.labelEs, modifier = Modifier.weight(1f), color = colors.text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = colors.text, modifier = Modifier.size(32.dp).clickable { showFloatingOptions = false })
+                }
+                androidx.compose.runtime.key(activeTool) {
+                    MasterToolOptionsBody(tool = activeTool, v = optValues, cb = optCallbacks, isPopup = true, fg = colors.text)
+                }
             }
         }
 

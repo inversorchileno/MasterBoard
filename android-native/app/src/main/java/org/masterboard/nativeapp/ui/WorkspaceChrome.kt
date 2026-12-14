@@ -61,6 +61,12 @@ import org.masterboard.nativeapp.model.ReadingTone
 import org.masterboard.nativeapp.model.SpotlightMode
 import org.masterboard.nativeapp.model.ToolKind
 
+internal fun paletteIcon(tool: ToolKind, spotlight: SpotlightMode, attachment: AttachmentKind): Int = when {
+    tool == ToolKind.SPOTLIGHT && spotlight == SpotlightMode.MAGNIFIER -> R.drawable.ic_tool_magnifier
+    tool == ToolKind.ATTACHMENT && attachment == AttachmentKind.HYPERLINK -> R.drawable.ic_tool_hyperlink
+    else -> toolDrawableRes(tool)
+}
+
 @Composable
 fun FloatingStylusPalette(
     noteColor:Int,
@@ -77,14 +83,6 @@ fun FloatingStylusPalette(
     onSelectTool: (ToolKind) -> Unit
 ) {
     val isHorizontalBar = barStyle.edge == BarEdge.TOP || barStyle.edge == BarEdge.BOTTOM
-    val dynamicRes: (ToolKind) -> Int = { t ->
-        when {
-            t == ToolKind.SPOTLIGHT && spotlightMode == SpotlightMode.MAGNIFIER -> R.drawable.ic_tool_magnifier
-            t == ToolKind.ATTACHMENT && attachmentKind == AttachmentKind.HYPERLINK -> R.drawable.ic_tool_hyperlink
-            else -> toolDrawableRes(t)
-        }
-    }
-
     if (barStyle.autoHide && collapsed) {
         Box(
             modifier = Modifier
@@ -119,7 +117,7 @@ fun FloatingStylusPalette(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 visibleTools.forEach { tool ->
-                    PaletteToolTile(noteColor,dynamicRes(tool), tool.labelEs, activeTool == tool) {
+                    PaletteToolTile(noteColor,paletteIcon(tool, spotlightMode, attachmentKind), tool.labelEs, activeTool == tool) {
                         onSelectTool(tool)
                     }
                 }
@@ -136,7 +134,7 @@ fun FloatingStylusPalette(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 visibleTools.forEach { tool ->
-                    PaletteToolTile(noteColor,dynamicRes(tool), tool.labelEs, activeTool == tool) {
+                    PaletteToolTile(noteColor,paletteIcon(tool, spotlightMode, attachmentKind), tool.labelEs, activeTool == tool) {
                         onSelectTool(tool)
                     }
                 }
@@ -151,7 +149,7 @@ fun FloatingStylusPalette(
 }
 
 @Composable
-private fun PaletteToolTile(noteColor:Int,drawableRes: Int, label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun PaletteToolTile(noteColor:Int,drawableRes: Int, label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(44.dp)
@@ -220,6 +218,7 @@ fun FloatingReadingBarOverlay(
                 .clip(RoundedCornerShape(barCornerDp))
                 .background(barInnerColor)
                 .border(1.5.dp, barOuterColor, RoundedCornerShape(barCornerDp))
+                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -329,7 +328,9 @@ fun MasterBoardMainMenuOverlay(
     onClose: () -> Unit
 ) {
     val accentBlue = Color(0xFF2F5FA8)
-    Box(modifier = Modifier.fillMaxSize().background(Color(0x88000000)).clickable(onClick = onClose)) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().background(Color(0x88000000)).clickable(onClick = onClose)) {
+        val narrow = maxWidth < 560.dp
+        val categories = listOf("Inicio", "Edición", "Herramientas", "Personalización", "Acerca")
         Row(
             modifier = Modifier
                 .padding(top = 48.dp, start = 8.dp)
@@ -340,8 +341,9 @@ fun MasterBoardMainMenuOverlay(
                 .border(1.dp, Color(0xFF3A4250), RoundedCornerShape(14.dp))
                 .clickable(enabled = false) {}
         ) {
-            Column(
-                modifier = Modifier.width(175.dp).fillMaxHeight().background(colors.bar).padding(10.dp),
+            if (!narrow) Column(
+                modifier = Modifier.width(175.dp).fillMaxHeight().background(colors.bar)
+                    .verticalScroll(rememberScrollState()).padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
@@ -349,7 +351,7 @@ fun MasterBoardMainMenuOverlay(
                     Spacer(Modifier.width(8.dp))
                     Text("Master Board", color = colors.text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
-                listOf("Inicio", "Edición", "Herramientas", "Personalización", "Acerca").forEach { cat ->
+                categories.forEach { cat ->
                     val sel = menuCategory == cat
                     Box(
                         modifier = Modifier
@@ -366,18 +368,30 @@ fun MasterBoardMainMenuOverlay(
 
             Column(modifier = Modifier.weight(1f).fillMaxHeight().padding(14.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (showCustomizeVisibility) "Personalización · Pizarra / PDF" else menuCategory, color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(if (showCustomizeVisibility) "Personalización · Pizarra / PDF" else menuCategory,
+                        modifier = Modifier.weight(1f), color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Box(
                         modifier = Modifier.size(30.dp).clip(CircleShape).background(Color(0xFFDC2626)).clickable(onClick = onClose),
                         contentAlignment = Alignment.Center
                     ) { Icon(Icons.Default.Close, contentDescription = "Cerrar", tint = Color.White, modifier = Modifier.size(16.dp)) }
+                }
+                if (narrow) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        categories.forEach { cat ->
+                            val selected = cat == menuCategory
+                            Text(cat, color = if (selected) Color.White else colors.text, fontSize = 13.sp,
+                                modifier = Modifier.background(if (selected) accentBlue else colors.tile, RoundedCornerShape(8.dp))
+                                    .clickable { onSelectCategory(cat); onShowCustomizeVisibility(false) }
+                                    .padding(10.dp))
+                        }
+                    }
                 }
                 Spacer(Modifier.height(10.dp))
 
                 when {
                     menuCategory == "Personalización" && showCustomizeVisibility -> {
                         LazyVerticalGrid(
-                            columns = GridCells.Fixed(2),
+                            columns = GridCells.Adaptive(184.dp),
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -406,7 +420,7 @@ fun MasterBoardMainMenuOverlay(
                     menuCategory == "Edición" -> TwoColCards(colors, edicionCards)
                     menuCategory == "Herramientas" -> {
                         LazyVerticalGrid(
-                            columns = GridCells.Fixed(2),
+                            columns = GridCells.Adaptive(184.dp),
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -438,10 +452,10 @@ fun MasterBoardMainMenuOverlay(
 
 @Composable
 private fun TwoColCards(colors: WorkspaceColors, items: List<Pair<String, () -> Unit>>) {
-    LazyVerticalGrid(columns = GridCells.Fixed(2), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyVerticalGrid(columns = GridCells.Adaptive(184.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(items) { (label, action) ->
             Box(
-                modifier = Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(10.dp))
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(10.dp))
                     .background(colors.tile).border(1.dp, Color(0xFF3E4654), RoundedCornerShape(10.dp))
                     .clickable(onClick = action).padding(horizontal = 12.dp),
                 contentAlignment = Alignment.CenterStart
@@ -470,7 +484,7 @@ private fun TwoColCards(colors: WorkspaceColors, items: List<Pair<String, () -> 
                 }
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
                     Image(painterResource(icon),null,Modifier.size(28.dp))
-                    Text(label,color=colors.text,fontSize=13.sp,fontWeight=FontWeight.Medium,maxLines=2)
+                    Text(label, color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -478,7 +492,10 @@ private fun TwoColCards(colors: WorkspaceColors, items: List<Pair<String, () -> 
 }
 
 @Composable
-fun WorkspaceTopBars(
+internal fun WorkspaceTopBars(
+    layout: WorkspaceLayout,
+    pages: PageActions,
+    onFit: () -> Unit,
     colors: WorkspaceColors,
     darkCanvas: Boolean,
     appMode: org.masterboard.nativeapp.model.AppMode,
@@ -506,6 +523,26 @@ fun WorkspaceTopBars(
 
 ) {
     val activeDoc = docs.getOrElse(activeDocIdx) { docs.first() }
+    if (layout != WorkspaceLayout.TABLET_WIDE) {
+        val commands = buildList<Pair<String, () -> Unit>> {
+            add("Guardar" to onSave)
+            add("Ajustar a pantalla" to onFit)
+            add("Pizarra" to { onSelectMode(org.masterboard.nativeapp.model.AppMode.BOARD) })
+            add("Doble pizarra" to { onSelectMode(org.masterboard.nativeapp.model.AppMode.DUAL_BOARD) })
+            add("Lectura" to { onSelectMode(org.masterboard.nativeapp.model.AppMode.READING) })
+            if (activeDoc.isPdf) {
+                add("Buscar en PDF" to onToggleSearch)
+                add((if (noIndex) "Índice · No disponible en este PDF" else "Índice") to onToggleOutline)
+            }
+            add((if (canvasLocked) "Desbloquear" else "Bloquear") to onToggleLock)
+            add((if (penOnly) "Permitir el dedo" else "Solo lápiz") to onTogglePenOnly)
+            add((if (darkCanvas) "Lienzo claro" else "Lienzo oscuro") to onToggleDark)
+            add((if (toolbarHidden) "Mostrar herramientas" else "Ocultar herramientas") to onToggleToolbarHidden)
+        }
+        CompactHeader(layout, colors, docs, activeDocIdx, pages, onToggleMainMenu, onSelectDoc,
+            onCloseDoc, onNewBoard, commands)
+        return
+    }
     val topBarBg = colors.bar
     val optionsBarBg = colors.panel
     val chromeFg = colors.text
@@ -680,26 +717,15 @@ fun WorkspaceTopBars(
 }
 
 @Composable
-fun FixedOptions(colors: WorkspaceColors, activeDoc: org.masterboard.nativeapp.model.BoardDocument,
-    undoEnabled: Boolean,
-    redoEnabled: Boolean,
+internal fun PageActions.FixedOptions(
+    colors: WorkspaceColors,
+    activeDoc: org.masterboard.nativeapp.model.BoardDocument,
+    portrait: Boolean,
     activeTool: ToolKind,
     optValues: ToolOptionsValues,
     optCallbacks: ToolOptionsCallbacks,
     showEraseMenu: Boolean,
-    onUndo: () -> Unit,
-    onRedo: () -> Unit,
-    onAddPage: () -> Unit,
-    onDeletePage: () -> Unit,
-    onPrevPage: () -> Unit,
-    onNextPage: () -> Unit,
-    onRotateLeft: () -> Unit,
-    onRotateRight: () -> Unit,
-    onToggleTemplateStyle: () -> Unit,
-    onEraseMenuChange: (Boolean) -> Unit,
-    onClearAll: () -> Unit,
-    onClearAnnotations: () -> Unit,
-    onClearBackground: () -> Unit
+    onEraseMenuChange: (Boolean) -> Unit
 ) {
     val chromeFg = colors.text
     val optionsBarBg = colors.panel
@@ -707,7 +733,7 @@ fun FixedOptions(colors: WorkspaceColors, activeDoc: org.masterboard.nativeapp.m
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // Keep page actions together. Only a window too narrow for the entire
             // strip needs an overflow gesture, including when fonts are enlarged.
-            val minStripWidth = 200.dp + 370.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val minStripWidth = if (portrait) 0.dp else 200.dp + 370.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
             val strip = if (maxWidth < minStripWidth) {
                 Modifier.horizontalScroll(rememberScrollState()).width(minStripWidth)
             } else {
@@ -722,23 +748,26 @@ fun FixedOptions(colors: WorkspaceColors, activeDoc: org.masterboard.nativeapp.m
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                TopOptBtn(R.drawable.ic_tb_undo, "Deshacer", undoEnabled, onUndo)
-                TopOptBtn(R.drawable.ic_tb_redo, "Rehacer", redoEnabled, onRedo)
-                Box(Modifier.width(1.dp).height(44.dp).background(Color(0xFF3A4250)))
-
+                if (!portrait) {
+                    TopOptBtn(R.drawable.ic_tb_undo, "Deshacer", undoEnabled, onUndo)
+                    TopOptBtn(R.drawable.ic_tb_redo, "Rehacer", redoEnabled, onRedo)
+                    Box(Modifier.width(1.dp).height(44.dp).background(Color(0xFF3A4250)))
+                }
                 Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     MasterToolOptionsBody(tool = activeTool, v = optValues, cb = optCallbacks, isPopup = false, fg = chromeFg)
                 }
 
                 Box(Modifier.width(1.dp).height(44.dp).background(Color(0xFF3A4250)))
 
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    TopMiniBtn(R.drawable.ic_tb_add_page, "Agregar\npág", true, onAddPage)
-                    TopMiniBtn(R.drawable.ic_tb_delete_page, "Borrar\npág", activeDoc.pages.size > 1, onDeletePage)
+                if (!portrait) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        TopMiniBtn(R.drawable.ic_tb_add_page, "Agregar\npág", true, onAddPage)
+                        TopMiniBtn(R.drawable.ic_tb_delete_page, "Borrar\npág", activeDoc.pages.size > 1, onDeletePage)
+                    }
+                    TopOptBtn(R.drawable.ic_tb_prev_page, "Anterior", activeDoc.currentPageIndex > 0, onPrevPage)
                 }
-                TopOptBtn(R.drawable.ic_tb_prev_page, "Anterior", activeDoc.currentPageIndex > 0, onPrevPage)
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
+                    if (!portrait) Text(
                         "${activeDoc.currentPageIndex + 1} / ${activeDoc.pages.size}",
                         fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1
                     )
@@ -748,7 +777,9 @@ fun FixedOptions(colors: WorkspaceColors, activeDoc: org.masterboard.nativeapp.m
                     }
                     Text("Girar", fontSize = 11.sp, lineHeight = 14.sp)
                 }
-                TopOptBtn(R.drawable.ic_tb_next_page, "Siguiente", activeDoc.currentPageIndex < activeDoc.pages.lastIndex, onNextPage)
+                if (!portrait) {
+                    TopOptBtn(R.drawable.ic_tb_next_page, "Siguiente", activeDoc.currentPageIndex < activeDoc.pages.lastIndex, onNextPage)
+                }
                 Box(Modifier.width(1.dp).height(44.dp).background(Color(0xFF3A4250)))
                 TopOptBtn(R.drawable.ic_tb_bg, "Estilo\nplantilla", true, onToggleTemplateStyle)
                 Box {
