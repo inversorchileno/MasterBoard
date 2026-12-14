@@ -384,7 +384,7 @@ class UbzRepository(private val context: Context) {
                 String.format(Locale.US, "%.1f,%.1f", it.x, it.y)
             }
             sb.append(
-                """<polyline points="$pts" fill="none" stroke="$colorHex" stroke-width="${String.format(Locale.US, "%.2f", stroke.width)}" stroke-opacity="${String.format(Locale.US, "%.2f", stroke.alpha)}" stroke-linecap="round" stroke-linejoin="round" ub:pressure="${stroke.points.joinToString(" ") { it.pressure.toString() }}" ub:chisel="${stroke.chiselTip}" ub:pen-style="${stroke.style.name}" ub:highlighter="${stroke.isHighlighter}" />"""
+                """<polyline points="$pts" fill="none" stroke="$colorHex" stroke-width="${String.format(Locale.US, "%.2f", stroke.width)}" stroke-opacity="${String.format(Locale.US, "%.2f", stroke.alpha)}" stroke-linecap="round" stroke-linejoin="round" ub:pressure="${stroke.points.joinToString(" ") { it.pressure.toString() }}" ub:chisel="${stroke.chiselTip}" ub:pen-style="${stroke.style.name}" ub:highlighter="${stroke.isHighlighter}" ub:highlight-text="${stroke.textHighlight}" />"""
             ).append('\n')
         }
 
@@ -414,7 +414,7 @@ class UbzRepository(private val context: Context) {
             sb.append("""<text x="${cm.x}" y="${cm.y}" ub:comment="true" ub:created="${cm.timestampMs}">${escapeXml(cm.text)}</text>""")
         }
         for (st in page.stamps) {
-            sb.append("""<ub:stamp x="${st.x}" y="${st.y}" label="${escapeXml(st.label)}" color="${st.color}" size="${st.size}" image="${escapeXml(st.imagePath?.let { "media/"+File(it).name }.orEmpty())}"/>""")
+            sb.append("""<ub:stamp x="${st.x}" y="${st.y}" label="${escapeXml(st.label)}" color="${st.color}" size="${st.size}" rotation="${st.rotation}" image="${escapeXml(st.imagePath?.let { "media/"+File(it).name }.orEmpty())}"/>""")
         }
         for(audio in page.audios) {
             sb.append("""<ub:audio x="${audio.x}" y="${audio.y}" label="${escapeXml(audio.label)}" src="audios/${File(audio.filePath).name}"/>""")
@@ -456,7 +456,7 @@ class UbzRepository(private val context: Context) {
                 val alpha = attr(attrs, "stroke-opacity")?.toFloatOrNull() ?: 1f
                 val style = runCatching { PenStyle.valueOf(attr(attrs, "ub:pen-style") ?: "BALLPOINT") }.getOrDefault(PenStyle.BALLPOINT)
                 val isHl = attr(attrs, "ub:highlighter") == "true"
-                strokes += StrokeItem(points = pts, color = color, width = width, alpha = alpha, style = style, isHighlighter = isHl, chiselTip = attr(attrs,"ub:chisel") == "true")
+                strokes += StrokeItem(points = pts, color = color, width = width, alpha = alpha, style = style, isHighlighter = isHl, textHighlight = attr(attrs,"ub:highlight-text") == "true", chiselTip = attr(attrs,"ub:chisel") == "true")
             }
         }
 
@@ -495,6 +495,8 @@ class UbzRepository(private val context: Context) {
                 color = attr(attrs,"color")?.toIntOrNull() ?: Color.RED,
                 size = attr(attrs,"size")?.toFloatOrNull() ?: 1f,
                 label = unescapeXml(attr(attrs,"label").orEmpty()),
+                rotation = attr(attrs,"rotation")?.toFloatOrNull()?.takeIf { it.isFinite() }
+                    ?: if (file.isBlank()) -12f else 0f,
                 imagePath = images[file])
         }.toList()
         Regex("""<text\s+([^>]*)>(.*?)</text>""", RegexOption.DOT_MATCHES_ALL).findAll(svg).forEach { m ->
@@ -912,36 +914,41 @@ class UbzRepository(private val context: Context) {
                 canvas.restore()
             }
             for (st in page.stamps) {
-                if (media?.invoke(canvas,st) == true) continue
-                if (st.imagePath != null && File(st.imagePath).exists()) {
-                    val bmp = runCatching { android.graphics.BitmapFactory.decodeFile(st.imagePath) }.getOrNull()
-                    if (bmp != null) {
-                        val sw = 180f * st.size
-                        val sh = sw * (bmp.height.toFloat() / bmp.width.coerceAtLeast(1))
-                        canvas.drawBitmap(bmp, null, android.graphics.RectF(st.x - sw / 2f, st.y - sh / 2f, st.x + sw / 2f, st.y + sh / 2f), null)
-                        bmp.recycle()
-                        continue
+                val saved = canvas.save()
+                canvas.rotate(st.rotation, st.x, st.y)
+                try {
+                    if (media?.invoke(canvas,st) == true) continue
+                    if (st.imagePath != null && File(st.imagePath).exists()) {
+                        val bmp = runCatching { android.graphics.BitmapFactory.decodeFile(st.imagePath) }.getOrNull()
+                        if (bmp != null) {
+                            val sw = 180f * st.size
+                            val sh = sw * (bmp.height.toFloat() / bmp.width.coerceAtLeast(1))
+                            canvas.drawBitmap(bmp, null, android.graphics.RectF(st.x - sw / 2f, st.y - sh / 2f, st.x + sw / 2f, st.y + sh / 2f), null)
+                            bmp.recycle()
+                            continue
+                        }
                     }
+                    canvas.save()
+                    canvas.translate(st.x, st.y)
+                    val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = st.color
+                        style = Paint.Style.STROKE
+                        strokeWidth = 5f * st.size
+                    }
+                    val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = st.color
+                        textSize = 30f * st.size
+                        isFakeBoldText = true
+                    }
+                    val tw = tp.measureText(st.label)
+                    val padX = 18f * st.size
+                    val padY = 14f * st.size
+                    canvas.drawRoundRect(-tw * 0.5f - padX, -26f * st.size - padY, tw * 0.5f + padX, padY, 10f, 10f, border)
+                    canvas.drawText(st.label, -tw * 0.5f, 0f, tp)
+                    canvas.restore()
+                } finally {
+                    canvas.restoreToCount(saved)
                 }
-                canvas.save()
-                canvas.translate(st.x, st.y)
-                canvas.rotate(-12f)
-                val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = st.color
-                    style = Paint.Style.STROKE
-                    strokeWidth = 5f * st.size
-                }
-                val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = st.color
-                    textSize = 30f * st.size
-                    isFakeBoldText = true
-                }
-                val tw = tp.measureText(st.label)
-                val padX = 18f * st.size
-                val padY = 14f * st.size
-                canvas.drawRoundRect(-tw * 0.5f - padX, -26f * st.size - padY, tw * 0.5f + padX, padY, 10f, 10f, border)
-                canvas.drawText(st.label, -tw * 0.5f, 0f, tp)
-                canvas.restore()
             }
             for (em in page.emojis) {
                 textPaint.textSize = em.sizePx
@@ -989,6 +996,17 @@ class UbzRepository(private val context: Context) {
             paint.strokeJoin = Paint.Join.ROUND
             paint.strokeCap = if (stroke.chiselTip) Paint.Cap.SQUARE else Paint.Cap.ROUND
             val pts = stroke.points
+            if (stroke.textHighlight) {
+                // One fill for the entire band, including on a reverse drag.
+                val half = stroke.width / 2f
+                val left = pts.minOf { it.x }
+                val right = pts.maxOf { it.x }
+                val center = pts.first().y
+                paint.style = Paint.Style.FILL
+                canvas.drawRect(if (left == right) left - half else left, center - half,
+                    if (left == right) right + half else right, center + half, paint)
+                return
+            }
             val pressure = pts.sumOf { it.pressure.toDouble() }.toFloat() / pts.size
             val width = stroke.width
             paint.strokeWidth = when {
@@ -1033,7 +1051,7 @@ class UbzRepository(private val context: Context) {
                 }
                 paint.style=Paint.Style.FILL
                 canvas.drawPath(outline,paint)
-                if(flat) {
+                if(flat && !stroke.isHighlighter) {
                     paint.style=Paint.Style.STROKE
                     paint.strokeWidth=maxOf(.65f,width*.1f)
                     paint.strokeCap=Paint.Cap.BUTT

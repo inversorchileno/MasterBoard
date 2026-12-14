@@ -60,7 +60,7 @@ class GpuBoardView(context: Context) : View(context) {
         }
 
     var activeTool: ToolKind = ToolKind.PEN
-        set(value) { if(field!=value) { erasePoint=null;previewText=null;grabbedText=null;readRect=null };field=value }
+        set(value) { if(field!=value) { erasePoint=null;previewText=null;grabbedText=null;readRect=null;stampEditor.cancel() };field=value }
     var penStyle: PenStyle = PenStyle.BALLPOINT
     var penColor: Int = 0xFF000000.toInt()
     var penWidth: Float = 5f
@@ -134,6 +134,8 @@ class GpuBoardView(context: Context) : View(context) {
             field = value
             invalidate()
         }
+    private val stampEditor = StampEditor(resources.displayMetrics.density)
+    var commitStamp: ((org.masterboard.nativeapp.model.StampItem) -> Unit)? = null
     private var selectionRect: RectF? = null
     private val lassoPoints = mutableListOf<PointF>()
 
@@ -381,6 +383,7 @@ class GpuBoardView(context: Context) : View(context) {
         panY += (to.y-from.y)*zoom
         focusPage = idx
         page = pages[idx]
+        pdfLines = emptyList()
         pdfBitmap = pdfNeighbors[idx]
         onFocusPage?.invoke(idx,panX,panY)
     }
@@ -478,8 +481,8 @@ class GpuBoardView(context: Context) : View(context) {
 
     private fun alignHighlight(pt: PointF,force:Boolean=false) {
         highlightY = pt.y
-        highlightWidth = maxOf(16f, penWidth)
-        if (!highlightFitText && !force) return
+        highlightWidth = penWidth.coerceIn(8f, 60f)
+        val autoHeight = highlightFitText || force
         for (text in page.texts.asReversed()) {
             val size = text.fontSizeSp * 1.4f
             val row = ((pt.y - text.y + size * .8f) / (size * 1.25f)).toInt()
@@ -487,10 +490,18 @@ class GpuBoardView(context: Context) : View(context) {
             val center = text.y + row * size * 1.25f - size * .32f
             if (kotlin.math.abs(center - pt.y) <= size * .65f &&
                 pt.x in (text.x-size)..(text.x + size + Paint().apply { textSize = size }.measureText(line))) {
-                highlightWidth = size * 1.05f
+                if (autoHeight) highlightWidth = size * 1.05f
                 highlightY = center
                 return
             }
+        }
+        val line = pdfLines.asSequence().map { it.bounds }.filter {
+            pt.x in (it.left - 32f)..(it.right + 32f) && abs(pt.y - it.centerY()) < it.height()
+        }.minByOrNull { abs(pt.y - it.centerY()) }
+        if (line != null) {
+            highlightY = line.centerY()
+            if (autoHeight) highlightWidth = line.height() * 1.08f
+            return
         }
         val bmp = pdfBitmap ?: return
         val scale = bmp.height / page.height
@@ -507,7 +518,7 @@ class GpuBoardView(context: Context) : View(context) {
         while (bottom < seed+80 && ink(bottom+1)) bottom++
         if (bottom-top in 2..78) {
             highlightY = (top+bottom) / (2f*scale)
-            highlightWidth = (bottom-top+3) / scale
+            if (autoHeight) highlightWidth = (bottom-top+3) / scale
         }
     }
 
@@ -518,7 +529,7 @@ class GpuBoardView(context: Context) : View(context) {
             width = if (straight) highlightWidth else if (marker) maxOf(penWidth,16f) else penWidth,
             alpha = if (straight) penAlpha.coerceAtMost(.45f) else penAlpha,
             style = if (marker) PenStyle.MARKER else penStyle, isHighlighter = marker,
-            chiselTip = straight || (marker && markerChiselTip))
+            textHighlight = straight, chiselTip = straight || (marker && markerChiselTip))
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -553,6 +564,7 @@ class GpuBoardView(context: Context) : View(context) {
             invalidate()
         }
 
+        if (isEraserTip || event.pointerCount > 1 || isScaling || canvasLocked) stampEditor.cancel()
         if (!isStylus && (event.pointerCount >= 2 || isScaling)) {
             isDrawingStroke = false
             activeStrokePoints.clear()
@@ -581,6 +593,15 @@ class GpuBoardView(context: Context) : View(context) {
 
         val shouldPan = activeTool == ToolKind.HAND ||
             (penOnly && !isStylus && activeTool != ToolKind.LASER && activeTool != ToolKind.SPOTLIGHT)
+
+        if (!isEraserTip && !canvasLocked && !shouldPan &&
+            (activeTool == ToolKind.STAMP || activeTool == ToolKind.SELECTOR) &&
+            stampEditor.touch(event.actionMasked, screenToPage(event.x,event.y), zoom,
+                page.stamps, selectedStrokeIds, activeTool == ToolKind.STAMP && stampRemoveMode,
+                { onSelectionChanged?.invoke(it) }, { commitStamp?.invoke(it) }, { onRemoveStampId?.invoke(it) })) {
+            invalidate()
+            return true
+        }
 
         if (!isEraserTip && !canvasLocked && event.actionMasked == MotionEvent.ACTION_UP &&
             kotlin.math.hypot(event.x-tapStart.x,event.y-tapStart.y) <= android.view.ViewConfiguration.get(context).scaledTouchSlop) {
@@ -719,6 +740,15 @@ class GpuBoardView(context: Context) : View(context) {
                     }
                     MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                         if (isDrawingStroke && activeStrokePoints.isNotEmpty()) {
+                            if (effectiveTool == ToolKind.HIGHLIGHT) {
+                                if (event.actionMasked == MotionEvent.ACTION_CANCEL) {
+                                    activeStrokePoints.clear()
+                                    isDrawingStroke = false
+                                    invalidate()
+                                    return true
+                                }
+                                activeStrokePoints.add(point(pt, event.pressure))
+                            }
                             val recognized = if (effectiveTool == ToolKind.PEN && recognizeShapes) {
                                 tryRecognizeShape(activeStrokePoints)
                             } else null
@@ -843,14 +873,7 @@ class GpuBoardView(context: Context) : View(context) {
 
             ToolKind.STAMP -> {
                 if (event.actionMasked == MotionEvent.ACTION_UP) {
-                    if (stampRemoveMode) {
-                        val hit = page.stamps.lastOrNull { st ->
-                            hypot((st.x - pt.x).toDouble(), (st.y - pt.y).toDouble()) <= 110.0 * st.size
-                        }
-                        if (hit != null) onRemoveStampId?.invoke(hit.id)
-                    } else {
-                        onTapForStamp?.invoke(pt.x, pt.y)
-                    }
+                    if (!stampRemoveMode) onTapForStamp?.invoke(pt.x, pt.y)
                 }
                 return true
             }
@@ -1185,7 +1208,10 @@ class GpuBoardView(context: Context) : View(context) {
         }
 
         // Committed strokes, shapes, texts, notes, stamps, emojis, comments, audios, attachments
-        val visiblePage=previewText?.let { item -> page.copy(texts=page.texts.map { if(it.id==item.id) item else it }) } ?: page
+        val textPage=previewText?.let { item -> page.copy(texts=page.texts.map { if(it.id==item.id) item else it }) } ?: page
+        val visiblePage = stampEditor.preview?.let { item ->
+            textPage.copy(stamps = textPage.stamps.map { if (it.id == item.id) item else it })
+        } ?: textPage
         UbzRepository.drawPageContent(canvas, visiblePage, showComments, ::drawMedia)
         if(activeTool==ToolKind.SELECTOR) visiblePage.texts.filter { it.id in selectedStrokeIds }.forEach {
             val rect=textBounds(it)
@@ -1236,6 +1262,10 @@ class GpuBoardView(context: Context) : View(context) {
         val invertPage = readingTone == ReadingTone.DARK ||
             (readingTone == ReadingTone.NORMAL && darkCanvasMode)
         if (invertPage) canvas.drawRect(pageRect, darkCanvasPaint)
+
+        if (!canvasLocked && (activeTool == ToolKind.STAMP || activeTool == ToolKind.SELECTOR)) {
+            visiblePage.stamps.filter { it.id in selectedStrokeIds }.forEach { stampEditor.draw(canvas,it,zoom) }
+        }
 
         // Selection marquee (rectangle or lasso)
         selectionRect?.let { r ->

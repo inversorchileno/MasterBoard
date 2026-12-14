@@ -382,7 +382,48 @@ fun SheetPreview(page: BoardPage, stamp: Boolean = false) {
 
 @Composable
 fun StampPreview(label: String, color: Int) {
-    SheetPreview(BoardPage(width=420f,height=186f, stamps=listOf(
-        StampItem(x=210f,y=96f,label=label,color=color,size=minOf(1f,16f/label.length))
-    )), true)
+    val pen = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 30f
+        isFakeBoldText = true
+    }
+    val width = pen.measureText(label) + 42f
+    // Fit the rotated outline and its baseline, including the longest labels.
+    val angle = Math.toRadians(8.0)
+    val c = kotlin.math.cos(angle).toFloat()
+    val s = kotlin.math.sin(angle).toFloat()
+    val scale = minOf(99f / (width*c + 60f*s), 42f / (width*s + 60f*c))
+    val item = StampItem(x=52f+13f*s*scale, y=23f+13f*c*scale, label=label,
+        color=color, size=scale, rotation=-8f)
+    SheetPreview(BoardPage(width=104f,height=46f, stamps=listOf(item)), true)
+}
+
+// Same ink footprint, nib and barrel as UBOptionIcon on desktop.
+@Composable
+internal fun MarkerTipPreview(round: Boolean) {
+    Canvas(Modifier.size(48.dp,28.dp)) {
+        val canvas = drawContext.canvas.nativeCanvas
+        val pen = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        canvas.save()
+        canvas.scale(size.width/50f,size.height/28f)
+        pen.color = 0xd9e6d23a.toInt()
+        if (round) canvas.drawRoundRect(3f,9f,33f,19f,5f,5f,pen)
+        else canvas.drawPath(android.graphics.Path().apply {
+            moveTo(5f,7f); lineTo(31f,7f); lineTo(27f,21f); lineTo(1f,21f); close()
+        },pen)
+        canvas.translate(if (round) 36f else 33f,14f)
+        canvas.rotate(-35f)
+        val nib = android.graphics.Path().apply {
+            if (round) addRoundRect(-3f,-3.5f,5f,3.5f,3.5f,3.5f,android.graphics.Path.Direction.CW)
+            else { moveTo(-3f,-1f); lineTo(4f,-4f); lineTo(4f,4f); lineTo(-3f,4f); close() }
+        }
+        pen.strokeWidth=.8f
+        for (outline in listOf(false,true)) {
+            pen.style = if (outline) android.graphics.Paint.Style.STROKE else android.graphics.Paint.Style.FILL
+            pen.color = if (outline) 0xff3a3a3a.toInt() else 0xff9a9a9a.toInt()
+            canvas.drawPath(nib,pen)
+            if (!outline) pen.color=0xffd9c32c.toInt()
+            canvas.drawRect(4f,-4.5f,16f,4.5f,pen)
+        }
+        canvas.restore()
+    }
 }

@@ -225,7 +225,7 @@ fun WorkspaceScreen(
     var spotlightRadius by remember { mutableFloatStateOf(180f) }
     var spotlightDarkness by remember { mutableFloatStateOf(0.75f) }
     var magnifierZoom by remember { mutableFloatStateOf(2.0f) }
-    var highlightFitText by remember { mutableStateOf(false) }
+    var highlightFitText by remember { mutableStateOf(true) }
     var selectorMode by remember { mutableStateOf(SelectorMode.ARROW) }
     var noteColor by remember { mutableIntStateOf(STANDARD_COLORS[8]) } // Yellow
     var stampRemoveMode by remember { mutableStateOf(false) }
@@ -255,7 +255,7 @@ fun WorkspaceScreen(
     var measureResultText by remember { mutableStateOf<String?>(null) }
 
     // Selection & Undo/Redo
-    var selectedStrokeIds by remember(activeDoc.id,activeDoc.currentPageIndex) { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedStrokeIds by remember(activeDoc.id,activeDoc.currentPageIndex,activeTool) { mutableStateOf<Set<String>>(emptySet()) }
     val undoStack = remember(activeDoc.id, activeDoc.currentPageIndex) { mutableStateListOf<UndoSnapshot>() }
     val redoStack = remember(activeDoc.id, activeDoc.currentPageIndex) { mutableStateListOf<UndoSnapshot>() }
 
@@ -341,6 +341,7 @@ fun WorkspaceScreen(
                 context.contentResolver.openInputStream(uri)?.use { input ->
                     outFile.outputStream().use { output -> input.copyTo(output) }
                 }
+                selectedStrokeIds = emptySet()
                 customStampPath = outFile.absolutePath
                 stampRemoveMode = false
                 showNotice("Sello PNG cargado (toca la página para aplicarlo)")
@@ -578,12 +579,19 @@ fun WorkspaceScreen(
             else if (measureMode == MeasureMode.NONE) measureMode = MeasureMode.CALIBRATE
             if (tool == ToolKind.MARKER && penWidth < 20f) penWidth = 30f
             if (tool==ToolKind.UNDERLINE && penWidth>10f) penWidth=3f
+            if (tool == ToolKind.HIGHLIGHT) penWidth = penWidth.coerceIn(8f, 60f)
             if (tool == ToolKind.PEN && penWidth > 20f) penWidth = 4f
         }
     }
 
     // Build shared ToolOptionsValues & ToolOptionsCallbacks for BOTH fixed top bar and floating popup
+    fun modifyStamp(item: StampItem) {
+        if (!canvasLocked && activePage.stamps.any { it.id == item.id && it != item }) {
+            updateActivePage { p -> p.copy(stamps=p.stamps.map { if (it.id == item.id) item else it }) }
+        }
+    }
     val optValues = ToolOptionsValues(
+        selectedStamp = activePage.stamps.firstOrNull { it.id in selectedStrokeIds && !canvasLocked },
         penStyle = penStyle, penColor = penColor, penWidth = penWidth, penAlpha = penAlpha,
         handwriting = handwriting, recognizeShapes = recognizeShapes, eraserMode = eraserMode, markerChiselTip = markerChiselTip,
         laserMode = laserMode, laserEffect = laserEffect, laserColor = laserColor, laserWidth = laserWidth,
@@ -651,9 +659,10 @@ fun WorkspaceScreen(
         onHighlightFitText = { highlightFitText = it },
         onSelectorMode = { selectorMode = it },
         onDeleteSelected = {
-            if (selectedStrokeIds.isNotEmpty()) {
+            if (!canvasLocked && selectedStrokeIds.isNotEmpty()) {
                 val ids = selectedStrokeIds
-                updateActivePage { p -> p.copy(strokes = p.strokes.filterNot { it.id in ids },texts=p.texts.filterNot { it.id in ids }) }
+                updateActivePage { p -> p.copy(strokes = p.strokes.filterNot { it.id in ids },
+                    stamps = p.stamps.filterNot { it.id in ids }, texts=p.texts.filterNot { it.id in ids }) }
                 selectedStrokeIds = emptySet()
             }
         },
@@ -664,12 +673,13 @@ fun WorkspaceScreen(
             } }
         },
         onStampRemoveMode = { stampRemoveMode = it },
-        onSelectStamp = { customStampPath = null; selectedStampIdx = it },
+        onSelectStamp = { selectedStrokeIds = emptySet(); customStampPath = null; selectedStampIdx = it },
         onPickCustomStampPng = { customStampPicker.launch(arrayOf("image/*")) },
         onStampSize = { stampSize = it },
+        onModifyStamp = ::modifyStamp,
         onSelectEmoji = { selectedEmoji = it },
         onEmojiSize = { emojiSizePx = it },
-        onOpenGifs = { activeWebPanel = WebPanelKind.GIF },
+        onOpenGifs = { aiRequest=""; aiFile=null; activeWebPanel = WebPanelKind.GIF },
         onCommentPrev = {
             if (activeDoc.currentPageIndex > 0) updateActiveDoc { it.copy(currentPageIndex = it.currentPageIndex - 1) }
         },
@@ -824,7 +834,8 @@ fun WorkspaceScreen(
     }
 
     val deletion=androidx.compose.runtime.rememberUpdatedState {
-        if(activeTool==ToolKind.SELECTOR && selectedStrokeIds.isNotEmpty() && !showMainMenu && !canvasLocked) {
+        val canDelete = activeTool == ToolKind.SELECTOR || (activeTool == ToolKind.STAMP && optValues.selectedStamp != null)
+        if (canDelete && selectedStrokeIds.isNotEmpty() && !showMainMenu && !canvasLocked && activeWebPanel == null) {
             optCallbacks.onDeleteSelected()
             true
         } else false
@@ -1036,6 +1047,7 @@ fun WorkspaceScreen(
                             view.onShapeCommitted = { shape -> updateActivePage { p -> p.copy(shapes = p.shapes + shape) } }
                             view.onEraseStrokeIds = { ids -> updateActivePage { p -> p.copy(strokes = p.strokes.filterNot { it.id in ids }) } }
                             view.onReplaceStrokes = { next -> updateActivePage { p -> p.copy(strokes = next) } }
+                            view.commitStamp = ::modifyStamp
                             view.onRemoveStampId = { id -> updateActivePage { p -> p.copy(stamps = p.stamps.filterNot { it.id == id }) } }
                             view.onDropContent = { point, text, image ->
                                 editing = null

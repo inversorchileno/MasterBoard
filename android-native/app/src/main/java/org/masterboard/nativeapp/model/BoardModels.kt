@@ -225,6 +225,7 @@ data class StrokeItem(
     val alpha: Float = 1f,
     val style: PenStyle = PenStyle.BALLPOINT,
     val isHighlighter: Boolean = false,
+    val textHighlight: Boolean = false,
     val chiselTip: Boolean = false
 )
 
@@ -274,7 +275,8 @@ data class StampItem(
     val label: String,
     val color: Int = 0xFFDC2626.toInt(),
     val size: Float = 1f,
-    val imagePath: String? = null
+    val imagePath: String? = null,
+    val rotation: Float = if (imagePath == null) -12f else 0f
 )
 
 data class EmojiItem(

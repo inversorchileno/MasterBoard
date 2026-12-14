@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.masterboard.nativeapp.R
 import org.masterboard.nativeapp.model.AttachmentKind
+import org.masterboard.nativeapp.model.StampItem
 import org.masterboard.nativeapp.model.BorderEdgeStyle
 import org.masterboard.nativeapp.model.DashStyle
 import org.masterboard.nativeapp.model.EMOJIS_LIST
@@ -112,6 +113,7 @@ data class ToolOptionsCallbacks(
     val onSelectStamp: (Int) -> Unit,
     val onPickCustomStampPng: () -> Unit,
     val onStampSize: (Float) -> Unit,
+    val onModifyStamp: (StampItem) -> Unit,
     val onSelectEmoji: (String) -> Unit,
     val onEmojiSize: (Float) -> Unit,
     val onOpenGifs: () -> Unit,
@@ -173,6 +175,7 @@ data class ToolOptionsValues(
     val stampRemoveMode: Boolean,
     val selectedStampIdx: Int,
     val stampSize: Float,
+    val selectedStamp: StampItem?,
     val selectedEmoji: String,
     val emojiSizePx: Float,
     val showComments: Boolean,
@@ -238,6 +241,18 @@ private fun ToolSpecificControls(
     isPopup: Boolean,
     fg: Color
 ) {
+    if (tool == ToolKind.SELECTOR || tool == ToolKind.STAMP) {
+        v.selectedStamp?.let { stamp ->
+            Row(verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+                OptPill("−",false) { cb.onModifyStamp(stamp.copy(size=(stamp.size / 1.2f).coerceAtLeast(.2f))) }
+                Text("${(stamp.size*100).roundToInt()}%",color=fg,fontSize=12.sp)
+                OptPill("+",false) { cb.onModifyStamp(stamp.copy(size=(stamp.size * 1.2f).coerceAtMost(5f))) }
+                OptPill("↶",false) { cb.onModifyStamp(stamp.copy(rotation=(stamp.rotation-15f)%360f)) }
+                OptPill("↷",false) { cb.onModifyStamp(stamp.copy(rotation=(stamp.rotation+15f)%360f)) }
+                if (tool == ToolKind.STAMP) OptPill("Borrar",false,Color(0xffba2834),cb.onDeleteSelected)
+            }
+        }
+    }
     when (tool) {
         // 1. PEN (5 distinct original pen icons from penStyleIcon(), Size 1..50, 13 colors, Opacity 0..100, Recognize shapes)
         ToolKind.PEN -> {
@@ -489,7 +504,7 @@ private fun ToolSpecificControls(
                     }
                 }
             }
-            CompactSliderBlock("Escala", "${(v.stampSize * 100).roundToInt()}%", v.stampSize, 0.2f..5f, cb.onStampSize, fg, isPopup)
+            if (v.selectedStamp == null) CompactSliderBlock("Escala", "${(v.stampSize * 100).roundToInt()}%", v.stampSize, 0.2f..5f, cb.onStampSize, fg, isPopup)
         }
 
         // 11. EMOJIS & GIFS (Emojis / GIFs switch, ALL 72 emojis in 3 rows, Size 32..240 pt)
@@ -763,8 +778,15 @@ private fun OptPill(
     ) {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
             val icon=when(label) {
-                "Punta redonda" -> Icons.Default.Circle
-                "Punta recta" -> Icons.Default.Rectangle
+                "Punta redonda", "Punta recta" -> {
+                    MarkerTipPreview(label == "Punta redonda")
+                    null
+                }
+                AttachmentKind.FILE.labelEs, AttachmentKind.HYPERLINK.labelEs -> {
+                    Image(painterResource(if (label == AttachmentKind.FILE.labelEs) R.drawable.ic_tool_attachment
+                        else R.drawable.ic_tool_hyperlink), null, Modifier.size(26.dp))
+                    null
+                }
                 "Borde" -> Icons.Default.BorderOuter
                 "Relleno" -> Icons.Default.FormatColorFill
                 "Desde el inicio" -> Icons.Default.SkipPrevious
