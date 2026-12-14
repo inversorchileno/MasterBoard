@@ -12,7 +12,8 @@ import kotlinx.coroutines.*
 import org.masterboard.nativeapp.model.BoardDocument
 import java.text.Normalizer
 
-data class PdfLine(val text:String, val bounds:RectF)
+data class PdfGlyph(val text: String, val bounds: RectF)
+data class PdfLine(val text:String, val bounds:RectF, val glyphs:List<PdfGlyph> = emptyList())
 data class PageLink(val index:Int, val title:String)
 
 class PdfContent(private val context: Context, private val uri:Uri) {
@@ -34,7 +35,11 @@ class PdfContent(private val context: Context, private val uri:Uri) {
                 if (positions.isEmpty() || text.isBlank()) return
                 val box = RectF(positions.minOf { it.x } * sx, positions.minOf { it.y-it.height } * sy,
                     positions.maxOf { it.x+it.width } * sx, positions.maxOf { it.y + it.height*.25f } * sy)
-                result.add(PdfLine(text,box))
+                val glyphs = positions.map { pos ->
+                    PdfGlyph(pos.unicode.orEmpty(), RectF(pos.x*sx, (pos.y-pos.height)*sy,
+                        (pos.x+pos.width)*sx, (pos.y+pos.height*.25f)*sy))
+                }
+                result.add(PdfLine(text,box,glyphs))
             }
         }
         stripper.sortByPosition = true

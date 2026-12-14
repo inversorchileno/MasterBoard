@@ -315,7 +315,10 @@ fun WorkspaceScreen(
     var statusNotice by remember { mutableStateOf<String?>(null) }
 
     // PDF bitmaps
-    var primaryPdfBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var primaryPdfBitmap by remember(activeDoc.id,activeDoc.currentPageIndex) { mutableStateOf<Bitmap?>(null) }
+    var pageRendered by remember(activeDoc.id,activeDoc.currentPageIndex) {
+        mutableStateOf(activePage.pdfPageIndex == null)
+    }
     var secondaryPdfBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var boardViewRef by remember { mutableStateOf<GpuBoardView?>(null) }
 
@@ -782,13 +785,14 @@ fun WorkspaceScreen(
     }
 
     // Load PDF pages
-    LaunchedEffect(activeDoc.pdfUri, activeDoc.currentPageIndex, activeDoc.zoom) {
+    LaunchedEffect(activeDoc.id, activeDoc.pdfUri, activeDoc.currentPageIndex, activeDoc.zoom) {
         val uri = activeDoc.pdfUri
         val pIdx = activePage.pdfPageIndex
         primaryPdfBitmap = neighbors[activeDoc.currentPageIndex]
         primaryPdfBitmap = if (uri != null && pIdx != null) {
             pdfRenderer.renderPage(uri, pIdx, activeDoc.zoom)
         } else null
+        pageRendered = true
     }
 
     val secondDoc = if (docs.size > 1) docs[(activeDocIdx + 1) % docs.size] else activeDoc
@@ -821,7 +825,7 @@ fun WorkspaceScreen(
             showTemplateStyle -> showTemplateStyle = false
             showFloatingOptions -> showFloatingOptions = false
             readingHighlightPopup -> readingHighlightPopup = false
-            activeWebPanel != null -> activeWebPanel = null
+            activeWebPanel != null -> { activeWebPanel = null; aiFile = null; aiRequest = "" }
             showPdfOutline -> showPdfOutline = false
             showPdfSearch -> showPdfSearch = false
             spotlightActive -> spotlightActive = false
@@ -848,7 +852,8 @@ fun WorkspaceScreen(
     val accentBlue = Color(0xFF2F5FA8)
 
     androidx.compose.runtime.CompositionLocalProvider(LocalCanvas provides boardViewRef) {
-    Box(modifier = Modifier.fillMaxSize().background(colors.panel)) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize().background(colors.panel)) {
+        val panelWidth = if (activeWebPanel == null) 0.dp else minOf(460.dp, maxWidth * .60f)
         Column(modifier = Modifier.fillMaxSize()) {
             // ── 1-3. FIXED TOP MENU BAR + TABS BAR + 72dp TOOL OPTIONS BAR ──
             if (appMode != AppMode.READING) {
@@ -969,7 +974,7 @@ fun WorkspaceScreen(
             if (!bottomOptions) options()
             // ── 4. MAIN GPU CANVAS AREA + OPTIONAL AI/GIF WEB PANEL ─────────
             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                if(thumbnails) PageBrowser(activeDoc,pdfRenderer) { index ->
+                if(thumbnails && activeWebPanel == null) PageBrowser(activeDoc,pdfRenderer) { index ->
                     updateActiveDoc { it.copy(currentPageIndex=index,panX=0f,panY=0f) }
                 }
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
@@ -1191,7 +1196,7 @@ fun WorkspaceScreen(
 
                 // Native WebView side panel for IA & GIFs
                 if (activeWebPanel != null) {
-                    NativeWebSidePanel(kind=activeWebPanel!!,instruction=aiRequest,attachment=aiFile,
+                    NativeWebSidePanel(kind=activeWebPanel!!,instruction=aiRequest,attachment=aiFile,modifier=Modifier.width(panelWidth),
                         paste={ value -> updateActivePage { p -> p.copy(texts=p.texts+TextItem(x=p.width*.12f,y=p.height*.25f,
                             text=value,color=penColor,fontSizeSp=textSizeSp)) } },
                         onClose={ activeWebPanel=null;aiFile=null;aiRequest="" })
@@ -1215,6 +1220,7 @@ fun WorkspaceScreen(
             }
 
             DockableBar(barStyle, barAlignment, bottomOptions, toolbarHidden, barAutoHiddenCollapsed,
+                endInset = panelWidth,
                 onCollapse = { barAutoHiddenCollapsed = true },
                 onDock = { edge,x,y ->
                     barStyle = barStyle.copy(edge = edge,anchorX=x,anchorY=y)
@@ -1240,7 +1246,7 @@ fun WorkspaceScreen(
             Row(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = if (barStyle.edge == BarEdge.RIGHT) 72.dp else 14.dp, bottom = if (bottomOptions && !toolbarHidden) 84.dp else 12.dp)
+                    .padding(end = panelWidth + (if (barStyle.edge == BarEdge.RIGHT) 72.dp else 14.dp), bottom = if (bottomOptions && !toolbarHidden) 84.dp else 12.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(colors.panel.copy(alpha = 0.92f))
                     .border(1.dp, Color(0xFF475569), RoundedCornerShape(10.dp))
@@ -1458,7 +1464,7 @@ fun WorkspaceScreen(
         if (showShortcutsDialog) ShortcutsDialog(onDismiss = { showShortcutsDialog = false })
         if (showAboutDialog) AboutMasterBoardDialog(onDismiss = { showAboutDialog = false })
 
-        if(aiAction.isNotEmpty()) AiRequest(aiAction,boardViewRef,lines.joinToString(" "){it.text}+" "+activePage.texts.joinToString(" "){it.text},
+        if(aiAction.isNotEmpty()) AiRequest(aiAction, boardViewRef, lines, activePage, loaded && pageRendered,
             {aiAction=""}) { prompt,uri ->
                 aiRequest=prompt
                 aiFile=uri

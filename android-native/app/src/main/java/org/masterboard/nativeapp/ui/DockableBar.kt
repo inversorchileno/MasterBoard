@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.*
@@ -17,7 +18,7 @@ import org.masterboard.nativeapp.model.*
 @Composable
 internal fun DockableBar(
     style: BarStyleConfig, alignment: Alignment, bottom: Boolean, hidden: Boolean,
-    collapsed: Boolean, onCollapse: () -> Unit, onDock: (BarEdge,Float,Float) -> Unit,
+    collapsed: Boolean, endInset: Dp, onCollapse: () -> Unit, onDock: (BarEdge,Float,Float) -> Unit,
     content: @Composable (Boolean) -> Unit
 ) {
     var touching by remember { mutableStateOf(false) }
@@ -31,7 +32,7 @@ internal fun DockableBar(
         }
     }
     var barSize by remember { mutableStateOf(IntSize.Zero) }
-    Box(Modifier.fillMaxSize()
+    Box(Modifier.fillMaxSize().padding(end = endInset).clipToBounds()
         .padding(top = if (bottom || hidden) 80.dp else 152.dp,
             bottom = if (bottom && !hidden) 82.dp else 10.dp, start = 8.dp, end = 8.dp).onGloballyPositioned { bounds=it.size }) {
         Box(Modifier.align(if(style.anchorX>=0) Alignment.TopStart else alignment)

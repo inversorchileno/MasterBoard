@@ -1,6 +1,11 @@
 package org.masterboard.nativeapp.ui
 
 import android.annotation.SuppressLint
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -75,7 +80,33 @@ fun NativeWebSidePanel(
     modifier: Modifier = Modifier
 ) {
     val ctx=androidx.compose.ui.platform.LocalContext.current
-    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var webViewRef by remember(kind) { mutableStateOf<WebView?>(null) }
+    val tabs = if (kind == WebPanelKind.AI) AI_TABS else GIF_TABS
+    var activeIdx by remember(kind) { mutableIntStateOf(0) }
+    val origin = tabs[activeIdx].second.trimEnd('/')
+    val js = remember { ctx.assets.open("ai-compose.js").bufferedReader().use { it.readText() } }
+    var retry by remember { mutableIntStateOf(0) }
+    var status by remember(kind,activeIdx,instruction) { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(webViewRef, kind, activeIdx, instruction, retry) {
+        val view = webViewRef ?: return@LaunchedEffect
+        if (kind != WebPanelKind.AI || instruction.isBlank()) return@LaunchedEffect
+        status = "Buscando el cuadro de mensaje…"
+        repeat(24) {
+            when (view.fillAssistant(js,origin,instruction)) {
+                "ready" -> {
+                    status = "Instrucción en la IA. Revísala antes de enviar."
+                    return@LaunchedEffect
+                }
+                "draft" -> {
+                    status = "Hay un borrador. Vacía el cuadro y pulsa Insertar en IA."
+                    return@LaunchedEffect
+                }
+            }
+            delay(800)
+        }
+        status = "Abre un chat o inicia sesión y pulsa Insertar en IA. También puedes copiar la instrucción."
+    }
     val clipboard=ctx.getSystemService(android.content.ClipboardManager::class.java)
     var callback by remember { mutableStateOf<android.webkit.ValueCallback<Array<android.net.Uri>>?>(null) }
     val picker=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
@@ -84,20 +115,29 @@ fun NativeWebSidePanel(
     }
     val currentFile=androidx.compose.runtime.rememberUpdatedState(attachment)
     var pending by remember { mutableStateOf(false) }
+    val selectedOrigin = androidx.compose.runtime.rememberUpdatedState(origin)
     if(pending) androidx.compose.material3.AlertDialog(onDismissRequest={pending=false;callback?.onReceiveValue(null);callback=null},
         title={Text("¿Adjuntar el archivo preparado?")},text={Text("Se compartirá con ${android.net.Uri.parse(webViewRef?.url.orEmpty()).host}")},
         confirmButton={androidx.compose.material3.TextButton(onClick={
-            callback?.onReceiveValue(currentFile.value?.let { arrayOf(it) })
+            callback?.onReceiveValue(currentFile.value?.takeIf {
+                webViewRef?.url?.startsWith(origin + "/") == true
+            }?.let { arrayOf(it) })
             callback=null
             pending=false
         }) {Text("Adjuntar")}},
         dismissButton={androidx.compose.material3.TextButton(onClick={pending=false;picker.launch(arrayOf("*/*"))}){Text("Otro archivo")}})
-    val tabs = if (kind == WebPanelKind.AI) AI_TABS else GIF_TABS
-    var activeIdx by remember(kind) { mutableIntStateOf(0) }
+    DisposableEffect(kind,webViewRef) {
+        val ref = webViewRef
+        onDispose {
+            callback?.onReceiveValue(null)
+            callback = null
+            pending = false
+            ref?.destroy()
+        }
+    }
 
     Column(
         modifier = modifier
-            .width(460.dp)
             .fillMaxHeight()
             .background(Color(0xFF20242B))
             .border(1.dp, Color(0xFF3A4250))
@@ -149,16 +189,37 @@ fun NativeWebSidePanel(
         }
 
         if(kind==WebPanelKind.AI) {
-            if(instruction.isNotEmpty()) Text(instruction,color=Color.White,fontSize=12.sp,maxLines=3,modifier=Modifier.padding(6.dp))
+            if (status.isNotBlank()) Text(status,color=Color.White,fontSize=12.sp,modifier=Modifier.padding(6.dp))
             Row(Modifier.horizontalScroll(rememberScrollState())) {
+                if (instruction.isNotBlank()) {
+                    androidx.compose.material3.TextButton(onClick={retry++}) { Text("Insertar en IA",color=Color.White) }
+                    if (attachment != null && attachment.authority == ctx.packageName+".files") {
+                        androidx.compose.material3.TextButton(onClick={
+                            val view = webViewRef ?: return@TextButton
+                            val target = origin
+                            scope.launch {
+                                val file = prepareCapture(ctx,attachment)
+                                val result = if (file != null) view.fillAssistant(js,target,"",file) else "manual"
+                                status = if (result == "attached") "Comprueba el adjunto en la IA antes de enviar."
+                                    else "Usa el botón de adjuntar de la IA y confirma la captura preparada."
+                            }
+                        }) { Text("Adjuntar captura",color=Color.White) }
+                    }
+                    androidx.compose.material3.TextButton(onClick={
+                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Instrucción",instruction))
+                        status = "Instrucción copiada. Puedes pegarla en el chat."
+                    }) { Text("Copiar instrucción",color=Color.White) }
+                }
                 androidx.compose.material3.TextButton(onClick={
-                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Instrucción",instruction))
-                },enabled=instruction.isNotBlank()){Text("Copiar instrucción",color=Color.White)}
-                androidx.compose.material3.TextButton(onClick={
-                    clipboard.primaryClip?.getItemAt(0)?.text?.toString()?.takeIf { it.isNotBlank() }?.let(paste)
-                }){Text("Pegar texto en la página",color=Color.White)}
+                    clipboard.primaryClip?.let { clip ->
+                        if (clip.itemCount>0) clip.getItemAt(0).text?.toString()?.takeIf { it.isNotBlank() }?.let(paste)
+                    }
+                }) { Text("Pegar respuesta en el lienzo",color=Color.White) }
             }
-            if(attachment!=null) Text("Usa Adjuntar en la IA y confirma el archivo. Pega la instrucción y envíala.",color=Color.White,fontSize=12.sp)
+            if (attachment!=null) Text(
+                if (attachment.authority == ctx.packageName+".files") "Pulsa Adjuntar captura para compartirla con " + tabs[activeIdx].first + "."
+                else "Usa Adjuntar en la IA y confirma el audio preparado.",
+                color=Color.White,fontSize=12.sp,modifier=Modifier.padding(horizontal=6.dp))
         }
         if (tabs.size > 1) {
             Row(
@@ -176,8 +237,10 @@ fun NativeWebSidePanel(
                             .clip(RoundedCornerShape(6.dp))
                             .background(if (sel) Color(0xFF2F5FA8) else Color(0xFF3A4250))
                             .clickable {
-                                activeIdx = idx
-                                webViewRef?.loadUrl(url)
+                                if (idx != activeIdx) {
+                                    activeIdx = idx
+                                    webViewRef?.loadUrl(url)
+                                } else retry++
                             }
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {
@@ -208,7 +271,8 @@ fun NativeWebSidePanel(
                         override fun onShowFileChooser(view:WebView, result:android.webkit.ValueCallback<Array<android.net.Uri>>, params:FileChooserParams):Boolean {
                             callback?.onReceiveValue(null)
                             callback=result
-                            if(currentFile.value!=null && kind==WebPanelKind.AI) pending=true
+                            if(currentFile.value!=null && kind==WebPanelKind.AI &&
+                                view.url?.startsWith(selectedOrigin.value + "/") == true) pending=true
                             else picker.launch(arrayOf("*/*"))
                             return true
                         }
