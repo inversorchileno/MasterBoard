@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -760,7 +761,10 @@ internal fun PageActions.FixedOptions(
                 Box(Modifier.width(1.dp).height(44.dp).background(Color(0xFF3A4250)))
 
                 if (!portrait) {
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(
+                        modifier = Modifier.width(IntrinsicSize.Max),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         TopMiniBtn(R.drawable.ic_tb_add_page, "Agregar\npág", true, onAddPage)
                         TopMiniBtn(R.drawable.ic_tb_delete_page, "Borrar\npág", activeDoc.pages.size > 1, onDeletePage)
                     }
@@ -834,11 +838,14 @@ private fun TopOptBtn(drawableRes: Int, desc: String, enabled: Boolean, onClick:
 @Composable
 private fun TopMiniBtn(drawableRes: Int, desc: String, enabled: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.heightIn(min = 33.dp).clickable(enabled = enabled, onClick = onClick),
+        Modifier.fillMaxWidth().heightIn(min = 33.dp).clickable(enabled = enabled, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Image(painterResource(drawableRes), null, Modifier.size(17.dp), alpha = if (enabled) 1f else .35f)
-        Text(desc, fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.Center, maxLines = 2)
+        Text(
+            desc, modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
+            fontSize = 10.sp, lineHeight = 12.sp, maxLines = 2
+        )
     }
 }
