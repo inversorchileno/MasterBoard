@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -43,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import org.masterboard.nativeapp.model.AppThemeMode
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -701,12 +703,18 @@ fun FixedOptions(colors: WorkspaceColors, activeDoc: org.masterboard.nativeapp.m
     val chromeFg = colors.text
     val optionsBarBg = colors.panel
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides chromeFg) {
-        // 3. Fixed Board Tool Options Bar (Uniform 72dp height)
-        Box {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // Keep page actions together. Only a window too narrow for the entire
+            // strip needs an overflow gesture, including when fonts are enlarged.
+            val minStripWidth = 200.dp + 420.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val strip = if (maxWidth < minStripWidth) {
+                Modifier.horizontalScroll(rememberScrollState()).width(minStripWidth)
+            } else {
+                Modifier.fillMaxWidth()
+            }
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(72.dp)
+                modifier = strip
+                    .heightIn(min = 72.dp)
                     .background(optionsBarBg)
                     .border(0.5.dp, Color(0xFF3A4250))
                     .padding(horizontal = 8.dp),
@@ -727,15 +735,17 @@ fun FixedOptions(colors: WorkspaceColors, activeDoc: org.masterboard.nativeapp.m
                     TopMiniBtn(R.drawable.ic_tb_add_page, "Agregar pág", true, onAddPage)
                     TopMiniBtn(R.drawable.ic_tb_delete_page, "Borrar pág", activeDoc.pages.size > 1, onDeletePage)
                 }
-                Row(Modifier.width(305.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TopOptBtn(R.drawable.ic_tb_prev_page, "Anterior", activeDoc.currentPageIndex > 0, onPrevPage)
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("${activeDoc.currentPageIndex + 1} / ${activeDoc.pages.size}", color = chromeFg, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Image(painterResource(R.drawable.ic_tb_rotate_left),"Girar a la izquierda",Modifier.size(25.dp).clickable(onClick=onRotateLeft))
-                        Text("Girar",color=chromeFg,fontSize=11.sp)
-                        Image(painterResource(R.drawable.ic_tb_rotate_right),"Girar a la derecha",Modifier.size(25.dp).clickable(onClick=onRotateRight))
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        "${activeDoc.currentPageIndex + 1} / ${activeDoc.pages.size}",
+                        fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1
+                    )
+                    Row {
+                        RotatePageButton(R.drawable.ic_tb_rotate_left, "Girar a la izquierda", onRotateLeft)
+                        RotatePageButton(R.drawable.ic_tb_rotate_right, "Girar a la derecha", onRotateRight)
                     }
+                    Text("Girar", fontSize = 11.sp, lineHeight = 14.sp)
                 }
                 TopOptBtn(R.drawable.ic_tb_next_page, "Siguiente", activeDoc.currentPageIndex < activeDoc.pages.lastIndex, onNextPage)
                 Box(Modifier.width(1.dp).height(44.dp).background(Color(0xFF3A4250)))
@@ -750,7 +760,16 @@ fun FixedOptions(colors: WorkspaceColors, activeDoc: org.masterboard.nativeapp.m
                 }
             }
         }
-            }
+    }
+}
+
+@Composable
+private fun RotatePageButton(drawableRes: Int, label: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier.size(36.dp).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(painterResource(drawableRes), label, Modifier.size(25.dp))
     }
 }
 
