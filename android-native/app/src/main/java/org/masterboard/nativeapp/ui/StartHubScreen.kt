@@ -96,7 +96,7 @@ fun StartHubScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Android nativo · Versión 3.0",
+                        text = "Android nativo · Versión 3.1",
                         color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 13.sp
                     )

@@ -1,5 +1,14 @@
 # Master Board para Android nativo
 
+## 3.1
+
+- En la tablet, las acciones de página quedan juntas y fijas desde Agregar pág hasta Limpiar. El contador, las dos flechas y la palabra Girar se apilan para dejar más espacio a las opciones de la herramienta.
+- Tocar un sello permite cambiar su tamaño, girarlo o eliminarlo. Las miniaturas ocupan más espacio en la barra.
+- Resaltar aplica una sola franja centrada sobre el texto. Subrayar sigue siendo una herramienta independiente.
+- Los botones de archivo, hipervínculo y puntas de marcador usan los iconos de escritorio.
+- Al arrastrar desde KLIPY se busca la animación de la tarjeta elegida, también entre las recomendaciones. La descarga depende de que la fuente siga disponible.
+- La IA permite seleccionar texto o una región de la página y prepara la instrucción en el cuadro del servicio compatible. El usuario controla el envío. Se reserva espacio para la barra lateral.
+
 ## 3.0
 
 Esta numeración es independiente de las versiones de escritorio. La descarga de prueba sigue en la publicación [Android nativo](https://github.com/inversorchileno/MasterBoard/releases/tag/android-native-preview). El APK de prueba se firma en el servidor de compilación. Antes de quitar una instalación anterior hay que respaldar los proyectos fuera del almacenamiento de la aplicación.
