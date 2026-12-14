@@ -38,6 +38,7 @@
 #include "tools/UBAbstractDrawRuler.h"
 
 #include "gui/UBMainWindow.h"
+#include "gui/UBMeasureTool.h"
 #include "core/memcheck.h"
 
 UBDrawingController* UBDrawingController::sDrawingController = 0;
@@ -268,6 +269,12 @@ void UBDrawingController::setStylusTool(int tool)
         else
         {
             UBApplication::boardController->controlView()->setViewportUpdateMode(QGraphicsView::SmartViewportUpdate);
+        }
+
+        // The options panel may not have been opened yet on the first click.
+        if (tool == UBStylusTool::Measure)
+        {
+            UBMeasureTool::instance();
         }
 
         emit stylusToolChanged(tool, previousTool);

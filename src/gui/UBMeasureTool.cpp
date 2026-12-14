@@ -44,12 +44,15 @@
 #include <functional>
 
 #include "board/UBBoardController.h"
+#include "board/UBBoardPaletteManager.h"
 #include "board/UBBoardView.h"
 #include "board/UBDrawingController.h"
 #include "core/UB.h"
 #include "core/UBApplication.h"
 #include "core/UBApplicationController.h"
 #include "desktop/UBDesktopAnnotationController.h"
+#include "desktop/UBDesktopPalette.h"
+#include "gui/UBStylusPalette.h"
 
 namespace
 {
@@ -99,8 +102,9 @@ namespace
     class MeasureWindow : public QFrame
     {
     public:
-        explicit MeasureWindow(QWidget* parent)
+        MeasureWindow(QWidget* parent, bool desktop)
             : QFrame(parent)
+            , mDesktop(desktop)
         {
             setObjectName("measureWindow");
             setStyleSheet("QFrame#measureWindow { background: #20242b; border: 1px solid #5a6170; border-radius: 8px; }"
@@ -224,9 +228,25 @@ namespace
 
             setFixedWidth(300);
 
-            if (parent)
+            parent->installEventFilter(this);
+            if (desktop)
             {
-                parent->installEventFilter(this);
+                watchPalette(UBApplication::applicationController->uninotesController()->desktopPalette());
+            }
+            else
+            {
+                auto* manager = UBApplication::boardController->paletteManager();
+                watchPalette(manager->stylusPalette());
+                connect(manager, &UBBoardPaletteManager::stylusPaletteReplaced, this, &MeasureWindow::watchPalette);
+            }
+        }
+
+        void watchPalette(QWidget* palette)
+        {
+            mPalette = palette;
+            if (mPalette)
+            {
+                mPalette->installEventFilter(this);
             }
         }
 
@@ -239,7 +259,32 @@ namespace
 
             const int maxX = qMax(0, parentWidget()->width() - width());
             const int maxY = qMax(0, parentWidget()->height() - height());
-            move(qBound(0, x(), maxX), qBound(0, y(), maxY));
+            QPoint target(qBound(0, x(), maxX), qBound(0, y(), maxY));
+            if (mPalette && mPalette->isVisible())
+            {
+                // The floating palette and the view can have different parents.
+                const QPoint origin = parentWidget()->mapFromGlobal(mPalette->mapToGlobal(QPoint()));
+                const QRect bar = QRect(origin, mPalette->size()).adjusted(-10, -10, 10, 10);
+                if (bar.intersects(QRect(target, size())))
+                {
+                    const QList<QPoint> candidates = {
+                        QPoint(bar.right() + 1, target.y()), QPoint(bar.left() - width(), target.y()),
+                        QPoint(target.x(), bar.bottom() + 1), QPoint(target.x(), bar.top() - height())
+                    };
+                    const QPoint start = target;
+                    int best = -1;
+                    for (const QPoint& candidate : candidates)
+                    {
+                        const int distance = (candidate - start).manhattanLength();
+                        if (parentWidget()->rect().contains(QRect(candidate, size())) && (best < 0 || distance < best))
+                        {
+                            target = candidate;
+                            best = distance;
+                        }
+                    }
+                }
+            }
+            move(target);
         }
 
         void show(const QString& title, const QString& value, const QString& hint)
@@ -298,9 +343,12 @@ namespace
     protected:
         bool eventFilter(QObject* watched, QEvent* event) override
         {
-            if (watched == parentWidget() && event->type() == QEvent::Resize)
+            if ((watched == parentWidget() && event->type() == QEvent::Resize)
+                    || (watched == mPalette.data() && (event->type() == QEvent::Move || event->type() == QEvent::Resize
+                                                       || event->type() == QEvent::Show)))
             {
                 keepInsideParent();
+                refreshDesktopMask(mDesktop);
             }
 
             return QFrame::eventFilter(watched, event);
@@ -324,10 +372,13 @@ namespace
 
         void mouseReleaseEvent(QMouseEvent*) override
         {
-            refreshDesktopMask(UBApplication::applicationController->isShowingDesktop());
+            keepInsideParent();
+            refreshDesktopMask(mDesktop);
         }
 
     private:
+        const bool mDesktop;
+        QPointer<QWidget> mPalette;
         QLabel* mTitle{nullptr};
         QLabel* mValue{nullptr};
         QLabel* mHint{nullptr};
@@ -425,6 +476,8 @@ namespace
             }
         }
 
+        bool isCalibrating() const { return mCalibrating; }
+
         /** @brief The next line drawn is the reference of one unit. */
         void setCalibrating(bool calibrating)
         {
@@ -498,7 +551,7 @@ namespace
             }
 
             // Nothing to measure with before the unit and its reference.
-            if (!mCalibrating && !reference(mDesktop).isValid())
+            if ((sWindow && sWindow->isChoosingUnit()) || (!mCalibrating && !reference(mDesktop).isValid()))
             {
                 return;
             }
@@ -898,6 +951,11 @@ void UBMeasureTool::choose(Mode mode)
 {
     if (mode == mMode)
     {
+        if (sWindow && sWindow->isChoosingUnit())
+        {
+            sWindow->raise();
+            return;
+        }
         close();
         return;
     }
@@ -920,9 +978,10 @@ void UBMeasureTool::choose(Mode mode)
     mMode = mode;
     emit modeChanged();
 
-    if (!sWindow)
+    const bool opening = !sWindow;
+    if (opening)
     {
-        sWindow = new MeasureWindow(parent);
+        sWindow = new MeasureWindow(parent, mDesktop);
         // On the board at the top left of the page, away from the toolbar;
         // on the desktop at the top right.
         sWindow->move(mDesktop ? parent->width() - 330 : 20, 20);
@@ -946,12 +1005,12 @@ void UBMeasureTool::choose(Mode mode)
     if (UBDrawingController::drawingController()->stylusTool() != UBStylusTool::Measure)
     {
         UBDrawingController::drawingController()->setStylusTool(UBStylusTool::Measure);
+        return; // toolChanged starts the layer and prompts for the unit.
     }
 
     showLayer();
 
-    // The unit and the reference, the first time.
-    if (!reference(mDesktop).isValid())
+    if (opening || (!reference(mDesktop).isValid() && !sLayer->isCalibrating()))
     {
         askUnit();
     }
@@ -1017,16 +1076,19 @@ void UBMeasureTool::askUnit()
 
 void UBMeasureTool::toolChanged(int tool)
 {
-    if (mMode == Mode::None)
-    {
-        return;
-    }
-
     if (tool == UBStylusTool::Measure)
     {
-        showLayer();
+        if (mMode == Mode::None)
+        {
+            choose(Mode::Distance);
+        }
+        else
+        {
+            restart();
+        }
+        return;
     }
-    else if (sLayer)
+    if (sLayer)
     {
         // The measure stays in its window, as it was.
         sLayer->deleteLater();
@@ -1051,9 +1113,16 @@ void UBMeasureTool::close()
     }
 
     const bool wasDesktop = mDesktop;
+    const bool wasMeasuring = mMode != Mode::None;
     mMode = Mode::None;
     emit modeChanged();
     refreshDesktopMask(wasDesktop);
+
+    auto* drawing = UBDrawingController::drawingController();
+    if (wasMeasuring && drawing->stylusTool() == UBStylusTool::Measure)
+    {
+        drawing->setStylusTool(UBStylusTool::Selector);
+    }
 }
 
 QRect UBMeasureTool::desktopArea()

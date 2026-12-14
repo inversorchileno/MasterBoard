@@ -97,6 +97,9 @@ class UBBoardPaletteManager : public QObject
         /** @brief Puts the zoom box in its corner, beside the toolbar and the rulers. */
         void placeZoomPalette();
 
+    signals:
+        void stylusPaletteReplaced(UBStylusPalette* palette);
+
     public slots:
 
         void activeSceneChanged();

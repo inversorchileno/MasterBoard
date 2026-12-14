@@ -1105,6 +1105,7 @@ void UBBoardPaletteManager::changeStylusPaletteOrientation(QVariant var)
 
     connect(mStylusPalette, SIGNAL(stylusToolDoubleClicked(int)), UBApplication::boardController, SLOT(stylusToolDoubleClicked(int)));
     connect(mStylusPalette, &UBStylusPalette::edgeChosen, this, &UBBoardPaletteManager::placeStylusPalette);
+    emit stylusPaletteReplaced(mStylusPalette);
     mStylusPalette->setVisible(bVisible); // always show stylus palette at startup
     placeZoomPalette();
 }
