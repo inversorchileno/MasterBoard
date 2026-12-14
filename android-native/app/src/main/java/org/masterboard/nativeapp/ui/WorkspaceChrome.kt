@@ -47,6 +47,7 @@ import org.masterboard.nativeapp.model.AppThemeMode
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -706,7 +707,7 @@ fun FixedOptions(colors: WorkspaceColors, activeDoc: org.masterboard.nativeapp.m
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // Keep page actions together. Only a window too narrow for the entire
             // strip needs an overflow gesture, including when fonts are enlarged.
-            val minStripWidth = 200.dp + 420.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val minStripWidth = 200.dp + 370.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
             val strip = if (maxWidth < minStripWidth) {
                 Modifier.horizontalScroll(rememberScrollState()).width(minStripWidth)
             } else {
@@ -731,9 +732,9 @@ fun FixedOptions(colors: WorkspaceColors, activeDoc: org.masterboard.nativeapp.m
 
                 Box(Modifier.width(1.dp).height(44.dp).background(Color(0xFF3A4250)))
 
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    TopMiniBtn(R.drawable.ic_tb_add_page, "Agregar pág", true, onAddPage)
-                    TopMiniBtn(R.drawable.ic_tb_delete_page, "Borrar pág", activeDoc.pages.size > 1, onDeletePage)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    TopMiniBtn(R.drawable.ic_tb_add_page, "Agregar\npág", true, onAddPage)
+                    TopMiniBtn(R.drawable.ic_tb_delete_page, "Borrar\npág", activeDoc.pages.size > 1, onDeletePage)
                 }
                 TopOptBtn(R.drawable.ic_tb_prev_page, "Anterior", activeDoc.currentPageIndex > 0, onPrevPage)
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -749,7 +750,7 @@ fun FixedOptions(colors: WorkspaceColors, activeDoc: org.masterboard.nativeapp.m
                 }
                 TopOptBtn(R.drawable.ic_tb_next_page, "Siguiente", activeDoc.currentPageIndex < activeDoc.pages.lastIndex, onNextPage)
                 Box(Modifier.width(1.dp).height(44.dp).background(Color(0xFF3A4250)))
-                TopOptBtn(R.drawable.ic_tb_bg, "Estilo plantilla", true, onToggleTemplateStyle)
+                TopOptBtn(R.drawable.ic_tb_bg, "Estilo\nplantilla", true, onToggleTemplateStyle)
                 Box {
                     TopOptBtn(R.drawable.ic_tb_clear, "Limpiar", true) { onEraseMenuChange(true) }
                     androidx.compose.material3.DropdownMenu(expanded = showEraseMenu, onDismissRequest = { onEraseMenuChange(false) }) {
@@ -788,16 +789,25 @@ private fun TopModeBtn(drawableRes: Int, label: String, selected: Boolean, fg: C
 
 @Composable
 private fun TopOptBtn(drawableRes: Int, desc: String, enabled: Boolean, onClick: () -> Unit) {
-    Column(Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = enabled, onClick = onClick).padding(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        Modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(8.dp))
+            .clickable(enabled = enabled, onClick = onClick).padding(3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.Top)
+    ) {
         Image(painterResource(drawableRes), null, Modifier.size(24.dp), alpha = if (enabled) 1f else .35f)
-        Text(desc, fontSize = 10.sp, maxLines = 1)
+        Text(desc, fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.Center, maxLines = 2)
     }
 }
 
 @Composable
 private fun TopMiniBtn(drawableRes: Int, desc: String, enabled: Boolean, onClick: () -> Unit) {
-    Row(Modifier.height(27.dp).clickable(enabled = enabled, onClick = onClick), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.heightIn(min = 33.dp).clickable(enabled = enabled, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
         Image(painterResource(drawableRes), null, Modifier.size(17.dp), alpha = if (enabled) 1f else .35f)
-        Text(desc, fontSize = 10.sp, maxLines = 1)
+        Text(desc, fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.Center, maxLines = 2)
     }
 }
