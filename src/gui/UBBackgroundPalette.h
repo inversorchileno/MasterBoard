@@ -4,6 +4,7 @@
 #include "gui/UBActionPalette.h"
 #include "core/UBApplication.h"
 #include "board/UBBoardController.h"
+#include "board/UBBoardView.h"
 #include "domain/UBGraphicsScene.h"
 #include "domain/UBPageTemplates.h"
 
@@ -19,6 +20,8 @@ class UBBackgroundPalette : public UBActionPalette
     Q_OBJECT
 
     public:
+
+        static QIcon pageFlowIcon(UBBoardView::PageFlow flow);
 
         UBBackgroundPalette(QList<QAction*> actions, QWidget* parent = 0);
         UBBackgroundPalette(QWidget* parent = 0);

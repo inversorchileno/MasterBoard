@@ -46,6 +46,7 @@
 #include "core/UBSettings.h"
 #include "gui/UBMainWindow.h"
 #include "gui/UBActionPalette.h"
+#include "gui/UBBackgroundPalette.h"
 #include "gui/UBBarStyle.h"
 #include "gui/UBMainMenu.h"
 #include "gui/UBShortcutsDialog.h"
@@ -487,7 +488,8 @@ void UBToolbarChoice::fillCustomizeMenu(QMenu* menu)
     for (const auto& section : sections)
     {
         const Palette palette = section.first;
-        QMenu* sub = menu->addMenu(section.second);
+        const QIcon icon(palette == Palette::Desktop ? ":/images/toolbar/display.png" : ":/images/toolbar/board.png");
+        QMenu* sub = menu->addMenu(icon, section.second);
         sub->installEventFilter(new KeepMenuOpen(sub));
 
         for (QAction* tool : orderedActions(palette))
@@ -505,18 +507,18 @@ void UBToolbarChoice::fillCustomizeMenu(QMenu* menu)
 
     // The order of the buttons, in a window.
     menu->addSeparator();
-    QAction* move = menu->addAction(tr("Move items..."));
+    QAction* move = menu->addAction(QIcon(":/images/stylusPalette/hand.png"), tr("Move items..."));
     QObject::connect(move, &QAction::triggered, menu, [menu]() { openOrderWindow(menu->parentWidget() ? menu->parentWidget()->window() : nullptr); });
 
     // The colors, the opacity and the corners of the palettes.
-    QAction* style = menu->addAction(tr("Bar style..."));
+    QAction* style = menu->addAction(QIcon(":/images/toolbar/color.png"), tr("Bar style..."));
     QObject::connect(style, &QAction::triggered, menu, [menu]() { UBBarStyle::openWindow(menu->parentWidget() ? menu->parentWidget()->window() : nullptr); });
 
     // The dark mode, also at the top right.
     menu->addAction(UBMainMenu::darkModeAction());
 
     // How the pages follow each other, also chosen in Template style.
-    QMenu* flow = menu->addMenu(tr("Scroll direction"));
+    QMenu* flow = menu->addMenu(UBBackgroundPalette::pageFlowIcon(UBBoardView::pageFlow()), tr("Scroll direction"));
     auto group = new QActionGroup(flow);
     const QStringList names = { tr("Vertical"), tr("Vertical in 2 pages"), tr("Horizontal"), tr("Horizontal in 2 pages") };
     const QList<UBBoardView::PageFlow> flows = { UBBoardView::VerticalFlow, UBBoardView::VerticalPairsFlow,
@@ -524,7 +526,7 @@ void UBToolbarChoice::fillCustomizeMenu(QMenu* menu)
 
     for (int i = 0; i < names.size(); ++i)
     {
-        QAction* choice = flow->addAction(names.at(i));
+        QAction* choice = flow->addAction(UBBackgroundPalette::pageFlowIcon(flows.at(i)), names.at(i));
         const UBBoardView::PageFlow pageFlow = flows.at(i);
         choice->setCheckable(true);
         choice->setChecked(UBBoardView::pageFlow() == pageFlow);

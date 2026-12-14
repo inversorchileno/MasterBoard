@@ -25,7 +25,7 @@ static QList<QColor> pageColors()
 
 // The drawing of a way the pages follow each other: the page in the middle,
 // and the edges of the pages around it, as in the page settings of Samsung Notes.
-static QIcon pageFlowIcon(UBBoardView::PageFlow flow)
+QIcon UBBackgroundPalette::pageFlowIcon(UBBoardView::PageFlow flow)
 {
     QPixmap pixmap(48, 28);
     pixmap.fill(Qt::transparent);
