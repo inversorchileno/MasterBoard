@@ -104,7 +104,7 @@ fun StartHubScreen(
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = if (narrow) "Android · 3.1" else "Android nativo · Versión 3.1",
+                        text = if (narrow) "Android · 3.2" else "Android nativo · Versión 3.2",
                         color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 13.sp
                     )

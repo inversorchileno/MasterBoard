@@ -2,7 +2,6 @@ package org.masterboard.nativeapp.ui
 
 import android.annotation.SuppressLint
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -129,13 +128,24 @@ fun NativeWebSidePanel(
             pending=false
         }) {Text("Adjuntar")}},
         dismissButton={androidx.compose.material3.TextButton(onClick={pending=false;picker.launch(arrayOf("*/*"))}){Text("Otro archivo")}})
-    DisposableEffect(kind,webViewRef) {
-        val ref = webViewRef
-        onDispose {
-            callback?.onReceiveValue(null)
-            callback = null
-            pending = false
-            ref?.destroy()
+    var generation by remember(kind) { mutableIntStateOf(0) }
+    var loading by remember(kind, generation) { mutableStateOf(true) }
+    var failure by remember(kind, generation) { mutableStateOf<String?>(null) }
+    var navigation by remember(kind, generation) { mutableIntStateOf(0) }
+    var crashed by remember(kind, generation) { mutableStateOf(false) }
+    LaunchedEffect(webViewRef, navigation, loading) {
+        val view = webViewRef ?: return@LaunchedEffect
+        if (loading) {
+            delay(25000)
+            failure = "La página tarda demasiado en responder."
+        } else if (failure == null) {
+            delay(4000)
+            val page = navigation
+            view.evaluateJavascript("!!(document.body && (document.body.innerText.trim() || document.querySelector('input,textarea,video,img,canvas,iframe,svg')))") {
+                if (webViewRef === view && navigation == page && it == "false") {
+                    failure = "El sitio no mostró contenido."
+                }
+            }
         }
     }
 
@@ -181,7 +191,7 @@ fun NativeWebSidePanel(
             IconButton(onClick = { webViewRef?.takeIf { it.canGoBack() }?.goBack() }, modifier = Modifier.size(32.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Atrás", tint = Color.White, modifier = Modifier.size(18.dp))
             }
-            IconButton(onClick = { webViewRef?.reload() }, modifier = Modifier.size(32.dp)) {
+            IconButton(onClick = { if (failure != null) generation++ else webViewRef?.reload() }, modifier = Modifier.size(32.dp)) {
                 Icon(Icons.Default.Refresh, contentDescription = "Recargar", tint = Color.White, modifier = Modifier.size(18.dp))
             }
             IconButton(onClick = {
@@ -247,7 +257,7 @@ fun NativeWebSidePanel(
                                     .clickable {
                                         if (idx != activeIdx) {
                                             activeIdx = idx
-                                            webViewRef?.loadUrl(url)
+                                            if (crashed) generation++ else webViewRef?.loadUrl(url)
                                         } else retry++
                                     }
                                     .padding(horizontal = 10.dp, vertical = 5.dp)
@@ -260,21 +270,51 @@ fun NativeWebSidePanel(
             }
         }
 
-        androidx.compose.runtime.key(kind) {
+        if (loading && failure == null) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+        failure?.let { message ->
+            Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.material3.TextButton(onClick = { generation++ }) { Text("Reintentar", color=Color.White) }
+                androidx.compose.material3.TextButton(onClick = {
+                    runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse(tabs[activeIdx].second))) }.onFailure { failure = "No hay navegador disponible." }
+                }) { Text("Abrir en navegador", color=Color.White) }
+                Text(message, color=Color.White, fontSize=12.sp)
+            }
+        }
+        if (!crashed) androidx.compose.runtime.key(kind, generation) {
         AndroidView(
             factory = { ctx ->
                 WebView(ctx).apply {
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
                     enableImageDrag(kind==WebPanelKind.GIF)
-                    settings.loadWithOverviewMode = true
+                    settings.loadWithOverviewMode = false
                     settings.useWideViewPort = true
                     CookieManager.getInstance().setAcceptCookie(true)
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                     webViewClient = object : WebViewClient() {
-                        override fun onPageFinished(view: WebView?, url: String?) {
-                            super.onPageFinished(view, url)
-                            CookieManager.getInstance().flush()
+                        override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                            navigation++
+                            loading = true
+                            failure = null
+                        }
+                        override fun onPageFinished(view: WebView, url: String?) {
+                            if (url != view.url) return
+                            loading = false
+                            if (failure?.startsWith("La página tarda") == true) failure = null
+                        }
+                        override fun onReceivedError(view: WebView, request: android.webkit.WebResourceRequest,
+                            error: android.webkit.WebResourceError) {
+                            if (request.isForMainFrame) {
+                                loading = false
+                                failure = "Error de carga: ${error.description}"
+                            }
+                        }
+                        override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                            crashed = true
+                            loading = false
+                            failure = "El navegador se cerró."
+                            return true
                         }
                     }
                     webChromeClient = object:WebChromeClient() {
@@ -291,7 +331,17 @@ fun NativeWebSidePanel(
                     webViewRef = this
                 }
             },
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            onReset = null,
+            onRelease = { view ->
+                if (view === webViewRef) {
+                    callback?.onReceiveValue(null)
+                    callback = null
+                    pending = false
+                    webViewRef = null
+                }
+                view.destroy()
+            }
         )
         }
     }

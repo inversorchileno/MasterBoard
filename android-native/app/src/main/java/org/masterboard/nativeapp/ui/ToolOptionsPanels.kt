@@ -131,6 +131,7 @@ data class ToolOptionsCallbacks(
     val onInsertTextSnippet: (String) -> Unit,
     val onStartDictation: () -> Unit,
     val onReadSource: (ReadSource) -> Unit,
+    val onVoiceSettings: () -> Unit,
     val onVoicePlay: () -> Unit,
     val onVoicePause: () -> Unit,
     val onVoiceStop: () -> Unit,
@@ -320,12 +321,12 @@ private fun ToolSpecificControls(
         ToolKind.MARKER -> {
             if (isPopup) StrokePreviewBox(color = v.penColor, width = v.penWidth / 3f, alpha = v.penAlpha)
             ThreeRowColorGrid(STANDARD_COLORS, v.penColor, offerNone = false, onSelect = cb.onPenColor, isPopup = isPopup)
-            CompactSliderBlock("Tamaño", "${v.penWidth.roundToInt()} pt", v.penWidth, 20f..100f, cb.onPenWidth, fg, isPopup)
+            StrokeSliders(v, cb, fg, arrow = false)
             GroupContainer(isPopup) {
                 OptPill("Punta redonda", !v.markerChiselTip) { cb.onMarkerChiselTip(false) }
                 OptPill("Punta recta", v.markerChiselTip) { cb.onMarkerChiselTip(true) }
             }
-            CompactSliderBlock("Opacidad", "${(v.penAlpha * 100).roundToInt()}%", v.penAlpha, 0.1f..1f, cb.onPenAlpha, fg, isPopup)
+
         }
 
         // 4. LASER POINTER (Mode Trail/Point/Follow icons, Size 0.5..64, 9 colors, Effect Standard/WhiteBurn/Rainbow icons, Opacity, Wait, Fade)
@@ -630,6 +631,7 @@ private fun ToolSpecificControls(
                 ReadSource.entries.forEach { rs -> OptPill(rs.labelEs, v.readSource == rs) { cb.onReadSource(rs) } }
             }
             GroupContainer(isPopup) {
+                OptPill("Voz y velocidad", false, onClick = cb.onVoiceSettings)
                 OptPill("▶ Reproducir", v.isSpeaking, onClick = cb.onVoicePlay)
                 OptPill("⏸ Pausar", false, onClick = cb.onVoicePause)
                 OptPill("⏹ Detener", false, onClick = cb.onVoiceStop)
@@ -639,13 +641,9 @@ private fun ToolSpecificControls(
 
         // 18. ARROW (Tapered, Opacity, 13 colors, Size 1..50, visual Dash styles, visual Start & End endings)
         ToolKind.ARROW -> {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = v.arrowTapered, onCheckedChange = cb.onArrowTapered)
-                Text("Cónica", color = fg, fontSize = 11.sp)
-            }
-            CompactSliderBlock("Opacidad", "${(v.penAlpha * 100).roundToInt()}%", v.penAlpha, 0.1f..1f, cb.onPenAlpha, fg, isPopup)
+            StrokeSliders(v, cb, fg, arrow = true)
             ThreeRowColorGrid(STANDARD_COLORS, v.penColor, offerNone = false, onSelect = cb.onPenColor, isPopup = isPopup)
-            CompactSliderBlock("Grosor", "${v.penWidth.roundToInt()} pt", v.penWidth, 1f..50f, cb.onPenWidth, fg, isPopup)
+            OptPill("Cónica", v.arrowTapered) { cb.onArrowTapered(!v.arrowTapered) }
             VisualDashPicker(v.shapeDashStyle, cb.onShapeDashStyle)
             VisualEndingPicker("Inicio", v.arrowStartEnding, isStart = true, onSelect = cb.onArrowStartEnding)
             VisualEndingPicker("Fin", v.arrowEndEnding, isStart = false, onSelect = cb.onArrowEndEnding)
@@ -778,6 +776,17 @@ private fun OptPill(
     ) {
         Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
             val icon=when(label) {
+                "Cónica" -> {
+                    Canvas(Modifier.size(26.dp, 14.dp)) {
+                        drawPath(androidx.compose.ui.graphics.Path().apply {
+                            moveTo(0f, size.height / 2)
+                            lineTo(size.width, 0f)
+                            lineTo(size.width, size.height)
+                            close()
+                        }, Color.White)
+                    }
+                    null
+                }
                 "Punta redonda", "Punta recta" -> {
                     MarkerTipPreview(label == "Punta redonda")
                     null
@@ -882,25 +891,26 @@ fun ThreeRowColorGrid(
     onSelect: (Int) -> Unit,
     isPopup: Boolean
 ) {
-    CustomColor(selectedColor,onSelect)
-    val all = remember(colors, offerNone) {
-        if (offerNone) listOf(AColor.TRANSPARENT) + colors else colors
-    }
-    if (isPopup) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            all.forEach { c -> SwatchCircle(c, selectedColor == c, 26) { onSelect(c) } }
-        }
-    } else {
-        // Exact UBColorSwatches::setThreeRows() compact 3-row grid!
-        val cols = (all.size + 2) / 3
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            for (r in 0 until 3) {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    val start = r * cols
-                    val end = minOf(start + cols, all.size)
-                    for (i in start until end) {
-                        val c = all[i]
-                        SwatchCircle(c, selectedColor == c, 18) { onSelect(c) }
+    val diameter = if (isPopup) 26 else 18
+    val columns = (colors.size + 4) / 3
+    ColorActions(selectedColor, onSelect) { wheel, picker ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (offerNone) SwatchCircle(AColor.TRANSPARENT, selectedColor == AColor.TRANSPARENT, diameter) {
+                onSelect(AColor.TRANSPARENT)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                repeat(3) { r ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        repeat(columns) { col ->
+                            when (val index = r * columns + col) {
+                                colors.size -> wheel(diameter)
+                                colors.size + 1 -> picker(diameter)
+                                in colors.indices -> {
+                                    val color = colors[index]
+                                    SwatchCircle(color, color == selectedColor, diameter) { onSelect(color) }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1016,6 +1026,26 @@ private fun VisualEndingPicker(label: String, current: LineEnding, isStart: Bool
                     },
                     onClick = { onSelect(le); expanded = false }
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StrokeSliders(v: ToolOptionsValues, cb: ToolOptionsCallbacks, fg: Color, arrow: Boolean) {
+    Column(Modifier.width(186.dp)) {
+        repeat(2) { row ->
+            val opacity = (row == 0) == arrow
+            Row(Modifier.height(32.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (opacity) "Opacidad" else if (arrow) "Grosor" else "Tamaño",
+                    Modifier.width(55.dp), fontSize = 11.sp, color = fg)
+                Slider(if (opacity) v.penAlpha else v.penWidth,
+                    if (opacity) cb.onPenAlpha else cb.onPenWidth,
+                    modifier = Modifier.weight(1f).height(28.dp),
+                    valueRange = if (opacity) .1f..1f else if (arrow) 1f..50f else 20f..100f)
+                Text(if (opacity) "${(v.penAlpha*100).roundToInt()}%" else "${v.penWidth.roundToInt()} pt",
+                    Modifier.width(42.dp), fontSize = 11.sp, color = fg,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End)
             }
         }
     }

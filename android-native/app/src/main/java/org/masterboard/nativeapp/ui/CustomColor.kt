@@ -18,14 +18,24 @@ val LocalCanvas = compositionLocalOf<GpuBoardView?> { null }
 
 @Composable
 fun CustomColor(initial:Int,onSelect:(Int)->Unit) {
+    ColorActions(initial,onSelect) { wheel, picker -> Row { wheel(28); picker(30) } }
+}
+
+@Composable
+internal fun ColorActions(initial:Int, onSelect:(Int)->Unit,
+    content:@Composable (@Composable (Int)->Unit, @Composable (Int)->Unit)->Unit
+) {
     val canvas=LocalCanvas.current
     var open by remember { mutableStateOf(false) }
     var sample by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
-    Row {
-        Box(Modifier.size(28.dp).background(Brush.sweepGradient((0..6).map { Color.hsv(it*60f,1f,1f) }),CircleShape)
-            .clickable { open=true }.padding(6.dp).background(Color(initial),CircleShape))
-        Icon(Icons.Default.Colorize,"Cuentagotas",Modifier.size(30.dp).clickable { sample=canvas?.captureVisibleBitmap() }.padding(3.dp))
-    }
+    content({ diameter ->
+        Box(Modifier.size(diameter.dp).background(Brush.sweepGradient((0..6).map { Color.hsv(it*60f,1f,1f) }),CircleShape)
+            .clickable(onClickLabel="Color personalizado") { open=true }
+            .padding((diameter/5).dp).background(Color(initial),CircleShape))
+    }, { diameter ->
+        Icon(Icons.Default.Colorize,"Cuentagotas",Modifier.size(diameter.dp)
+            .clickable { sample=canvas?.captureVisibleBitmap() }.padding(1.dp))
+    })
     sample?.let { bmp ->
         androidx.compose.ui.window.Dialog(onDismissRequest={sample=null},properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)) {
             Image(bmp.asImageBitmap(),"Toca el color del lienzo",Modifier.fillMaxSize().pointerInput(bmp) {

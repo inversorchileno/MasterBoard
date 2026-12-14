@@ -1,5 +1,7 @@
 package org.masterboard.nativeapp.ui
 
+import androidx.compose.foundation.combinedClickable
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -195,6 +197,8 @@ fun FloatingReadingBarOverlay(
     optCallbacks: ToolOptionsCallbacks,
     onPrevPage: () -> Unit,
     onNextPage: () -> Unit,
+    onVoiceSettings: () -> Unit,
+    paused: Boolean,
     onToggleSpeak: () -> Unit,
     onToggleHighlight: () -> Unit,
     onToggleHighlightPopup: () -> Unit,
@@ -240,8 +244,9 @@ fun FloatingReadingBarOverlay(
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                Text(if (isSpeaking) "Detener" else "Leer en voz alta", color = Color.White, fontSize = 12.sp)
+                Text(if (isSpeaking) "Pausar" else if (paused) "Reanudar" else "Leer en voz alta", color = Color.White, fontSize = 12.sp)
             }
+            Text("Voz y velocidad", Modifier.clickable(onClick = onVoiceSettings).padding(5.dp), color = Color.White, fontSize = 12.sp)
 
             Box(Modifier.width(1.dp).height(24.dp).background(Color(0xFF475569)))
 
@@ -787,7 +792,7 @@ internal fun PageActions.FixedOptions(
                 Box(Modifier.width(1.dp).height(44.dp).background(Color(0xFF3A4250)))
                 TopOptBtn(R.drawable.ic_tb_bg, "Estilo\nplantilla", true, onToggleTemplateStyle)
                 Box {
-                    TopOptBtn(R.drawable.ic_tb_clear, "Limpiar", true) { onEraseMenuChange(true) }
+                    TopOptBtn(R.drawable.ic_tb_clear, "Limpiar", true, onClearAll) { onEraseMenuChange(true) }
                     androidx.compose.material3.DropdownMenu(expanded = showEraseMenu, onDismissRequest = { onEraseMenuChange(false) }) {
                         androidx.compose.material3.DropdownMenuItem(text = { Text("Limpiar página completa") }, onClick = { onEraseMenuChange(false); onClearAll() })
                         androidx.compose.material3.DropdownMenuItem(text = { Text("Borrar solo anotaciones") }, onClick = { onEraseMenuChange(false); onClearAnnotations() })
@@ -823,10 +828,11 @@ private fun TopModeBtn(drawableRes: Int, label: String, selected: Boolean, fg: C
 }
 
 @Composable
-private fun TopOptBtn(drawableRes: Int, desc: String, enabled: Boolean, onClick: () -> Unit) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun TopOptBtn(drawableRes: Int, desc: String, enabled: Boolean, onClick: () -> Unit, hold: (() -> Unit)? = null) {
     Column(
         Modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(8.dp))
-            .clickable(enabled = enabled, onClick = onClick).padding(3.dp),
+            .combinedClickable(enabled = enabled, onLongClick = hold, onClick = onClick).padding(3.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.Top)
     ) {

@@ -1,5 +1,7 @@
 package org.masterboard.nativeapp.ui
 
+import androidx.compose.foundation.combinedClickable
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -172,7 +174,7 @@ private fun PagePanel(doc: BoardDocument, pages: PageActions, colors: WorkspaceC
                             Row {
                                 PageTile(R.drawable.ic_tb_rotate_left, "Girar izq.") { close(); pages.onRotateLeft() }
                                 PageTile(R.drawable.ic_tb_rotate_right, "Girar der.") { close(); pages.onRotateRight() }
-                                PageTile(R.drawable.ic_tb_clear, "Limpiar") { clearing = true }
+                                PageTile(R.drawable.ic_tb_clear, "Limpiar", hold = { clearing = true }) { close(); pages.onClearAll() }
                             }
                         }
                     }
@@ -183,8 +185,9 @@ private fun PagePanel(doc: BoardDocument, pages: PageActions, colors: WorkspaceC
 }
 
 @Composable
-private fun RowScope.PageTile(icon: Int, label: String, enabled: Boolean = true, click: () -> Unit) {
-    Column(Modifier.weight(1f).clickable(enabled = enabled, onClick = click).padding(vertical = 10.dp),
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun RowScope.PageTile(icon: Int, label: String, enabled: Boolean = true, hold: (() -> Unit)? = null, click: () -> Unit) {
+    Column(Modifier.weight(1f).combinedClickable(enabled = enabled, onLongClick = hold, onClick = click).padding(vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         Image(painterResource(icon), null, Modifier.size(26.dp), alpha = if (enabled) 1f else .35f)
         Text(label, fontSize = 13.sp, color = LocalContentColor.current.copy(alpha = if (enabled) 1f else .5f))

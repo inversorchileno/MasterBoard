@@ -890,6 +890,7 @@ class UbzRepository(private val context: Context) {
                     else -> android.graphics.Typeface.NORMAL
                 }
                 textPaint.typeface = android.graphics.Typeface.create(baseTypeface, styleInt)
+                if (tableGrid(t, textPaint, canvas) != null) continue
                 var curY = t.y
                 for (line in t.text.split("\n")) {
                     canvas.drawText(line, t.x, curY, textPaint)

@@ -1,19 +1,12 @@
 package org.masterboard.nativeapp.ui
 
+import org.masterboard.nativeapp.data.tableRows
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-
-// A monospaced table remains readable as ordinary text in an exported document.
-internal fun tableRows(text:String): List<List<String>> {
-    if (!text.startsWith("┌") || !text.endsWith("┘")) return emptyList()
-    return text.lines().filter { it.startsWith("│") && it.endsWith("│") }.map { line ->
-        line.drop(1).dropLast(1).split("│").map { it.trim() }
-    }
-}
 
 internal fun tableText(rows:List<List<String>>):String {
     val widths=rows.first().indices.map { c -> rows.maxOf { it[c].length }.coerceAtLeast(4) }

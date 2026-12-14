@@ -497,7 +497,7 @@ fun AboutMasterBoardDialog(onDismiss: () -> Unit) {
                     fontSize = 13.sp
                 )
                 Text(
-                    "Versión 3.1 Nativa Android (Kotlin + Jetpack Compose + Motor GPU) compatible con los archivos .ubz de Master Board Windows.",
+                    "Versión 3.2 Nativa Android (Kotlin + Jetpack Compose + Motor GPU) compatible con los archivos .ubz de Master Board Windows.",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurface
                 )

@@ -1,6 +1,14 @@
 package org.masterboard.nativeapp.ui
 
 import android.graphics.Bitmap
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.Alignment
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
@@ -43,37 +51,85 @@ fun PageBrowser(doc:BoardDocument, renderer:PdfPageRenderer, go:(Int)->Unit) {
 }
 
 @Composable
-fun PdfLookup(doc:BoardDocument,pdf:PdfContent,outline:Boolean,bookmarks:List<PageLink>?,close:()->Unit,go:(Int)->Unit) {
-    var query by remember { mutableStateOf("") }
-    var term by remember { mutableStateOf("") }
-    var links by remember { mutableStateOf(listOf<PageLink>()) }
-    var notice by remember { mutableStateOf("") }
-    LaunchedEffect(term,doc.id) {
-        if(!outline && term.isBlank()) return@LaunchedEffect
-        notice = "Consultando PDF…"
-        links = emptyList()
-        try {
-            links = if(outline) bookmarks ?: pdf.outline(doc) else pdf.search(doc,term)
-            notice = when {
-                links.isNotEmpty() -> ""
-                outline -> "Índice no disponible en este PDF"
-                else -> "Sin resultados en el texto del PDF ni en las anotaciones"
-            }
-        } catch(e:java.io.IOException) { notice="No se pudo leer el PDF" }
-          catch(e:RuntimeException) { if(e is kotlinx.coroutines.CancellationException) throw e; notice="No se pudo leer el PDF" }
+fun PdfOutline(doc: BoardDocument, pdf: PdfContent, bookmarks: List<PageLink>?, close: () -> Unit, go: (Int) -> Unit) {
+    val links by produceState(bookmarks, doc.id, bookmarks) {
+        value = bookmarks ?: runCatching { pdf.outline(doc) }.getOrDefault(emptyList())
     }
-    AlertDialog(onDismissRequest=close,title={ Text(if(outline) "Índice" else "Buscar") },text={
-        Column {
-            if(!outline) OutlinedTextField(query,{query=it},label={Text("Palabra o página")},singleLine=true,
-                keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Search),
-                keyboardActions=androidx.compose.foundation.text.KeyboardActions(onSearch={ term=query.trim() }))
-            Text(notice)
-            LazyColumn(Modifier.heightIn(max=360.dp)) {
-                items(links) { item -> Text("${item.index+1}  ·  ${item.title}",Modifier.fillMaxWidth().clickable { go(item.index) }.padding(10.dp)) }
+    AlertDialog(onDismissRequest = close, title = { Text("Índice") }, text = {
+        when {
+            links == null -> Text("Consultando PDF…")
+            links.isNullOrEmpty() -> Text("Índice no disponible en este PDF")
+            else -> LazyColumn(Modifier.heightIn(max=360.dp)) {
+                items(links.orEmpty()) { item ->
+                    Text("${item.index+1}  ·  ${item.title}", Modifier.fillMaxWidth().clickable { go(item.index) }.padding(10.dp))
+                }
             }
         }
-    },confirmButton={ if(!outline) TextButton(onClick={
-        val page=query.trim().toIntOrNull()
-        if(page!=null && page in 1..doc.pages.size) go(page-1) else term=query.trim()
-    }) {Text("Buscar")} },dismissButton={TextButton(onClick=close){Text("Cerrar")}})
+    }, confirmButton = { TextButton(onClick = close) { Text("Cerrar") } })
+}
+
+@Composable
+internal fun PdfSearchPanel(modifier: Modifier, doc: BoardDocument, pdf: PdfContent,
+    close: () -> Unit, reveal: (SearchHit?) -> Unit) {
+    var query by remember { mutableStateOf("") }
+    var results by remember { mutableStateOf(emptyList<SearchHit>()) }
+    var current by remember { mutableIntStateOf(-1) }
+    var notice by remember { mutableStateOf("") }
+    val list = rememberLazyListState()
+    val focus = remember { FocusRequester() }
+    val currentPage by rememberUpdatedState(doc.currentPageIndex)
+    fun select(index: Int) {
+        if (results.isEmpty()) return
+        current = (index + results.size) % results.size
+        reveal(results[current])
+    }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    LaunchedEffect(query, doc.pages) {
+        results = emptyList()
+        current = -1
+        reveal(null)
+        notice = ""
+        if (query.isBlank()) return@LaunchedEffect
+        delay(400)
+        notice = "Buscando…"
+        try {
+            results = pdf.search(doc, query)
+            notice = if (results.isEmpty()) "Sin resultados" else ""
+            if (results.isNotEmpty()) select(results.indexOfFirst { it.index >= currentPage }.coerceAtLeast(0))
+        } catch (cancel: kotlinx.coroutines.CancellationException) {
+            throw cancel
+        } catch (e: Exception) {
+            notice = "No se pudo leer el PDF"
+        }
+    }
+    LaunchedEffect(current) { if (current >= 0) list.scrollToItem(current) }
+    Column(modifier.background(Color(0xff1d2026)).padding(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextField(query, { query = it }, Modifier.weight(1f).focusRequester(focus).onPreviewKeyEvent {
+                if (it.type != KeyEventType.KeyDown) false else when (it.key) {
+                    Key.Enter, Key.NumPadEnter -> { select(current + if (it.isShiftPressed) -1 else 1); true }
+                    Key.Escape -> { close(); true }
+                    else -> false
+                }
+            }, placeholder = { Text("Buscar en el PDF", fontSize = 13.sp) }, singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction=androidx.compose.ui.text.input.ImeAction.Search),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch={ select(current+1) }))
+            IconButton(onClick = close) { Text("✕", color = Color.White) }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (current >= 0) "${current+1} de ${results.size}" else notice, Modifier.weight(1f),
+                color = Color.White, fontSize = 12.sp)
+            IconButton(onClick = { select(current-1) }, enabled = current >= 0) { Text("▲", color=Color.White) }
+            IconButton(onClick = { select(current+1) }, enabled = current >= 0) { Text("▼", color=Color.White) }
+        }
+        LazyColumn(Modifier.weight(1f), list) {
+            itemsIndexed(results) { index, result ->
+                Column(Modifier.fillMaxWidth().background(if (index == current) Color(0xff3d5a80) else Color.Transparent)
+                    .clickable { select(index) }.padding(9.dp)) {
+                    Text("Página ${result.index+1}", color=Color(0xffa5ccff), fontSize=12.sp)
+                    Text(result.snippet, color=Color.White, fontSize=13.sp, maxLines=4, overflow=TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
 }

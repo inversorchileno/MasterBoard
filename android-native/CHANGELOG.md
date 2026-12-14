@@ -1,5 +1,16 @@
 # Master Board para Android nativo
 
+## 3.2
+
+- Nueva distribución para teléfonos y tabletas en ambas orientaciones. Los botones de página ahorran espacio y las etiquetas quedan centradas.
+- Limpiar borra el contenido de la página al tocarlo y admite Deshacer. Una pulsación larga abre las opciones parciales. Se conserva el PDF de fondo.
+- Las dos pizarras admiten las herramientas. Toca la que quieras editar. El borde azul indica dónde actúan los botones de página.
+- El buscador de PDF muestra fragmentos, el contador y un resaltado temporal por coincidencia. Enter avanza, Mayús + Enter retrocede y Esc cierra el panel.
+- El lector permite elegir voz y velocidad. Al reanudar vuelve a la palabra pausada o, si el motor no comunica palabras, al inicio de la frase en curso.
+- La tabla usa líneas continuas. La rueda de color y el cuentagotas ocupan las últimas dos posiciones de la paleta. Flecha y Marcador tienen deslizadores apilados.
+- El panel de GIF e IA conserva el navegador mientras esté abierto y permite reintentar si el sitio no carga.
+- Nuevo fondo gris oscuro del icono y dos descargas, ARM64 optimizada y universal.
+
 ## 3.1
 
 - En la tablet, las acciones de página quedan juntas y fijas desde Agregar pág hasta Limpiar. El contador, las dos flechas y la palabra Girar se apilan para dejar más espacio a las opciones de la herramienta.

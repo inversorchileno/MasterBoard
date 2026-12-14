@@ -40,6 +40,7 @@ internal fun textBounds(item:org.masterboard.nativeapp.model.TextItem): RectF {
         textSize=font
         typeface=android.graphics.Typeface.create(if(item.fontFamily=="Sans") "sans-serif" else item.fontFamily.lowercase(),(if(item.bold) 1 else 0)+(if(item.italic) 2 else 0))
     }
+    org.masterboard.nativeapp.data.tableGrid(item, p)?.let { return it }
     val rows=item.text.lines()
     return RectF(item.x,item.y-font,item.x+rows.maxOf { p.measureText(it) }.coerceAtLeast(font),
         item.y+(rows.size-1)*font*1.25f+p.descent())
@@ -532,7 +533,23 @@ class GpuBoardView(context: Context) : View(context) {
             textHighlight = straight, chiselTip = straight || (marker && markerChiselTip))
     }
 
+    var searchMarks: List<RectF> = emptyList()
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
+    fun revealSearchResult(box: RectF) {
+        val point = pageToScreen(box.centerX(), box.centerY())
+        setTransform(zoom, panX + width/2f - point.x, panY + height/2f - point.y)
+        onTransformChanged?.invoke(zoom, panX, panY)
+    }
+
+    var onPaneTouch: (() -> Unit)? = null
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) onPaneTouch?.invoke()
         val toolType = event.getToolType(0)
         val isStylus = toolType == MotionEvent.TOOL_TYPE_STYLUS || toolType == MotionEvent.TOOL_TYPE_ERASER
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
@@ -1213,6 +1230,17 @@ class GpuBoardView(context: Context) : View(context) {
             textPage.copy(stamps = textPage.stamps.map { if (it.id == item.id) item else it })
         } ?: textPage
         UbzRepository.drawPageContent(canvas, visiblePage, showComments, ::drawMedia)
+        if (searchMarks.isNotEmpty()) {
+            val mark = Paint(Paint.ANTI_ALIAS_FLAG)
+            for (box in searchMarks) {
+                mark.color = Color.argb(110,255,214,0)
+                mark.style = Paint.Style.FILL
+                canvas.drawRect(box, mark)
+                mark.color = Color.rgb(255,140,0)
+                mark.style = Paint.Style.STROKE
+                canvas.drawRect(box, mark)
+            }
+        }
         if(activeTool==ToolKind.SELECTOR) visiblePage.texts.filter { it.id in selectedStrokeIds }.forEach {
             val rect=textBounds(it)
             val border=Paint(Paint.ANTI_ALIAS_FLAG).apply { color=0xff2385ff.toInt();style=Paint.Style.STROKE;strokeWidth=3f/zoom }
