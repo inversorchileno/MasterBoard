@@ -30,6 +30,7 @@
 #include <QtGui>
 #include <QtSvg>
 
+#include "board/UBDrawingController.h"
 #include "core/UBApplication.h"
 #include "gui/UBDictation.h"
 #include "gui/UBTextBoxes.h"
@@ -517,6 +518,24 @@ void UBGraphicsTextItemDelegate::setEditable(bool editable)
 
 void UBGraphicsTextItemDelegate::remove(bool canUndo)
 {
+    auto* drawing = UBDrawingController::drawingController();
+    if (sender() == mDeleteButton && drawing->stylusTool() == UBStylusTool::Text)
+    {
+        // In continuous writing the X ends editing. Only discard a blank box.
+        if (delegated()->document()->isEmpty())
+        {
+            UBGraphicsItemDelegate::remove(canUndo);
+        }
+        else
+        {
+            delegated()->clearFocus();
+            delegated()->activateTextEditor(false);
+            delegated()->setSelected(false);
+        }
+        drawing->setStylusTool(UBStylusTool::Selector);
+        return;
+    }
+
     UBGraphicsItemDelegate::remove(canUndo);
 }
 

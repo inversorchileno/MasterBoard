@@ -1790,8 +1790,8 @@
    </property>
    <property name="icon">
     <iconset resource="../OpenBoard.qrc">
-     <normaloff>:/images/stylusPalette/text.png</normaloff>
-     <normalon>:/images/stylusPalette/textOn.png</normalon>:/images/stylusPalette/text.png</iconset>
+     <normaloff>:/images/toolbar/keyboard.svg</normaloff>
+     <normalon>:/images/toolbar/keyboard.svg</normalon>:/images/toolbar/keyboard.svg</iconset>
    </property>
    <property name="text">
     <string>Text</string>

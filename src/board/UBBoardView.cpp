@@ -1497,7 +1497,9 @@ void UBBoardView::mousePressEvent (QMouseEvent *event)
             break;
 
         case UBStylusTool::Text : {
-            if (dynamic_cast<UBGraphicsTextItem*>(getMovingItem()))
+            auto* button = dynamic_cast<DelegateButton*>(getMovingItem());
+            if (dynamic_cast<UBGraphicsTextItem*>(getMovingItem())
+                    || (button && dynamic_cast<UBGraphicsTextItem*>(button->delegatedItem())))
             {
                 mIsCreatingTextZone = false;
                 QGraphicsView::mousePressEvent (event);

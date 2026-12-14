@@ -64,6 +64,8 @@ class DelegateButton: public QGraphicsSvgItem
 
         virtual ~DelegateButton();
 
+        QGraphicsItem* delegatedItem() const { return mDelegated; }
+
         enum { Type = UBGraphicsItemType::DelegateButtonType };
         virtual int type() const { return Type; }
 
