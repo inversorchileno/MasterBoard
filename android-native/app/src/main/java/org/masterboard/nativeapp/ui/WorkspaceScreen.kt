@@ -1046,7 +1046,7 @@ fun WorkspaceScreen(
                                     scope.launch {
                                         val file = runCatching { image.download(context) }.getOrNull()
                                         val doc = docs.getOrNull(activeDocIdx)
-                                        if (file == null) showNotice(if(image.gif) "No se encontró una versión animada. Abre el GIF y vuelve a arrastrarlo." else "El sitio no permitió copiar la imagen")
+                                        if (file == null) showNotice(if(image.gif) "KLIPY no entregó una animación disponible para este GIF." else "El sitio no permitió copiar la imagen")
                                         else if (doc?.id == docId && doc.currentPageIndex == index && doc.currentPage === target) {
                                             updateActivePage { it.copy(stamps=it.stamps + StampItem(
                                                 x=point.x,y=point.y,label="Imagen",size=1.8f,imagePath=file.absolutePath)) }

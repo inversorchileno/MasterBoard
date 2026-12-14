@@ -11,7 +11,7 @@ import java.io.File
 import java.net.URL
 import java.util.UUID
 
-internal class WebImage(private val view: WebView, private val url: String,val gif:Boolean,val page:String) {
+internal class WebImage(private val view: WebView, val url: String,val gif:Boolean, val page:String, val alternatives:List<String>) {
     // Temporary image URLs only exist inside the page that created them.
     suspend fun source(): String {
         if (!url.startsWith("blob:")) return url
@@ -47,35 +47,33 @@ internal class WebImage(private val view: WebView, private val url: String,val g
 }
 
 internal fun WebView.enableImageDrag(gif:Boolean) {
-    var picture=""
-    var detail=""
+    val script = context.assets.open("drag-media.js").bufferedReader().use { it.readText() }
+    var sources = emptyList<String>()
+    var detail = ""
+    var gesture = 0
     setOnTouchListener { _,event ->
-        if(event.actionMasked==android.view.MotionEvent.ACTION_DOWN) {
-            picture=""
-            detail=""
-            val x=event.x/width.coerceAtLeast(1)
-            val y=event.y/height.coerceAtLeast(1)
-            evaluateJavascript("""
-                (() => {
-                    const e=document.elementFromPoint($x*innerWidth,$y*innerHeight);
-                    const a=e?.closest('a');
-                    const img=e?.closest('img,video') || a?.querySelector('img,video');
-                    const link=a?.href || (location.pathname.startsWith('/gifs/') ? location.href : '');
-                    return [img?.dataset?.original || img?.currentSrc || img?.src || '',link];
-                })()
-            """.trimIndent()) { raw ->
-                val urls=runCatching { org.json.JSONArray(raw) }.getOrNull()
-                picture=urls?.optString(0).orEmpty()
-                detail=urls?.optString(1).orEmpty()
+        if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+            val token = ++gesture
+            sources = emptyList()
+            detail = ""
+            val x = event.x / width.coerceAtLeast(1)
+            val y = event.y / height.coerceAtLeast(1)
+            evaluateJavascript("$script($x,$y,$gif)") { raw ->
+                val urls = runCatching { org.json.JSONArray(raw) }.getOrNull()
+                if (token == gesture && urls != null) {
+                    detail = urls.optString(0)
+                    sources = (1 until urls.length()).map { urls.getString(it) }.filter { it.isNotBlank() }
+                }
             }
         }
         false
     }
     setOnLongClickListener {
         val hit = hitTestResult
-        val src=picture.ifBlank { hit.extra.orEmpty() }
-        if(src.isEmpty() || (picture.isBlank() && hit.type !in listOf(WebView.HitTestResult.IMAGE_TYPE,
-            WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE))) return@setOnLongClickListener false
+        val fallback = if (hit.type == WebView.HitTestResult.IMAGE_TYPE ||
+            hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) hit.extra.orEmpty() else ""
+        val src = sources.firstOrNull() ?: fallback
+        if (src.isEmpty() && (!gif || detail.isBlank())) return@setOnLongClickListener false
         val shadow = object : View.DragShadowBuilder(this) {
             override fun onProvideShadowMetrics(size: android.graphics.Point, touch: android.graphics.Point) {
                 size.set(120,80)
@@ -89,7 +87,7 @@ internal fun WebView.enableImageDrag(gif:Boolean) {
                 canvas.drawText("Imagen",18f,49f,paint)
             }
         }
-        startDragAndDrop(ClipData.newPlainText("Imagen","Imagen"),shadow, WebImage(this,src,gif,detail),0)
+        startDragAndDrop(ClipData.newPlainText("Imagen","Imagen"),shadow, WebImage(this,src,gif,detail,sources.drop(1)),0)
     }
 }
 
@@ -108,6 +106,11 @@ internal suspend fun copyWebImage(context: Context, source: String): File = with
             conn.connectTimeout = 10000
             conn.readTimeout = 15000
             require(conn.contentType?.startsWith("image/") == true)
+            // KLIPY can respond HTTP 200 with its animated "Content no longer available" card.
+            if (klipy(source) && conn.getHeaderField("ETag")?.trim('"') == "52e983c16a00a92c66eaeb9cbaee2110") {
+                conn.disconnect()
+                error("Contenido retirado")
+            }
             conn.inputStream
         }
         input.use { stream ->
@@ -139,16 +142,17 @@ private fun klipy(url:String):Boolean = runCatching {
 }.getOrDefault(false)
 
 internal suspend fun WebImage.download(context:Context):File {
-    val src=source()
-    if(!gif) return copyWebImage(context,src)
-    val candidates=linkedSetOf<String>()
-    fun add(address:String) {
-        val path=address.substringBefore('?')
-        if(path.endsWith(".mp4") || path.endsWith(".webp") || path.endsWith(".webm"))
-            candidates.add(path.substringBeforeLast('.')+".gif")
-        candidates.add(address)
+    if (!gif) return copyWebImage(context,source())
+    val candidates = linkedSetOf<String>()
+    fun add(address: String) {
+        val path = address.substringBefore('?').lowercase()
+        if (klipy(address) && (path.endsWith(".gif") || path.endsWith(".webp"))) candidates.add(address)
     }
-    if(page.isNotBlank() && klipy(page) && page.startsWith("https://")) {
+    add(url)
+    alternatives.forEach(::add)
+    val detail = android.net.Uri.parse(page)
+    if (detail.scheme == "https" && klipy(page) && detail.pathSegments.size == 2 &&
+        detail.pathSegments.first() in listOf("gifs","stickers")) {
         val html=withContext(Dispatchers.IO) {
             runCatching {
                 val c=URL(page).openConnection() as javax.net.ssl.HttpsURLConnection
@@ -165,7 +169,7 @@ internal suspend fun WebImage.download(context:Context):File {
                     }
                     String(chars,0,used).replace("\\/","/").replace("&amp;","&")
                 }
-            }.getOrDefault("")
+            }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrDefault("")
         }
         Regex("""<meta[^>]+>""",RegexOption.IGNORE_CASE).findAll(html).filter {
             it.value.contains("og:image") || it.value.contains("twitter:image") || it.value.contains("og:video")
@@ -175,17 +179,20 @@ internal suspend fun WebImage.download(context:Context):File {
             }
         }
     }
-    add(src)
+    if (url.startsWith("blob:") && candidates.isEmpty()) candidates.add(source())
     var best:File?=null
     var width=0
-    for(address in candidates.take(8)) {
+    // Prefer full-size variants; retain the card preview only if it actually animates.
+    for (address in candidates.take(12)) {
         val file=try { copyWebImage(context,address) } catch(e:Exception) {
             if(e is kotlinx.coroutines.CancellationException) throw e
             continue
         }
         val size=withContext(Dispatchers.IO) {
             runCatching {
-                val d=android.graphics.ImageDecoder.decodeDrawable(android.graphics.ImageDecoder.createSource(file))
+                val d=android.graphics.ImageDecoder.decodeDrawable(android.graphics.ImageDecoder.createSource(file)) { decoder, info, _ ->
+                    decoder.setTargetSampleSize(maxOf(1, maxOf(info.size.width,info.size.height)/1024))
+                }
                 if(d is android.graphics.drawable.AnimatedImageDrawable) d.intrinsicWidth else 0
             }.getOrDefault(0)
         }
