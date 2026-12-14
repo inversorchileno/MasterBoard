@@ -6,6 +6,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -70,6 +73,10 @@ fun StartHubScreen(
     onOpenPdf: () -> Unit
 ) {
     var projectName by remember { mutableStateOf("") }
+    val config = LocalConfiguration.current
+    val narrow = config.screenWidthDp < 520
+    val compact = narrow || config.screenHeightDp < 500
+    val gap = if (compact) 8.dp else 20.dp
     val dateFmt = remember { SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()) }
 
     Surface(
@@ -79,7 +86,8 @@ fun StartHubScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 28.dp, vertical = 22.dp)
+                .displayCutoutPadding().imePadding()
+                .padding(horizontal = if (compact) 12.dp else 28.dp, vertical = if (compact) 8.dp else 22.dp)
         ) {
             // Header
             Row(
@@ -87,16 +95,16 @@ fun StartHubScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Image(androidx.compose.ui.res.painterResource(org.masterboard.nativeapp.R.drawable.ic_launcher),null,Modifier.size(54.dp))
-                Column {
+                Image(androidx.compose.ui.res.painterResource(org.masterboard.nativeapp.R.drawable.ic_launcher),null,Modifier.size(if (compact) 36.dp else 54.dp))
+                Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                     Text(
                         text = "Master Board",
                         color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 28.sp,
+                        fontSize = if (compact) 19.sp else 28.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Android nativo · Versión 3.1",
+                        text = if (narrow) "Android · 3.1" else "Android nativo · Versión 3.1",
                         color = MaterialTheme.colorScheme.onSurface,
                         fontSize = 13.sp
                     )
@@ -109,11 +117,11 @@ fun StartHubScreen(
                 ) {
                     Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Abrir PDF / Archivo", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (narrow) "Abrir PDF" else "Abrir PDF / Archivo", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(gap))
 
             // New project bar
             Row(
@@ -122,13 +130,13 @@ fun StartHubScreen(
                     .clip(RoundedCornerShape(14.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant)
                     .border(1.dp, Color(0xFF333D4B), RoundedCornerShape(14.dp))
-                    .padding(14.dp),
+                    .padding(if (compact) 6.dp else 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedTextField(
                     value = projectName,
                     onValueChange = { projectName = it },
-                    placeholder = { Text("Nombre del nuevo proyecto (ej. Plano Casa Sur)", color = MaterialTheme.colorScheme.onSurface) },
+                    placeholder = { Text(if (narrow) "Nombre" else "Nombre del nuevo proyecto (ej. Plano Casa Sur)", color = MaterialTheme.colorScheme.onSurface) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedTextColor = MaterialTheme.colorScheme.onSurface,
@@ -149,11 +157,11 @@ fun StartHubScreen(
                 ) {
                     Icon(Icons.Default.Add, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text("Crear proyecto", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (narrow) "Crear" else "Crear proyecto", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
 
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(gap))
 
             Text(
                 text = "Proyectos recientes (últimos 10)",

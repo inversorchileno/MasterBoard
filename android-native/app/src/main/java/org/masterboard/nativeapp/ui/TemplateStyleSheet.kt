@@ -1,6 +1,9 @@
 package org.masterboard.nativeapp.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -88,7 +91,8 @@ fun TemplateStyleOverlay(
                 .background(MaterialTheme.colorScheme.surface)
                 .border(1.dp, Color(0xFF3A4250), RoundedCornerShape(16.dp))
                 .clickable(enabled = false) {}
-                .padding(18.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600) 8.dp else 18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Header: [ Hoja | Plantillas ]   [ Red X ]
@@ -97,7 +101,7 @@ fun TemplateStyleOverlay(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TabPill("Hoja", selected = activeTab == 0) { activeTab = 0 }
                     TabPill("Plantillas (21)", selected = activeTab == 1) { activeTab = 1 }
                 }
@@ -114,7 +118,7 @@ fun TemplateStyleOverlay(
             }
 
             // Shared: Page color (visible in both tabs, exact UBBackgroundPalette)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Color de hoja:", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 CustomColor(page.backgroundColor) { color -> onUpdatePage { it.copy(backgroundColor=color) } }
                 PAGE_COLORS.forEach { c ->
@@ -173,7 +177,7 @@ fun TemplateStyleOverlay(
                 }
 
                 // Line colors (9) + Line opacity (10% - 100%)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Color líneas:", color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp)
                     CustomColor(page.gridColor) { color -> onUpdatePage { it.copy(gridColor=color) } }
                     LINE_GRID_COLORS.forEach { lc ->
@@ -198,7 +202,7 @@ fun TemplateStyleOverlay(
                 }
             } else {
                 // ── TAB PLANTILLAS (ALL 21 TEMPLATES) ────────────────────────
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = {
                             android.app.DatePickerDialog(context, { _, year, month, day ->
@@ -220,7 +224,7 @@ fun TemplateStyleOverlay(
 
                 val templates = remember { TemplateKind.entries.filter { it != TemplateKind.NONE } }
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(4),
+                    columns = GridCells.Adaptive(130.dp),
                     modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -254,8 +258,8 @@ fun TemplateStyleOverlay(
 
             // Shared footer: Scroll direction (PageFlow)
             Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF3A4250)))
+            Text("Desplazamiento", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Desplazamiento:", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
                 PageFlow.entries.forEach { pf ->
                     val sel = pageFlow == pf
                     Column(
